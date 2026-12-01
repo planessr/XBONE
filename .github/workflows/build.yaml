@@ -1,0 +1,129 @@
+name: XBONE Build
+
+# 触发方式：
+#   1. 推送标签 v*（例如 v2.6.1）自动打包
+#   2. 在 Actions 页面手动点 "Run workflow" 打包
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  FLUTTER_CHANNEL: stable
+  GO_VERSION: '1.23'
+  NDK_VERSION: '28.0.13004108'
+
+jobs:
+  android:
+    name: Android (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Android Signing (optional)
+        if: ${{ secrets.KEYSTORE != '' }}
+        run: |
+          mkdir -p android/app
+          echo "${{ secrets.KEYSTORE }}" | base64 --decode > android/app/keystore.jks
+          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/local.properties
+          echo "storePassword=${{ secrets.STORE_PASSWORD }}" >> android/local.properties
+          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/local.properties
+
+      - name: Flutter Pub Get
+        run: flutter pub get
+
+      - name: Build XBoard SDK Code
+        working-directory: lib/sdk/flutter_xboard_sdk
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Main Project Code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Android APK
+        run: dart setup.dart android --arch arm64 --env stable
+
+      - name: Upload Android Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-android-arm64
+          path: ./dist
+          overwrite: true
+
+  windows:
+    name: Windows (amd64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Inno Setup
+        shell: bash
+        run: choco install innosetup -y --no-progress
+
+      - name: Flutter Pub Get
+        run: flutter pub get
+
+      - name: Build XBoard SDK Code
+        working-directory: lib/sdk/flutter_xboard_sdk
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Main Project Code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Windows App
+        shell: bash
+        run: dart setup.dart windows --arch amd64 --env stable
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-windows-amd64
+          path: ./dist
+          overwrite: true

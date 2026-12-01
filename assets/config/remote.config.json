@@ -1,0 +1,11 @@
+{
+    "panelType": "xboard",
+    "panels": {
+        "mihomo": [
+            {
+                "url": "https://gly.xbone.fyi",
+                "description": "XBONE"
+            }
+        ]
+    }
+}
