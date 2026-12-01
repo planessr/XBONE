@@ -9,6 +9,7 @@ on:
       - 'v*'
   workflow_dispatch:
 
+
 env:
   FLUTTER_CHANNEL: stable
   GO_VERSION: '1.23'
