@@ -91,7 +91,7 @@ dev_dependencies:
   mockito: ^5.4.4
 
 dependency_overrides:
-  analyzer_plugin: 0.13.4
+  analyzer_plugin: ^0.14.0
 
 flutter:
   generate: true
