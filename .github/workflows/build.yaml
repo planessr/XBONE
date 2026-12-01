@@ -12,7 +12,7 @@ on:
 env:
   FLUTTER_CHANNEL: stable
   GO_VERSION: '1.23'
-  NDK_VERSION: '28.0.13004108'
+  NDK_VERSION: '28.0.12916474'
 
 jobs:
   android:
