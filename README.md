@@ -175,24 +175,12 @@ Orange 是基于 [FlClash v0.8.85](https://github.com/chen08209/FlClash) 的增�
 - [FlClash](https://github.com/chen08209/FlClash) - 多平台 Clash 客户端
 - [Clash Meta](https://github.com/MetaCubeX/Clash.Meta) - Clash 内核
 
-### 问题反馈
-
-如果您在使用过程中遇到问题或有改进建议：
-- 提交 [Issue](https://github.com/hakimi-x/Xboard-Mihomo/issues)
-- 加入 [Telegram 群组](https://t.me/V2Hiidify)
 
 ### Star 支持
 
 如果这个项目对您有帮助，欢迎给个 ⭐ Star！
 
-### 💰 打赏支持
 
-如果您觉得这个项目对您有帮助，可以请作者喝杯咖啡 ☕
-
-| 币种 | 地址 |
-|------|------|
-| **TRC-USDT** | `TFPvpxb5k2mYYcvABe5BrCz7Tt6BhnZxxj` |
-| **POL-USDT** | `0xFbbfD2b98fB3F7a4084275ad3139ba179bFDFa0F` |
 
 ---
 
