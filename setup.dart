@@ -555,9 +555,9 @@ class BuildCommand extends Command {
         _buildDistributor(
           target: target,
           targets: "apk",
-          args:
-              ",split-per-abi --build-target-platform ${defaultTargets.join(",")}",
-          env: env,
+args:
+    ",split-per-abi --android-skip-build-dependency-validation --build-target-platform ${defaultTargets.join(",")}",
+
         );
         return;
       case Target.macos:
