@@ -144,7 +144,15 @@ jobs:
         run: |
           set -e
           mkdir -p assets
-          find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \) -exec cp {} assets/ \;
+          # 把构建产物重命名为统一的 XBONE 命名：Flclash -> XBONE，便携包补 -portable
+          find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \) | while read -r f; do
+            base=$(basename "$f")
+            new=${base/Flclash/XBONE}
+            case "$new" in
+              *windows-amd64.zip) new=${new/-amd64.zip/-amd64-portable.zip} ;;
+            esac
+            cp "$f" "assets/$new"
+          done
           ls -lh assets/
 
       - name: Publish to Release
