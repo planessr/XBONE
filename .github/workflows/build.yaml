@@ -208,6 +208,8 @@ jobs:
   release:
     name: Publish Release
     needs: [android, windows, linux, macos]
+    # 允许个别任务被取消（如某台 macOS runner 临时排队失败）：只有真正出现 failure 才跳过发布
+    if: always() && !contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -139,7 +139,7 @@ xattr -dr com.apple.quarantine /Applications/Flclash.app
 
 详细配置步骤请查看文档：
 
-> ⚙️ **配置指南**：[快速开始](docs/quick-start.md) | [配置文档](docs/configuration.md) | [配置示例](docs/examples/minimal.md)
+> ⚙️ **配置指南**：[快速开始](docs/quick-start.md) | [配置示例](docs/examples/minimal.md)
 
 ---
 
@@ -181,10 +181,8 @@ xattr -dr com.apple.quarantine /Applications/Flclash.app
 |------|------|
 | [快速开始](docs/quick-start.md) | 5分钟最小可用性配置教程 |
 | [构建指南](docs/build-guide.md) | 完整的构建和运行环境配置 |
-| [配置文档](docs/configuration.md) | 完整的配置说明和示例 |
 | [核心特性](docs/features.md) | 详细的功能说明和使用方法 |
 | [服务端部署](docs/server-deployment.md) | XBoard 面板和 Caddy 反代配置 |
-| [安全配置](docs/security.md) | 证书、加密、混淆等安全配置 |
 | [文档中心](docs/README.md) | 所有文档的索引和导航 |
 
 ---
