@@ -1,6 +1,6 @@
-# Xboard-Mihomo 文档中心
+# XBONE 文档中心
 
-欢迎使用 Xboard-Mihomo！这里是完整的配置和使用文档。
+欢迎使用 XBONE！这里是完整的配置和使用文档。
 
 ## 📖 文档导航
 
@@ -16,7 +16,7 @@
 ### 📋 核心概念
 
 #### 什么是主源配置？
-Xboard-Mihomo 使用**主源配置**模式，将所有服务器信息集中在一个 `config.json` 文件中：
+XBONE 使用**主源配置**模式，将所有服务器信息集中在一个 `config.json` 文件中：
 
 ```
 ┌─────────────────┐
@@ -141,16 +141,16 @@ xboard:
 
 ## 📚 更多资源
 
-- [完整配置参数说明](./config-reference.md)
-- [常见问题解答](./faq.md)
-- [故障排查指南](./troubleshooting.md)
+- [核心特性](./features.md)
+- [服务端部署](./server-deployment.md)
+- [配置示例](./examples/)
 
 ## 🆘 获取帮助
 
 如果遇到问题：
-1. 查看 [常见问题](./faq.md)
-2. 检查 [故障排查指南](./troubleshooting.md)
-3. 提交 [Issue](https://github.com/hakimi-x/Xboard-Mihomo/issues)
+1. 查看 [快速开始](./quick-start.md) 与 [配置示例](./examples/minimal.md)
+2. 查阅 [构建指南](./build-guide.md)
+3. 提交 [Issue](https://github.com/planessr/XBONE/issues)
 
 ---
 

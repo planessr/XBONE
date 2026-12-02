@@ -1,6 +1,6 @@
 # 服务端部署指南
 
-Orange 服务端组件部署说明。
+XBONE 服务端组件部署说明。
 
 ---
 
@@ -398,5 +398,5 @@ app.listen(3000);
 
 ---
 
-**需要帮助？** 提交 [Issue](https://github.com/hakimi-x/Xboard-Mihomo/issues)
+**需要帮助？** 提交 [Issue](https://github.com/planessr/XBONE/issues)
 

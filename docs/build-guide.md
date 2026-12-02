@@ -1,6 +1,6 @@
 # 🛠️ 构建指南
 
-完整的 Xboard-Mihomo 构建和运行环境配置指南。
+完整的 XBONE 构建和运行环境配置指南。
 
 ---
 
@@ -47,8 +47,8 @@ go version
 ### 1. 克隆仓库
 
 ```bash
-git clone https://github.com/hakimi-x/Xboard-Mihomo.git
-cd Xboard-Mihomo
+git clone https://github.com/planessr/XBONE.git
+cd XBONE
 ```
 
 ### 2. 更新子模块 ⭐
@@ -121,7 +121,7 @@ cp assets/config/xboard.config.example.yaml assets/config/xboard.config.yaml
 
 > 💡 **配置说明**：  
 > - 详细配置说明请参考配置文件中的注释
-> - 更多配置示例：[快速开始](quick-start.md) | [配置文档](configuration.md)
+> - 更多配置示例：[快速开始](quick-start.md) | [文档中心](./README.md)
 > - ⚠️ 原始配置文件 `xboard.config.yaml` 已被 `.gitignore` 保护，不会被提交到 Git
 
 ---
@@ -165,7 +165,7 @@ dart setup.dart windows --arch amd64   # AMD64 架构
 dart setup.dart windows --arch arm64   # ARM64 架构
 ```
 
-**构建输出：** `build/windows/runner/Release/xboard_mihomo.exe`
+**构建输出：** `build/windows/runner/Release/` 目录下的主程序 `.exe`（打包后重命名为 `XBONE-<版本>-windows-amd64-setup.exe`）
 
 ---
 
@@ -183,7 +183,7 @@ dart setup.dart macos --arch amd64   # Intel 芯片
 dart setup.dart macos --arch arm64   # Apple Silicon
 ```
 
-**构建输出：** `build/macos/Build/Products/Release/Orange.app`
+**构建输出：** `build/macos/Build/Products/Release/Flclash.app`（打包后重命名为 `XBONE-<版本>-macos-<arch>.dmg`）
 
 ---
 
@@ -205,7 +205,7 @@ dart setup.dart linux --arch amd64   # AMD64 架构
 dart setup.dart linux --arch arm64   # ARM64 架构
 ```
 
-**构建输出：** `build/linux/<arch>/release/bundle/xboard_mihomo`
+**构建输出：** `build/linux/<arch>/release/bundle/` 目录下的打包产物（deb / AppImage）
 
 ---
 
@@ -239,7 +239,7 @@ flutter devices
 
 # 在默认设备运行（Debug 模式）
 flutter run
-
+```
 
 ## 📚 相关文档
 
@@ -249,5 +249,5 @@ flutter run
 
 ---
 
-**遇到问题？** 提交 [Issue](https://github.com/hakimi-x/Xboard-Mihomo/issues)
+**遇到问题？** 提交 [Issue](https://github.com/planessr/XBONE/issues)
 

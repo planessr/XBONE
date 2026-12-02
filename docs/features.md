@@ -1,6 +1,6 @@
 # 核心特性详解
 
-Orange 的完整功能说明和使用方法。
+XBONE 的完整功能说明和使用方法。
 
 ---
 
@@ -296,5 +296,5 @@ update:
 
 ---
 
-**需要帮助？** 提交 [Issue](https://github.com/hakimi-x/Xboard-Mihomo/issues)
+**需要帮助？** 提交 [Issue](https://github.com/planessr/XBONE/issues)
 

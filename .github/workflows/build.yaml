@@ -267,8 +267,11 @@ jobs:
         run: |
           set -e
           TAG="latest"
+          NOTES=".github/release_template.md"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "XBONE latest" --prerelease \
-              --notes "main 分支自动构建产物，随每次推送更新。"
+              --notes-file "$NOTES"
           fi
+          # 每次发布都按模板刷新 Release 说明（含四平台产物清单）
+          gh release edit "$TAG" --notes-file "$NOTES"
           gh release upload "$TAG" assets/* --clobber
