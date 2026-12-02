@@ -529,7 +529,6 @@ class BuildCommand extends Command {
         final targets = [
           "deb",
           if (arch == Arch.amd64) "appimage",
-          if (arch == Arch.amd64) "rpm",
         ].join(",");
         final defaultTarget = targetMap[arch];
         await _getLinuxDependencies(arch!);
