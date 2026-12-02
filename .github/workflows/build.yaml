@@ -51,6 +51,17 @@ jobs:
       # 生成的 .g.dart / .freezed.dart 已提交到仓库，CI 不再执行 build_runner
       # （旧版 analyzer 与 Dart 3.14 不兼容，会在代码生成阶段崩溃）
 
+      # dynamic_color 1.7.0 等插件把 compileSdkVersion 写死为 31，但其传递依赖的
+      # androidx 要求 32/34+，会在 checkReleaseAarMetadata 阶段失败。这里在打包前
+      # 统一把插件 android/build.gradle 里写死的 compileSdkVersion 31 抬到 36。
+      - name: Patch third-party plugin compileSdk
+        shell: bash
+        run: |
+          set -e
+          find "$HOME/.pub-cache" -path "*/android/build.gradle" \
+            -exec sed -i 's/compileSdkVersion 31/compileSdkVersion 36/g' {} +
+          grep -Rn "compileSdkVersion" "$HOME/.pub-cache/hosted"/*/dynamic_color-*/android/build.gradle || true
+
       - name: Build Android APK
         env:
           ANDROID_NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
