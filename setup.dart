@@ -541,25 +541,26 @@ class BuildCommand extends Command {
           env: env,
         );
         return;
-      case Target.android:
-        final targetMap = {
-          Arch.arm: "android-arm",
-          Arch.arm64: "android-arm64",
-          Arch.amd64: "android-x64",
-        };
-        final defaultArches = [Arch.arm, Arch.arm64, Arch.amd64];
-        final defaultTargets = defaultArches
-            .where((element) => arch == null ? true : element == arch)
-            .map((e) => targetMap[e])
-            .toList();
-        _buildDistributor(
-          target: target,
-          targets: "apk",
-args:
-    ",split-per-abi --android-skip-build-dependency-validation --build-target-platform ${defaultTargets.join(",")}",
+case Target.android:
+  final targetMap = {
+    Arch.arm: "android-arm",
+    Arch.arm64: "android-arm64",
+    Arch.amd64: "android-x64",
+  };
+  final defaultArches = [Arch.arm, Arch.arm64, Arch.amd64];
+  final defaultTargets = defaultArches
+      .where((element) => arch == null ? true : element == arch)
+      .map((e) => targetMap[e])
+      .toList();
+  _buildDistributor(
+    target: target,
+    targets: "apk",
+    args:
+        ",split-per-abi --android-skip-build-dependency-validation --build-target-platform ${defaultTargets.join(",")}",
+    env: env,
+  );
+  return;
 
-        );
-        return;
       case Target.macos:
         await _getMacosDependencies();
         _buildDistributor(
