@@ -214,9 +214,13 @@ jobs:
     permissions:
       contents: write
     env:
-      # release 任务不 checkout 仓库，显式指定仓库，避免 gh 靠 git remote 推断报 "not a git repository"
+      # 显式指定仓库，避免 gh 靠 git remote 推断报 "not a git repository"
       GH_REPO: ${{ github.repository }}
     steps:
+      # 仅为取回 .github/release_template.md（发布说明模板）；产物由下面的 artifact 步骤下载，无需子模块
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download Android artifact
         uses: actions/download-artifact@v4
         with:
