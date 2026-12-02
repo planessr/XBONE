@@ -9,12 +9,9 @@ mixin AutoDisposeNotifierMixin<T> on AutoDisposeNotifier<T> {
   }
 
   @override
-  bool updateShouldNotify(previous, next) {
-    final res = super.updateShouldNotify(previous, next);
-    if (res) {
-      onUpdate(next);
-    }
-    return res;
+  set state(T value) {
+    super.state = value;
+    onUpdate(value);
   }
 
   onUpdate(T value) {}
@@ -51,6 +48,5 @@ mixin PageMixin<T extends StatefulWidget> on State<T> {
   Widget? get leading => null;
 
   Function(String)? get onSearch => null;
-
   Function(List<String>)? get onKeywordsUpdate => null;
 }
