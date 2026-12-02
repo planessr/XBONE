@@ -117,9 +117,79 @@ jobs:
           path: ./dist
           overwrite: true
 
+  linux:
+    name: Linux (amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      - name: Install Linux system deps
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev libayatana-appindicator3-dev libkeybinder-3.0-dev \
+            patchelf rpm libfuse2
+      - name: Flutter Pub Get
+        run: flutter pub get
+      - name: Build XBoard SDK Code
+        working-directory: lib/sdk/flutter_xboard_sdk
+        run: |
+          flutter pub get
+      - name: Build Linux App
+        run: dart setup.dart linux --arch amd64 --env stable
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-linux-amd64
+          path: ./dist
+          overwrite: true
+
+  macos:
+    name: macOS (arm64)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      - name: Flutter Pub Get
+        run: flutter pub get
+      - name: Build XBoard SDK Code
+        working-directory: lib/sdk/flutter_xboard_sdk
+        run: |
+          flutter pub get
+      - name: Build macOS App
+        run: dart setup.dart macos --arch arm64 --env stable
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-macos-arm64
+          path: ./dist
+          overwrite: true
+
   release:
     name: Publish Release
-    needs: [android, windows]
+    needs: [android, windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -139,13 +209,27 @@ jobs:
           name: xbone-windows-amd64
           path: release/windows
 
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-linux-amd64
+          path: release/linux
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-macos-arm64
+          path: release/macos
+
       - name: Collect release assets
         shell: bash
         run: |
           set -e
           mkdir -p assets
           # 把构建产物重命名为统一的 XBONE 命名：Flclash -> XBONE，便携包补 -portable
-          find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \) | while read -r f; do
+          find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
+            -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" -o -name "*.appimage" \
+            -o -name "*.dmg" \) | while read -r f; do
             base=$(basename "$f")
             new=${base/Flclash/XBONE}
             case "$new" in
