@@ -289,8 +289,7 @@ update:
 
 ## 📚 相关文档
 
-- [配置文档](./configuration.md)
-- [安全配置](./security.md)
+- [文档中心](./README.md)
 - [服务端部署](./server-deployment.md)
 - [快速开始](./quick-start.md)
 

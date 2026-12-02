@@ -391,8 +391,7 @@ app.listen(3000);
 
 ## 📚 相关文档
 
-- [配置文档](./configuration.md)
-- [安全配置](./security.md)
+- [文档中心](./README.md)
 - [核心特性](./features.md)
 - [快速开始](./quick-start.md)
 
