@@ -66,15 +66,112 @@ Orange 是基于 [FlClash v0.8.85](https://github.com/chen08209/FlClash) 的增�
 
 > 📖 **配置教程**：[最小可用性配置指南](docs/quick-start.md) | [配置示例](docs/examples/minimal.md)
 
-### 1. 构建应用
+### 1. 下载安装包
+
+所有安装包都在 [Release 页面](https://github.com/planessr/XBONE/releases/tag/latest) 提供，推送 `main` 后会自动更新到最新构建。按你的系统选择对应文件：
+
+| 平台 | 安装包文件 | 说明 |
+|------|-----------|------|
+| Android | `XBONE-<版本>-android-arm64-v8a.apk` | 安卓 7.0+，arm64 机型 |
+| Windows | `XBONE-<版本>-windows-amd64-setup.exe` | 安装版，双击下一步即可 |
+| Windows | `XBONE-<版本>-windows-amd64-portable.zip` | 便携版，解压即用，不写注册表 |
+| Linux | `XBONE-<版本>-linux-amd64.deb` | Debian / Ubuntu 系（amd64） |
+| Linux | `XBONE-<版本>-linux-amd64.AppImage` | 通用免安装包，多数发行版可直接运行 |
+| macOS | `XBONE-<版本>-macos-arm64.dmg` | Apple 芯片（M 系列） |
+| macOS | `XBONE-<版本>-macos-amd64.dmg` | Intel 芯片 |
+
+### 2. 各平台安装步骤
+
+#### 🤖 Android
+
+1. 在 Release 页面下载 `.apk` 文件传到手机。
+2. 首次安装时系统会提示“允许安装未知来源应用”，按提示在设置里允许当前浏览器/文件管理器。
+3. 点击 `.apk` 完成安装，桌面出现应用图标后打开即可。
+
+#### 💻 Windows
+
+- **安装版（.exe）**：双击 `setup.exe`，按向导选择安装目录，完成后从开始菜单或桌面快捷方式启动。
+- **便携版（.zip）**：解压压缩包，进入解压后的文件夹，双击主程序运行即可；配置文件保存在程序同目录。
+
+> 若 Windows SmartScreen 弹出“已保护你的电脑”，点击“更多信息” → “仍要运行”（本应用为自行构建，未购买代码签名证书）。
+
+#### 🐧 Linux
+
+**deb 包（Debian / Ubuntu）：**
+
+```bash
+# 进入下载目录后执行（文件名按实际版本替换）
+sudo apt install ./XBONE-2.6.1-linux-amd64.deb
+```
+
+也可以用：
+
+```bash
+sudo dpkg -i XBONE-2.6.1-linux-amd64.deb
+sudo apt-get install -f   # 自动补齐缺失依赖
+```
+
+**AppImage 通用包：**
+
+```bash
+chmod +x XBONE-2.6.1-linux-amd64.AppImage
+./XBONE-2.6.1-linux-amd64.AppImage
+```
+
+> 部分精简系统缺少 GTK / WebKit 依赖，可先执行：
+> `sudo apt install -y libgtk-3-dev libayatana-appindicator3-dev libkeybinder-3.0-dev libwebkit2gtk-4.1-dev`
+
+#### 🍎 macOS
+
+1. 先确认自己的芯片类型：苹果菜单 →“关于本机”，看到“Apple M 系列”选 **arm64**，看到“Intel”选 **amd64**。
+2. 打开下载的 `.dmg`，把应用图标拖到“应用程序”文件夹。
+3. 首次启动：如果提示“无法打开，因为无法验证开发者”，在“应用程序”里**右键点应用 → 打开**，再确认打开；也可以在终端执行下面命令移除隔离属性后再启动：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Flclash.app
+```
+
+### 3. 自己从源码构建
 
 > 🛠️ **详细步骤**：[构建指南](docs/build-guide.md)
 
-### 2. 配置应用
+### 4. 配置应用
 
 详细配置步骤请查看文档：
 
 > ⚙️ **配置指南**：[快速开始](docs/quick-start.md) | [配置文档](docs/configuration.md) | [配置示例](docs/examples/minimal.md)
+
+---
+
+## 📖 使用教程
+
+<div align="center">
+
+**① 主页** — 启动应用后进入主页，可查看当前连接状态、节点与入口信息。
+
+![主页](images/homepage.jpg)
+
+**② 套餐计划** — 在套餐页面查看可用的订阅套餐与价格。
+
+![套餐计划](images/plans.jpg)
+
+**③ 购买页面** — 选择套餐后在购买页面下单支付，套餐生效后订阅会自动写入客户端。
+
+![购买](images/purchase.jpg)
+
+**④ 邀请页面** — 可查看邀请链接、邀请人数与返利情况。
+
+![邀请](images/invitepage.jpg)
+
+**⑤ 通知公告** — 查看站点公告、维护通知与最新动态。
+
+![通知](images/notice.jpg)
+
+**⑥ 连接上网** — 订阅写入后回到主页，选择可用节点，打开主开关即可连接；如需切换节点或查看延迟，在节点列表里选择对应线路。
+
+</div>
+
+> 💡 首次使用需要先在面板侧完成注册 / 登录；如果应用内打不开面板地址，请确认网络或按 [快速开始](docs/quick-start.md) 配置好转发代理。
 
 ---
 
@@ -134,12 +231,12 @@ Orange 是基于 [FlClash v0.8.85](https://github.com/chen08209/FlClash) 的增�
 
 ## 📱 平台支持
 
-| 平台 | 状态 | 备注 |
+| 平台 | 状态 | 产物 / 备注 |
 |-----|------|------|
-| Android | ✅ 支持 | 推荐 Android 7.0+ |
-| Windows | ✅ 支持 | Windows 10+ |
-| macOS | ✅ 支持 | macOS 10.14+ |
-| Linux | ✅ 支持 | 需安装依赖 |
+| Android | ✅ 支持 | arm64-v8a APK，推荐 Android 7.0+ |
+| Windows | ✅ 支持 | amd64 安装版 exe + 便携版 zip，Windows 10+ |
+| macOS | ✅ 支持 | arm64（Apple 芯片）/ amd64（Intel）dmg，macOS 10.14+ |
+| Linux | ✅ 支持 | amd64 deb + AppImage，需 GTK / WebKit 依赖 |
 | iOS | ⏳ 规划中 | 待适配 |
 
 ---
