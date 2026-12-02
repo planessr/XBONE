@@ -1,9 +1,20 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// 【顶层新增，不在android{}内部】适配AGP9.1.1 + Kotlin2.4.10新DSL
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        languageVersion.set(KotlinVersion.KOTLIN_2_4)
+        apiVersion.set(KotlinVersion.KOTLIN_2_4)
+    }
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
@@ -32,9 +43,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
+    // ====== 已删除旧的 kotlinOptions {} 废弃代码 ======
 
     defaultConfig {
         applicationId = "com.follow.clash"
