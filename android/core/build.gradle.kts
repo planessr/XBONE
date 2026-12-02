@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// ✅ Kotlin编译器配置移到文件顶层，不在android{}内部
+// Kotlin编译器配置移到文件顶层，不在android{}内部
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -39,7 +39,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            // ✅ srcDirs 废弃 → 使用 directories
+            // srcDirs 废弃 → 使用 directories
             jniLibs {
                 directories("src/main/jniLibs")
             }
@@ -52,8 +52,6 @@ android {
             version = "3.22.1"
         }
     }
-
-    // ⚠️【彻底删除原来这里的 kotlinOptions {} 整块，不要残留一行！】
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
