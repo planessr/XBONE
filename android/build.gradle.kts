@@ -1,8 +1,6 @@
 allprojects {
     repositories {
         google()
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
         mavenCentral()
     }
 }
@@ -15,7 +13,6 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
-// 统一所有子模块（含 flutter_js 等第三方插件）的 Kotlin JVM 目标为 17
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
         compilerOptions {
