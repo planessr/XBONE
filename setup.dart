@@ -561,7 +561,6 @@ case Target.android:
   );
   return;
 
-
       case Target.macos:
         await _getMacosDependencies();
         _buildDistributor(
