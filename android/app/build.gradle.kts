@@ -36,7 +36,7 @@ val isRelease = mStoreFile.exists()
 android {
     namespace = "com.follow.clash"
     compileSdk = 36
-    ndkVersion = "28.0.13004108"
+    ndkVersion = "27.3.13750724"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
