@@ -10,17 +10,15 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        // GitHub runner 海外环境优先官方google源，删掉残缺的aliyun google镜像
+        google()
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
         maven { url = uri("https://maven.aliyun.com/repository/public") }
-        google()
         mavenCentral()
         gradlePluginPortal()
     }
 }
-
-
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
