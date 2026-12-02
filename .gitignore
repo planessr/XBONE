@@ -35,9 +35,9 @@ migrate_working_dir/
 /build/
 /dist/
 
-# Generated files (build_runner, freezed, etc.)
-*.g.dart
-*.freezed.dart
+# 生成文件已直接提交到仓库，CI 不再执行 build_runner（旧 analyzer 与 Dart 3.14 不兼容）
+# *.g.dart
+# *.freezed.dart
 
 # Symbolication related
 app.*.symbols

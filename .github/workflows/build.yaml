@@ -47,16 +47,8 @@ jobs:
       - name: Flutter Pub Get
         run: flutter pub get
 
-      - name: Build XBoard SDK Code
-        working-directory: lib/sdk/flutter_xboard_sdk
-        run: |
-          flutter pub get
-          dart run build_runner build --delete-conflicting-outputs
-
-      - name: Generate Main Project Code
-        run: |
-          flutter pub get
-          dart run build_runner build --delete-conflicting-outputs
+      # 生成的 .g.dart / .freezed.dart 已提交到仓库，CI 不再执行 build_runner
+      # （旧版 analyzer 与 Dart 3.14 不兼容，会在代码生成阶段崩溃）
 
       - name: Build Android APK
         run: dart setup.dart android --arch arm64 --env stable

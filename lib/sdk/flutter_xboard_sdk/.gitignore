@@ -48,7 +48,7 @@ app.*.map.json
 .env.local
 .env.production
 
-# Generated Freezed and JsonSerializable files
-*.g.dart
-*.freezed.dart
+# 生成文件已直接提交到仓库，CI 不再执行 build_runner
+# *.g.dart
+# *.freezed.dart
 test/config/test_config.dart
