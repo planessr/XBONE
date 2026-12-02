@@ -250,7 +250,9 @@ jobs:
         shell: bash
         run: |
           set -e
-          mkdir -p assets
+          # 独立暂存目录，避免和仓库自带的 assets/ 资源目录（cer/config/fonts/images 等）混淆
+          rm -rf release-assets
+          mkdir -p release-assets
           # 把构建产物重命名为统一的 XBONE 命名：Flclash -> XBONE，便携包补 -portable
           find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
             -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" -o -name "*.appimage" \
@@ -260,9 +262,9 @@ jobs:
             case "$new" in
               *windows-amd64.zip) new=${new/-amd64.zip/-amd64-portable.zip} ;;
             esac
-            cp "$f" "assets/$new"
+            cp "$f" "release-assets/$new"
           done
-          ls -lh assets/
+          ls -lh release-assets/
 
       - name: Publish to Release
         env:
@@ -278,4 +280,4 @@ jobs:
           fi
           # 每次发布都按模板刷新 Release 说明（含四平台产物清单）
           gh release edit "$TAG" --notes-file "$NOTES"
-          gh release upload "$TAG" assets/* --clobber
+          gh release upload "$TAG" release-assets/* --clobber
