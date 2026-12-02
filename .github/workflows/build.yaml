@@ -146,6 +146,16 @@ jobs:
         working-directory: lib/sdk/flutter_xboard_sdk
         run: |
           flutter pub get
+      - name: Patch plugin Linux -Werror
+        shell: bash
+        run: |
+          set -e
+          # 第三方 Linux 插件模板自带 -Werror，新版编译器下弃用/未初始化告警会被当成错误，
+          # 打包前统一把插件 linux/CMakeLists.txt 里的 -Werror 去掉（保留 -Wall）。
+          find "$HOME/.pub-cache" -path "*/linux/CMakeLists.txt" -print0 |
+            while IFS= read -r -d '' f; do
+              perl -0pi -e 's/\s*-Werror\b//g' "$f"
+            done
       - name: Build Linux App
         run: dart setup.dart linux --arch amd64 --env stable
       - name: Upload Linux Artifact
