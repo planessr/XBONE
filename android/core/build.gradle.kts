@@ -6,7 +6,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Kotlin编译器配置移到文件顶层，不在android{}内部
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -39,10 +38,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            // srcDirs 废弃 → 使用 directories
-            jniLibs {
-                directories("src/main/jniLibs")
-            }
+            jniLibs.srcDirs("src/main/jniLibs")
         }
     }
 
