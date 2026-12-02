@@ -1,11 +1,11 @@
 name: XBONE Build
 # 触发方式：
-#   1. 推送标签 v*（例如 v2.6.1）自动打包
+#   1. 推送 main 分支自动打包并发布到 Release（滚动预发布 latest）
 #   2. 在 Actions 页面手动点 "Run workflow" 打包
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
   workflow_dispatch:
 env:
   FLUTTER_CHANNEL: stable
@@ -116,3 +116,43 @@ jobs:
           name: xbone-windows-amd64
           path: ./dist
           overwrite: true
+
+  release:
+    name: Publish Release
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-android-arm64
+          path: release/android
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-windows-amd64
+          path: release/windows
+
+      - name: Collect release assets
+        shell: bash
+        run: |
+          set -e
+          mkdir -p assets
+          find release -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \) -exec cp {} assets/ \;
+          ls -lh assets/
+
+      - name: Publish to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          TAG="latest"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "XBONE latest" --prerelease \
+              --notes "main 分支自动构建产物，随每次推送更新。"
+          fi
+          gh release upload "$TAG" assets/* --clobber
