@@ -556,10 +556,11 @@ case Target.android:
     target: target,
     targets: "apk",
     args:
-        ",split-per-abi --android-skip-build-dependency-validation --build-target-platform ${defaultTargets.join(",")}",
+        ",split-per-abi,--android-skip-build-dependency-validation,--build-target-platform ${defaultTargets.join(",")}",
     env: env,
   );
   return;
+
 
       case Target.macos:
         await _getMacosDependencies();
