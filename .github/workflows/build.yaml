@@ -20,42 +20,54 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+
       - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: false
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
+
       - name: Flutter Pub Get
         run: flutter pub get
+
       - name: Build XBoard SDK Code
         working-directory: lib/sdk/flutter_xboard_sdk
         run: |
           flutter pub get
-      - name: Build Main Project Code
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate Main Project Code
         run: |
           flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
       - name: Build Android APK
         run: dart setup.dart android --arch arm64 --env stable
+
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
           name: xbone-android-arm64
           path: ./dist
           overwrite: true
+
   windows:
     name: Windows (amd64)
     runs-on: windows-latest
