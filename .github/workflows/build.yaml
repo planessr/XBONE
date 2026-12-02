@@ -123,6 +123,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # release 任务不 checkout 仓库，显式指定仓库，避免 gh 靠 git remote 推断报 "not a git repository"
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Download Android artifact
         uses: actions/download-artifact@v4
