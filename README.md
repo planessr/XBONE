@@ -7,8 +7,6 @@
 
 **基于 FlClash v0.8.85 的多平台代理客户端，深度集成全新 XBoard 面板支持**
 
-[English](README.md) | [简体中文](README_zh_CN.md)
-
 </div>
 
 ---
@@ -233,7 +231,7 @@ xattr -dr com.apple.quarantine /Applications/Flclash.app
 |-----|------|------|
 | Android | ✅ 支持 | arm64-v8a APK，推荐 Android 7.0+ |
 | Windows | ✅ 支持 | amd64 安装版 exe + 便携版 zip，Windows 10+ |
-| macOS | ✅ 支持 | arm64（Apple 芯片）/ amd64（Intel）dmg，macOS 10.14+ |
+| macOS | ✅ 支持 | arm64（Apple 芯片）/ amd64（Intel）dmg，macOS 10.15+ |
 | Linux | ✅ 支持 | amd64 deb + AppImage，需 GTK / WebKit 依赖 |
 | iOS | ⏳ 规划中 | 待适配 |
 
