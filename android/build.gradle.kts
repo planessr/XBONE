@@ -29,6 +29,26 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// 部分第三方插件（如 dynamic_color 1.7.0）把 compileSdk 写死为 31，
+// 但其传递依赖的 androidx 库要求 32/34+，会在 checkReleaseAarMetadata 阶段失败。
+// 这里在子项目评估后统一把 compileSdk 抬到 36（与 app 模块一致），反射调用以兼容新旧 AGP DSL。
+subprojects {
+    afterEvaluate {
+        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
+        try {
+            val methods = androidExt.javaClass.methods
+            val setter = methods.firstOrNull {
+                it.name in listOf("setCompileSdk", "setCompileSdkVersion") && it.parameterCount == 1
+            } ?: methods.firstOrNull {
+                it.name == "compileSdkVersion" && it.parameterCount == 1
+            }
+            setter?.invoke(androidExt, 36)
+        } catch (e: Exception) {
+            println("[compileSdk override] ${project.name}: ${e.message}")
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
