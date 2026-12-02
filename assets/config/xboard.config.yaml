@@ -1,0 +1,34 @@
+# XBoard 配置文件（XBONE 正式配置）
+
+xboard:
+  # 后端提供商类型，需与本地兜底配置 JSON 中 panels 的键名一致
+  provider: mihomo
+
+  # Crisp 在线客服 Website ID（原生 SDK），留空则不启用客服
+  crisp_website_id: "f8137d25-bda9-442d-956d-a78fe8461088"
+
+  # 远程配置源（本包未使用外部分发服务，面板信息见本地兜底 remote.config.json）
+  remote_config:
+    sources: []
+
+  # 应用信息
+  app:
+    # 登录页面显示的标题
+    title: XBONE
+    # 登录页面显示的网站地址
+    website: wk.xbone.fyi
+
+  # 订阅配置
+  subscription:
+    # 无加密订阅：false 直接使用普通订阅
+    prefer_encrypt: false
+    # 无加密订阅，解密密钥留空
+    decrypt_key: ""
+
+  # 安全与加密配置
+  security:
+    # 后端未使用响应混淆，留空
+    obfuscation_prefix: ""
+    user_agents:
+      api_encrypted: ""
+      domain_racing_test: "FlClash/1.0 (Domain Racing Test)"
