@@ -51,16 +51,21 @@ jobs:
       # 生成的 .g.dart / .freezed.dart 已提交到仓库，CI 不再执行 build_runner
       # （旧版 analyzer 与 Dart 3.14 不兼容，会在代码生成阶段崩溃）
 
-      # dynamic_color 1.7.0 等插件把 compileSdkVersion 写死为 31，但其传递依赖的
-      # androidx 要求 32/34+，会在 checkReleaseAarMetadata 阶段失败。这里在打包前
-      # 统一把插件 android/build.gradle 里写死的 compileSdkVersion 31 抬到 36。
+      # 部分第三方插件（dynamic_color 1.7.0 写死 31、file_picker 8.3.7 写死 34 等）
+      # 把 compileSdk 写死成低于 36 的数值，但其传递依赖要求 36，会在
+      # checkReleaseAarMetadata 阶段失败。这里在打包前统一把所有插件 android 工程里
+      # 写死的数值 compileSdk / compileSdkVersion 抬到 36（保留原 DSL 写法与分隔符）。
       - name: Patch third-party plugin compileSdk
         shell: bash
         run: |
           set -e
-          find "$HOME/.pub-cache" -path "*/android/build.gradle" \
-            -exec sed -i 's/compileSdkVersion 31/compileSdkVersion 36/g' {} +
-          grep -Rn "compileSdkVersion" "$HOME/.pub-cache/hosted"/*/dynamic_color-*/android/build.gradle || true
+          find "$HOME/.pub-cache" \( -path "*/android/build.gradle" -o -path "*/android/build.gradle.kts" \) -print0 |
+            while IFS= read -r -d '' f; do
+              perl -0pi -e 's/\bcompileSdk(Version)?(\s*=\s*|\s+)(\d+)/my $k=$1||""; my $sep=$2; my $n=$3; $n<36?sprintf("compileSdk%s%s36",$k,$sep):sprintf("compileSdk%s%s%d",$k,$sep,$n)/ge' "$f"
+            done
+          grep -RnE "compileSdk(Version)?[[:space:]=]+[0-9]+" \
+            "$HOME/.pub-cache/hosted"/*/dynamic_color-*/android/ \
+            "$HOME/.pub-cache/hosted"/*/file_picker-*/android/ || true
 
       - name: Build Android APK
         env:
