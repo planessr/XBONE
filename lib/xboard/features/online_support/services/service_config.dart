@@ -1,5 +1,6 @@
 import 'package:fl_clash/xboard/core/core.dart';
 import 'package:fl_clash/xboard/config/core/service_locator.dart';
+import 'package:fl_clash/xboard/config/internal/xboard_config_accessor.dart';
 import 'package:fl_clash/xboard/config/services/online_support_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
@@ -26,7 +27,32 @@ class CustomerSupportServiceConfig {
   /// HTTP API 基础URL
   static String? get apiBaseUrl {
     _initializeService();
-    return _service?.getApiBaseUrl();
+    final configured = _service?.getApiBaseUrl();
+    if (configured != null && configured.trim().isNotEmpty) {
+      return configured.trim();
+    }
+    // 远程客服地址未下发时，回退到面板地址的源站，避免拼出缺少 host 的相对路径
+    return _fallbackPanelOrigin();
+  }
+
+  /// 取当前面板地址的源站（scheme://host[:port]）作为兜底
+  static String? _fallbackPanelOrigin() {
+    try {
+      final accessor = ServiceLocator.get<XBoardConfigAccessor>();
+      final panelUrl = accessor.getFirstPanelUrl();
+      if (panelUrl == null || panelUrl.trim().isEmpty) {
+        return null;
+      }
+      final uri = Uri.parse(panelUrl.trim());
+      if (!uri.hasScheme || uri.host.isEmpty) {
+        return null;
+      }
+      final port = uri.hasPort ? ':${uri.port}' : '';
+      return '${uri.scheme}://${uri.host}$port';
+    } catch (e) {
+      _logger.error('获取面板回退地址失败', e);
+      return null;
+    }
   }
 
   /// WebSocket 基础URL

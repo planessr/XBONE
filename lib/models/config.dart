@@ -123,7 +123,7 @@ extension AccessControlExt on AccessControl {
 @freezed
 class WindowProps with _$WindowProps {
   const factory WindowProps({
-    @Default(850) double width,
+    @Default(1280) double width,
     @Default(800) double height,
     double? top,
     double? left,

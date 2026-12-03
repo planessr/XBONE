@@ -8,8 +8,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/material.dart';
 
-const appName = "Flclash";
-const appNameEn = "Flclash"; // 用于 HTTP User-Agent 的英文名称
+const appName = "XBONE";
+const appNameEn = "XBONE"; // 用于 HTTP User-Agent 的英文名称
 const appHelperService = "FlClashHelperService";
 const coreName = "clash.meta";
 const browserUa =
@@ -46,7 +46,7 @@ const localhost = "127.0.0.1";
 const clashConfigKey = "clash_config";
 const configKey = "config";
 const double dialogCommonWidth = 300;
-const repository = "chen08209/FlClash";
+const repository = "planessr/XBONE";
 const defaultExternalController = "127.0.0.1:9090";
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;

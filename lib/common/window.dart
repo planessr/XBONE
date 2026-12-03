@@ -25,18 +25,20 @@ class Window {
     final screenSize = primaryDisplay.size;
     
     // 计算合适的窗口尺寸
-    // 1. 如果配置的尺寸小于屏幕的60%，使用配置的尺寸
-    // 2. 如果配置的尺寸过大，则使用屏幕的60%（留出足够空间给任务栏和其他窗口）
-    final maxWidth = screenSize.width * 0.55;
-    final maxHeight = screenSize.height * 0.55;
-    
+    // 1. 如果配置的尺寸小于屏幕的 92%，使用配置的尺寸
+    // 2. 如果配置的尺寸过大，则限制在屏幕的 92%（留出任务栏和边距）
+    final maxWidth = screenSize.width * 0.92;
+    final maxHeight = screenSize.height * 0.92;
+
     final windowWidth = props.width > maxWidth ? maxWidth : props.width.toDouble();
     final windowHeight = props.height > maxHeight ? maxHeight : props.height.toDouble();
-    
+
+    // 最小窗口尺寸：保证界面不会被压得太小；不设置最大尺寸，允许最大化和自由拉大
+    const minWindowSize = Size(960, 600);
+
     WindowOptions windowOptions = WindowOptions(
       size: Size(windowWidth, windowHeight),
-      minimumSize: Size(windowWidth, windowHeight), // 固定最小尺寸等于窗口尺寸
-      maximumSize: Size(windowWidth, windowHeight), // 固定最大尺寸等于窗口尺寸，禁用调整大小
+      minimumSize: minWindowSize,
     );
     if (!Platform.isMacOS || version > 10) {
       await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
@@ -74,7 +76,7 @@ class Window {
     }
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.setPreventClose(true);
-      await windowManager.setResizable(false); // 禁用窗口缩放
+      await windowManager.setResizable(true); // 允许自由缩放与最大化
     });
   }
 
