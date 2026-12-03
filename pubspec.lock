@@ -300,10 +300,9 @@ packages:
   crisp_chat:
     dependency: "direct main"
     description:
-      name: crisp_chat
-      sha256: e21e3b115151f3bc43515910ebc4d376bcd5d5b9e406fe528d765f87336643c7
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "plugins/crisp_chat"
+      relative: true
+    source: path
     version: "3.0.0"
   cross_file:
     dependency: transitive

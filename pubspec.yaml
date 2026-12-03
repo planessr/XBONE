@@ -75,7 +75,8 @@ dependencies:
   socks5_proxy: ^2.1.1
   flutter_xboard_sdk:
     path: lib/sdk/flutter_xboard_sdk
-  crisp_chat: ^3.0.0
+  crisp_chat:
+    path: plugins/crisp_chat
 dev_dependencies:
   flutter_test:
     sdk: flutter

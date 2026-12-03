@@ -185,6 +185,11 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-macos-${{ hashFiles('core/go.sum') }}
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -192,10 +197,31 @@ jobs:
           cache: true
       - name: Flutter Pub Get
         run: flutter pub get
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            macos/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-macos-${{ hashFiles('macos/Podfile.lock') }}
       - name: Build XBoard SDK Code
         working-directory: lib/sdk/flutter_xboard_sdk
         run: |
           flutter pub get
+      # Flutter 3.50 的 release 构建默认出 universal（arm64 + x86_64 双架构）。
+      # 本任务本来就只发单一架构产物：Intel runner 排除 arm64，Silicon runner 排除 x86_64，
+      # 避免在慢速 Intel 上白白交叉编译另一套原生框架。
+      - name: Pin macOS build architecture
+        shell: bash
+        run: |
+          set -e
+          if [ "${{ matrix.arch }}" = "amd64" ]; then
+            echo "EXCLUDED_ARCHS = arm64" >> macos/Runner/Configs/Release.xcconfig
+          else
+            echo "EXCLUDED_ARCHS = x86_64" >> macos/Runner/Configs/Release.xcconfig
+          fi
+          echo "--- Release.xcconfig ---"
+          cat macos/Runner/Configs/Release.xcconfig
       - name: Build macOS App
         run: dart setup.dart macos --arch ${{ matrix.arch }} --env stable
       - name: Upload macOS Artifact
