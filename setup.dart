@@ -132,9 +132,15 @@ class Build {
         ),
       ];
 
-  static String get appName => "Flclash";
+  static String get appName => "XBONE";
 
-  static String get coreName => "FlClashCore";
+  // Windows 桌面端核心/助手使用 XBONE 命名；Linux/macOS 保持原始核心名，
+  // 避免改动已经验证通过的其它平台打包布局。
+  static String coreNameFor(Target target) =>
+      target == Target.windows ? "XBONECore" : "FlClashCore";
+
+  static String helperNameFor(Target target) =>
+      target == Target.windows ? "XBONEHelperService" : "FlClashHelperService";
 
   static String get libName => "libclash";
 
@@ -245,7 +251,7 @@ class Build {
 
       final fileName = isLib
           ? "$libName${item.target.dynamicLibExtensionName}"
-          : "$coreName${item.target.executableExtensionName}";
+          : "${coreNameFor(item.target)}${item.target.executableExtensionName}";
       final outPath = join(
         outFileDir,
         fileName,
@@ -309,7 +315,7 @@ class Build {
     final targetPath = join(
       outDir,
       target.name,
-      "FlClashHelperService${target.executableExtensionName}",
+      "${helperNameFor(target)}${target.executableExtensionName}",
     );
     await File(outPath).copy(targetPath);
   }

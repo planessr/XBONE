@@ -4,7 +4,8 @@ app_name: XBONE
 publisher: XBONE
 publisher_url: https://github.com/planessr/XBONE
 display_name: XBONE
-executable_name: Flclash.exe
+install_dir_name: '{autopf64}\XBONE'
+executable_name: XBONE.exe
 output_base_file_name: XBONE
 setup_icon_file: ..\windows\runner\resources\app_icon.ico
 locales:

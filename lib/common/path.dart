@@ -40,7 +40,9 @@ class AppPath {
   }
 
   String get corePath {
-    return join(executableDirPath, "FlClashCore$executableExtension");
+    // Windows 端核心更名为 XBONECore；Linux/macOS 沿用已验证的原始核心名。
+    final coreName = Platform.isWindows ? "XBONECore" : "FlClashCore";
+    return join(executableDirPath, "$coreName$executableExtension");
   }
 
   String get helperPath {

@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:fl_clash/xboard/widgets/navigation/desktop_navigation_rail.dart';
 import 'package:fl_clash/xboard/widgets/navigation/mobile_navigation_bar.dart';
+import 'package:fl_clash/xboard/features/support/crisp_service.dart';
+import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,10 +18,31 @@ class AdaptiveShellLayout extends ConsumerWidget {
     required this.child,
   });
 
-  void _onDestinationSelected(BuildContext context, int index, bool isDesktop) {
+  /// 打开 Crisp 在线客服，自动带上当前登录邮箱与昵称。
+  void _openSupport(BuildContext context, WidgetRef ref) async {
+    final authState = ref.read(xboardUserProvider);
+    final email = authState.email;
+    final userInfo = ref.read(userInfoProvider);
+
+    String? nickName;
+    final meta = userInfo?.metadata;
+    if (meta != null) {
+      nickName = (meta['username'] ?? meta['nickname'] ?? meta['name'])?.toString();
+    }
+    if ((nickName == null || nickName.isEmpty) &&
+        email != null &&
+        email.contains('@')) {
+      nickName = email.split('@').first;
+    }
+
+    await CrispService.openChat(email: email, nickName: nickName);
+  }
+
+  void _onDestinationSelected(
+      BuildContext context, WidgetRef ref, int index, bool isDesktop) {
     if (isDesktop) {
       // 桌面端路由：首页、套餐、客服、邀请
-      // 使用 context.go() 让 GoRouter 自动切换到对应的分支
+      // 客服直接唤起 Crisp，不再进入内置 WebSocket 客服页
       switch (index) {
         case 0:
           context.go('/');
@@ -28,7 +51,7 @@ class AdaptiveShellLayout extends ConsumerWidget {
           context.go('/plans');
           break;
         case 2:
-          context.go('/support');
+          _openSupport(context, ref);
           break;
         case 3:
           context.go('/invite');
@@ -81,7 +104,7 @@ class AdaptiveShellLayout extends ConsumerWidget {
         children: [
           DesktopNavigationRail(
             selectedIndex: currentIndex,
-            onDestinationSelected: (index) => _onDestinationSelected(context, index, true),
+            onDestinationSelected: (index) => _onDestinationSelected(context, ref, index, true),
           ),
           Expanded(
             child: child,
@@ -100,7 +123,7 @@ class AdaptiveShellLayout extends ConsumerWidget {
             ? null 
             : MobileNavigationBar(
                 selectedIndex: currentIndex,
-                onDestinationSelected: (index) => _onDestinationSelected(context, index, false),
+                onDestinationSelected: (index) => _onDestinationSelected(context, ref, index, false),
               ),
       );
     }
