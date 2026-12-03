@@ -32,14 +32,22 @@ class DesktopFlutterCrispChat extends FlutterCrispChatPlatform {
         await _disposeEmbedDirectory();
 
         final userDataFolder = _resolveWindowsUserDataFolder();
+        final configuration = userDataFolder != null
+            ? CreateConfiguration(
+                title: 'Crisp Chat',
+                titleBarTopPadding: 0,
+                windowWidth: 420,
+                windowHeight: 720,
+                userDataFolderWindows: userDataFolder,
+              )
+            : CreateConfiguration(
+                title: 'Crisp Chat',
+                titleBarTopPadding: 0,
+                windowWidth: 420,
+                windowHeight: 720,
+              );
         final webview = await WebviewWindow.create(
-          configuration: CreateConfiguration(
-            title: 'Crisp Chat',
-            titleBarTopPadding: 0,
-            windowWidth: 420,
-            windowHeight: 720,
-            if (userDataFolder != null) userDataFolderWindows: userDataFolder,
-          ),
+          configuration: configuration,
         );
         _webview = webview;
 
