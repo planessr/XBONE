@@ -183,7 +183,9 @@ jobs:
           - arch: arm64
             runner: macos-latest
           - arch: amd64
-            runner: macos-26-intel
+            # 试验：放到 Silicon 机器上交叉编译 x86_64，绕开慢速 Intel runner；
+            # 若交叉编译出不来可用 x64 切片，回退为 macos-26-intel。
+            runner: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
