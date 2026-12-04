@@ -47,18 +47,26 @@ class EncryptedSubscriptionService {
 
       _logger.info('获取到订阅URL: $subscribeUrl');
 
-      // 2. 从订阅URL中提取订阅token（不是Auth Token！）
+      // 2. 本地静态端点配置缺失时，直接复用面板返回的原始订阅链接拉取并解密，
+      //    避免因兜底配置没有 subscription 段、subscriptionInfo 为 null 而直接失败。
+      final localSubInfo = XBoardConfig.subscriptionInfo;
+      if (localSubInfo == null || localSubInfo.urls.isEmpty) {
+        _logger.info('本地订阅端点配置为空，直接使用面板原始订阅链接');
+        return await _fetchAndDecrypt(subscribeUrl);
+      }
+
+      // 3. 从订阅URL中提取订阅token（不是Auth Token！）
       final token = _extractTokenFromSubscriptionUrl(subscribeUrl);
-      
+
       if (token == null || token.isEmpty) {
         return SubscriptionResult.failure('无法从订阅URL中提取token: $subscribeUrl');
       }
 
       _logger.info('从订阅URL提取到订阅token: ${token.substring(0, 8)}...');
 
-      // 3. 使用订阅token获取加密订阅
+      // 4. 使用订阅token获取加密订阅
       return await getEncryptedSubscription(
-        token, 
+        token,
         preferEncrypt: preferEncrypt,
         enableRace: enableRace,
       );
@@ -115,10 +123,14 @@ class EncryptedSubscriptionService {
     try {
       _logger.info('开始获取加密订阅，token: ${token.substring(0, 8)}..., 竞速模式: $enableRace');
 
-      // 1. 获取订阅配置
+      // 1. 获取订阅配置；本地端点缺失时回退到登录数据里的原始订阅链接
       final subscriptionInfo = XBoardConfig.subscriptionInfo;
-      if (subscriptionInfo == null) {
-        return SubscriptionResult.failure('未找到订阅配置信息');
+      if (subscriptionInfo == null || subscriptionInfo.urls.isEmpty) {
+        _logger.warning('本地订阅端点配置为空，改为从登录数据获取原始订阅链接');
+        return await getEncryptedSubscriptionFromLogin(
+          preferEncrypt: preferEncrypt,
+          enableRace: enableRace,
+        );
       }
 
       // 2. 构建订阅URL（使用竞速或单一URL）
@@ -187,8 +199,38 @@ class EncryptedSubscriptionService {
     }
   }
 
+  /// 直接用给定订阅链接拉取并解密（静态端点配置缺失时的兜底）
+  ///
+  /// [url] 面板返回的原始订阅链接
+  static Future<SubscriptionResult> _fetchAndDecrypt(String url) async {
+    final encryptedData = await _fetchEncryptedData(url);
+    if (!encryptedData.success) {
+      return SubscriptionResult.failure(encryptedData.error!);
+    }
+
+    final decryptKey = await ConfigFileLoaderHelper.getDecryptKey();
+    final decryptResult = XBoardDecryptHelper.smartDecrypt(
+      encryptedData.data!,
+      configuredKey: decryptKey,
+      tryFallback: true,
+    );
+    if (!decryptResult.success) {
+      _logger.error('[订阅服务] 💥 解密失败: ${decryptResult.message}');
+      return SubscriptionResult.failure('解密失败: ${decryptResult.message}');
+    }
+
+    _logger.info('[订阅服务] 🎉 解密成功！使用密钥: ${decryptResult.keyUsed?.substring(0, 8)}...');
+    return SubscriptionResult.success(
+      content: decryptResult.content,
+      encryptionUsed: true,
+      keyUsed: decryptResult.keyUsed,
+      originalUrl: url,
+      subscriptionUserInfo: encryptedData.subscriptionUserInfo,
+    );
+  }
+
   /// 获取加密数据（支持重试）
-  /// 
+  ///
   /// [url] 订阅URL
   /// 返回加密的数据内容和订阅信息
   static Future<DataResult> _fetchEncryptedData(String url) async {
@@ -291,13 +333,16 @@ class EncryptedSubscriptionService {
       _logger.info('回退到普通订阅模式');
 
       final subscriptionInfo = XBoardConfig.subscriptionInfo;
-      if (subscriptionInfo == null) {
-        return SubscriptionResult.failure('未找到订阅配置信息');
+      if (subscriptionInfo == null || subscriptionInfo.urls.isEmpty) {
+        _logger.warning('本地订阅端点配置为空，普通回退也改为使用登录原始链接');
+        return await getEncryptedSubscriptionFromLogin(
+          enableRace: enableRace,
+        );
       }
 
       // 尝试获取普通端点（使用竞速或单一URL）
       String? normalUrl;
-      
+
       if (enableRace && (subscriptionInfo.urls.length > 1)) {
         _logger.info('[普通订阅竞速] 启动竞速选择普通端点...');
         normalUrl = await XBoardConfig.getFastestSubscriptionUrl(
@@ -307,7 +352,7 @@ class EncryptedSubscriptionService {
       } else {
         normalUrl = subscriptionInfo.buildSubscriptionUrl(token, forceEncrypt: false);
       }
-      
+
       if (normalUrl == null) {
         return SubscriptionResult.failure('无法构建普通订阅URL');
       }
@@ -317,10 +362,20 @@ class EncryptedSubscriptionService {
         return SubscriptionResult.failure(result.error!);
       }
 
+      // 普通端点在本方案下同样可能被插件加密：先尝试解密，失败再按明文兜底
+      final fallbackKey = await ConfigFileLoaderHelper.getDecryptKey();
+      final decryptResult = XBoardDecryptHelper.smartDecrypt(
+        result.data!,
+        configuredKey: fallbackKey,
+        tryFallback: true,
+      );
+      final content = decryptResult.success ? decryptResult.content : result.data!;
+      final encryptionUsed = decryptResult.success;
+
       return SubscriptionResult.success(
-        content: result.data!,
-        encryptionUsed: false,
-        keyUsed: null,
+        content: content,
+        encryptionUsed: encryptionUsed,
+        keyUsed: decryptResult.success ? decryptResult.keyUsed : null,
         originalUrl: normalUrl,
         subscriptionUserInfo: result.subscriptionUserInfo,
       );

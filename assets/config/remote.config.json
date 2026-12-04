@@ -7,5 +7,31 @@
                 "description": "XBONE"
             }
         ]
+    },
+    "subscription": {
+        "enableEncrypt": true,
+        "preferredEncryptVersion": "v2",
+        "urls": [
+            {
+                "url": "https://gly.xbone.fyi",
+                "description": "XBONE",
+                "endpoints": {
+                    "v1": {
+                        "path": "/s/{token}",
+                        "requiresToken": true,
+                        "method": "GET",
+                        "description": "原生订阅接口",
+                        "isEncrypt": false
+                    },
+                    "v2": {
+                        "path": "/s/{token}",
+                        "requiresToken": true,
+                        "method": "GET",
+                        "description": "加密订阅接口（插件统一加密）",
+                        "isEncrypt": true
+                    }
+                }
+            }
+        ]
     }
 }
