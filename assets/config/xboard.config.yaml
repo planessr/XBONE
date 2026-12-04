@@ -20,10 +20,10 @@ xboard:
 
   # 订阅配置
   subscription:
-    # 无加密订阅：false 直接使用普通订阅
-    prefer_encrypt: false
-    # 无加密订阅，解密密钥留空
-    decrypt_key: ""
+    # 优先使用加密订阅：true 先拉加密内容并解密，失败自动回退普通明文
+    prefer_encrypt: true
+    # 订阅解密密钥，必须与面板「订阅归属锁定」插件里的 encrypt_key 完全一致
+    decrypt_key: "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO"
 
   # 安全与加密配置
   security:
