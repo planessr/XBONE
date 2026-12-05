@@ -6,6 +6,9 @@ import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
 import 'package:fl_clash/xboard/adapter/state/ticket_state.dart';
 import 'package:fl_clash/xboard/features/ticket/providers/ticket_provider.dart';
 import 'package:fl_clash/xboard/features/ticket/utils/ticket_status.dart';
+import 'package:fl_clash/xboard/core/core.dart';
+
+final _logger = FileLogger('ticket_detail_page.dart');
 
 class TicketDetailPage extends ConsumerStatefulWidget {
   const TicketDetailPage({super.key, required this.ticketId});
@@ -129,13 +132,22 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ],
           ),
         ),
-        data: (detail) => Column(
-          children: [
-            _buildHeader(context, detail),
-            Expanded(child: _buildMessages(detail)),
-            if (detail.status != 1) _buildReplyBar(context) else _buildClosedHint(),
-          ],
-        ),
+        data: (detail) {
+          _logger.info('[工单详情页] 渲染工单 ${detail.id}，消息数=${detail.messages.length}，'
+              'status=${detail.status} replyStatus=${detail.replyStatus}');
+          for (var i = 0; i < detail.messages.length; i++) {
+            final m = detail.messages[i];
+            _logger.info('[工单详情页] 消息[$i] isMe=${m.isMe} '
+                '内容="${m.message}" 时间=${m.createdAt.toIso8601String()}');
+          }
+          return Column(
+            children: [
+              _buildHeader(context, detail),
+              Expanded(child: _buildMessages(detail)),
+              if (detail.status != 1) _buildReplyBar(context) else _buildClosedHint(),
+            ],
+          );
+        },
       ),
     );
   }
@@ -182,10 +194,15 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       itemCount: detail.messages.length,
       itemBuilder: (context, index) {
         final msg = detail.messages[index];
-        return _MessageBubble(
-          message: msg,
-          formatTime: _formatTime,
-        );
+        try {
+          return _MessageBubble(
+            message: msg,
+            formatTime: _formatTime,
+          );
+        } catch (e, st) {
+          _logger.error('[工单详情页] 构建消息[$index]失败', e, st);
+          return const SizedBox.shrink();
+        }
       },
     );
   }
