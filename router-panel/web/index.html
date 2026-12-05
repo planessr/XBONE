@@ -94,6 +94,27 @@
       </div>
 
       <div class="card">
+        <h2>套餐购买</h2>
+        <div class="form-grid">
+          <label>套餐
+            <select id="planSelect"></select>
+          </label>
+          <label>购买周期
+            <select id="planPeriod"></select>
+          </label>
+        </div>
+        <label>优惠券（可选）
+          <div class="sub-url-row">
+            <input id="planCoupon" placeholder="输入券码" />
+            <button id="checkCouponBtn" class="secondary">校验</button>
+          </div>
+        </label>
+        <p id="planPrice" class="ok-text"></p>
+        <p id="planError" class="error hidden"></p>
+        <button id="buyPlanBtn" class="primary">确认购买</button>
+      </div>
+
+      <div class="card">
         <h2>我的订单</h2>
         <div id="orderList" class="list-box"></div>
       </div>
@@ -143,6 +164,36 @@
         <div class="sub-url-row">
           <input id="inviteLink" readonly />
           <button id="copyInvite" class="secondary">复制</button>
+        </div>
+        <div class="wallet-row">
+          <button id="withdrawBtn" class="secondary">提现</button>
+          <button id="transferBtn" class="secondary">佣金转余额</button>
+        </div>
+        <div id="withdrawForm" class="hidden">
+          <label>提现方式
+            <select id="wdMethod">
+              <option>支付宝</option>
+              <option>微信</option>
+              <option>银行卡</option>
+              <option>PayPal</option>
+              <option>USDT</option>
+            </select>
+          </label>
+          <label>收款账号
+            <input id="wdAccount" placeholder="收款账号 / 钱包地址" />
+          </label>
+          <label>提现金额（元）
+            <input id="wdAmount" type="number" step="0.01" min="0" />
+          </label>
+          <button id="submitWithdraw" class="primary">提交提现申请</button>
+          <p id="wdError" class="error hidden"></p>
+        </div>
+        <div id="transferForm" class="hidden">
+          <label>划转金额（元）
+            <input id="tfAmount" type="number" step="0.01" min="0" />
+          </label>
+          <button id="submitTransfer" class="primary">划转至余额</button>
+          <p id="tfError" class="error hidden"></p>
         </div>
         <div id="commissionList" class="list-box"></div>
       </div>

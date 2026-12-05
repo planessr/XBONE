@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'xbone_token';
 const PANEL_KEY = 'xbone_panel_token';
+const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '' };
 
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
@@ -53,9 +54,11 @@ async function loadMe() {
   const s = data.subscription || {};
   const plan = s.plan || {};
   const used = (s.u || 0) + (s.d || 0);
+  state.walletBalance = Number(u.balance || 0);
   $('userInfo').innerHTML = `
     <div class="item"><div class="k">邮箱</div><div class="v">${u.email || s.email || '-'}</div></div>
     <div class="item"><div class="k">套餐</div><div class="v">${plan.name || '-'}</div></div>
+    <div class="item"><div class="k">余额</div><div class="v">¥${state.walletBalance.toFixed(2)}</div></div>
     <div class="item"><div class="k">到期时间</div><div class="v">${fmtTime(s.expired_at)}</div></div>
     <div class="item"><div class="k">已用流量</div><div class="v">${fmtBytes(used)} / ${fmtBytes(s.transfer_enable)}</div></div>`;
   $('subUrl').value = s.subscribe_url || '';
@@ -183,6 +186,86 @@ function renderTrafficChart(list) {
 
 const orderStatusText = { 0: '待支付', 1: '开通中', 2: '已取消', 3: '已完成', 4: '已折抵' };
 
+const PERIODS = [
+  { key: 'month_price', label: '月付', field: 'month_price' },
+  { key: 'quarter_price', label: '季付', field: 'quarter_price' },
+  { key: 'half_year_price', label: '半年付', field: 'half_year_price' },
+  { key: 'year_price', label: '年付', field: 'year_price' },
+  { key: 'two_year_price', label: '两年付', field: 'two_year_price' },
+  { key: 'three_year_price', label: '三年付', field: 'three_year_price' },
+  { key: 'onetime_price', label: '一次性', field: 'onetime_price' },
+];
+
+function currentPlan() { return state.plans[Number($('planSelect').value)] || null; }
+
+function fillPeriods() {
+  const p = currentPlan();
+  const sel = $('planPeriod');
+  if (!p) { sel.innerHTML = ''; $('planPrice').textContent = ''; return; }
+  const opts = PERIODS.filter(pe => Number(p[pe.field] || 0) > 0);
+  sel.innerHTML = opts.map(pe => `<option value="${pe.key}">${pe.label} · ¥${(Number(p[pe.field]) / 100).toFixed(2)}</option>`).join('');
+  updatePlanPrice();
+}
+
+function currentPeriodPrice() {
+  const p = currentPlan();
+  if (!p) return 0;
+  const pe = PERIODS.find(x => x.key === $('planPeriod').value);
+  return pe ? Number(p[pe.field] || 0) / 100 : 0;
+}
+
+function updatePlanPrice() {
+  const price = currentPeriodPrice();
+  $('planPrice').textContent = price > 0 ? `当前价格：¥${price.toFixed(2)}` : '';
+}
+
+async function loadPlans() {
+  try {
+    const data = await api('/api/plans');
+    const hasPrice = p => PERIODS.some(pe => Number(p[pe.field] || 0) > 0);
+    state.plans = (data.list || []).filter(p => p.show !== false && p.sell !== 0 && hasPrice(p));
+    const sel = $('planSelect');
+    sel.innerHTML = state.plans.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join('') || '<option>暂无可购套餐</option>';
+    sel.onchange = fillPeriods;
+    fillPeriods();
+  } catch (e) {
+    $('planSelect').innerHTML = '<option>套餐加载失败</option>';
+  }
+}
+
+$('checkCouponBtn').onclick = async () => {
+  const p = currentPlan();
+  const code = $('planCoupon').value.trim();
+  $('planError').classList.add('hidden');
+  if (!p) { alert('请先选择套餐'); return; }
+  if (!code) { state.couponCode = ''; return; }
+  try {
+    await api('/api/coupon/check', 'POST', { code, plan_id: p.id });
+    state.couponCode = code;
+    $('planPrice').textContent = `当前价格：¥${currentPeriodPrice().toFixed(2)}（券码可用）`;
+  } catch (e) {
+    state.couponCode = '';
+    $('planError').textContent = e.message;
+    $('planError').classList.remove('hidden');
+  }
+};
+
+$('buyPlanBtn').onclick = async () => {
+  const p = currentPlan();
+  const period = $('planPeriod').value;
+  $('planError').classList.add('hidden');
+  if (!p) { $('planError').textContent = '暂无可购套餐'; $('planError').classList.remove('hidden'); return; }
+  if (!period) { $('planError').textContent = '请选择购买周期'; $('planError').classList.remove('hidden'); return; }
+  try {
+    const data = await api('/api/orders/save', 'POST', { plan_id: p.id, period, coupon_code: state.couponCode || '' });
+    await handlePay(data.trade_no);
+    loadOrders();
+  } catch (e) {
+    $('planError').textContent = e.message;
+    $('planError').classList.remove('hidden');
+  }
+};
+
 async function loadOrders() {
   try {
     const data = await api('/api/orders');
@@ -260,11 +343,15 @@ async function loadInvite() {
     const codes = info.codes || [];
     const code = (codes.find(c => c.status) || codes[0] || {}).code || '';
     $('inviteLink').value = code ? location.origin + '/?code=' + code : '';
+    const yuan = v => (Number(v || 0) / 100).toFixed(2);
+    state.availableCommission = Number(stat[4] || 0) / 100;
     $('inviteSummary').innerHTML = `
       <div class="item"><div class="k">总邀请</div><div class="v">${stat[0] ?? 0}</div></div>
-      <div class="item"><div class="k">总佣金</div><div class="v">¥${stat[1] ?? 0}</div></div>
-      <div class="item"><div class="k">待处理</div><div class="v">¥${stat[2] ?? 0}</div></div>
-      <div class="item"><div class="k">可用佣金</div><div class="v">¥${stat[4] ?? 0}</div></div>`;
+      <div class="item"><div class="k">总佣金</div><div class="v">¥${yuan(stat[1])}</div></div>
+      <div class="item"><div class="k">待处理</div><div class="v">¥${yuan(stat[2])}</div></div>
+      <div class="item"><div class="k">可用佣金</div><div class="v">¥${state.availableCommission.toFixed(2)}</div></div>
+      <div class="item"><div class="k">钱包余额</div><div class="v">¥${state.walletBalance.toFixed(2)}</div></div>`;
+    if (!$('wdAmount').value) $('wdAmount').value = state.availableCommission.toFixed(2);
     const det = await api('/api/invite/details');
     const dlist = det.list || [];
     if (!dlist.length) { $('commissionList').innerHTML = '<p class="empty">暂无佣金明细</p>'; return; }
@@ -278,6 +365,42 @@ async function loadInvite() {
     $('commissionList').innerHTML = `<p class="error">${e.message}</p>`;
   }
 }
+
+$('withdrawBtn').onclick = () => {
+  $('transferForm').classList.add('hidden');
+  $('withdrawForm').classList.toggle('hidden');
+};
+$('transferBtn').onclick = () => {
+  $('withdrawForm').classList.add('hidden');
+  $('transferForm').classList.toggle('hidden');
+};
+
+$('submitWithdraw').onclick = async () => {
+  const amount = Number($('wdAmount').value);
+  const method = $('wdMethod').value;
+  const account = $('wdAccount').value.trim();
+  $('wdError').classList.add('hidden');
+  if (!amount || amount <= 0) { $('wdError').textContent = '请填写提现金额'; $('wdError').classList.remove('hidden'); return; }
+  if (!account) { $('wdError').textContent = '请填写收款账号'; $('wdError').classList.remove('hidden'); return; }
+  try {
+    await api('/api/invite/withdraw', 'POST', { amount, method, account });
+    alert('提现申请已提交');
+    $('withdrawForm').classList.add('hidden');
+    loadInvite(); loadMe();
+  } catch (e) { $('wdError').textContent = e.message; $('wdError').classList.remove('hidden'); }
+};
+
+$('submitTransfer').onclick = async () => {
+  const amount = Number($('tfAmount').value);
+  $('tfError').classList.add('hidden');
+  if (!amount || amount <= 0) { $('tfError').textContent = '请填写划转金额'; $('tfError').classList.remove('hidden'); return; }
+  try {
+    await api('/api/invite/transfer', 'POST', { amount });
+    alert('佣金已划转至余额');
+    $('transferForm').classList.add('hidden');
+    loadInvite(); loadMe();
+  } catch (e) { $('tfError').textContent = e.message; $('tfError').classList.remove('hidden'); }
+};
 
 async function loadNotices() {
   try {
@@ -409,7 +532,7 @@ async function loadKnowledge() {
 }
 
 function loadBusiness() {
-  loadHealth(); loadTraffic(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadInvite(); loadSettings();
+  loadHealth(); loadTraffic(); loadPlans(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadInvite(); loadSettings();
 }
 
 $('newTicketBtn').onclick = () => $('ticketForm').classList.toggle('hidden');

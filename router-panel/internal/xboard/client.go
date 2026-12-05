@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -56,7 +57,7 @@ type SubscriptionInfo struct {
 type UserInfo struct {
 	Email    string `json:"email"`
 	Avatar   string `json:"avatar"`
-	Balance  int    `json:"balance"`
+	Balance  float64 `json:"balance"`
 	ExpiredAt int64 `json:"expired_at"`
 }
 
@@ -204,6 +205,41 @@ type CommissionDetail struct {
 	TradeNo     string `json:"trade_no"`
 	GetAmount   int    `json:"get_amount"`
 	CreatedAt   int64  `json:"created_at"`
+}
+
+// MarketPlan 可购买套餐（价格单位为分，前端展示时 /100）。
+type MarketPlan struct {
+	ID             int       `json:"id"`
+	GroupID        int       `json:"group_id"`
+	TransferEnable float64   `json:"transfer_enable"`
+	Name           string    `json:"name"`
+	Tags           []string  `json:"tags"`
+	SpeedLimit     int       `json:"speed_limit"`
+	Show           bool      `json:"show"`
+	Content        string    `json:"content"`
+	OnetimePrice   float64   `json:"onetime_price"`
+	MonthPrice     float64   `json:"month_price"`
+	QuarterPrice   float64   `json:"quarter_price"`
+	HalfYearPrice  float64   `json:"half_year_price"`
+	YearPrice      float64   `json:"year_price"`
+	TwoYearPrice   float64   `json:"two_year_price"`
+	ThreeYearPrice float64   `json:"three_year_price"`
+	DeviceLimit    int       `json:"device_limit"`
+	Sell           bool      `json:"sell"`
+	Renew          bool      `json:"renew"`
+}
+
+// CouponData 校验通过的优惠券。type: 1=金额折扣(分), 2=百分比折扣。
+type CouponData struct {
+	ID            int      `json:"id"`
+	Name          string   `json:"name"`
+	Code          string   `json:"code"`
+	Type          int      `json:"type"`
+	Value         int      `json:"value"`
+	LimitUse      int      `json:"limit_use"`
+	LimitPlanIDs  []string `json:"limit_plan_ids"`
+	StartedAt     int64    `json:"started_at"`
+	EndedAt       int64    `json:"ended_at"`
 }
 
 // PaymentMethod 支付方式。
@@ -417,8 +453,7 @@ func (c *Client) PaymentMethods(token string) ([]PaymentMethod, error) {
 }
 
 // Checkout 提交结账，返回支付结果（type=-1 成功，0/1 为跳转或二维码链接）。
-func (c *Client) Checkout(token, tradeNo, method string) (*CheckoutResult, error) {
-	body := map[string]any{"trade_no": tradeNo, "method": method}
+func (c *Client) Checkout(token, tradeNo, method string) (*CheckoutResult, error) {	body := map[string]any{"trade_no": tradeNo, "method": method}
 	var env apiEnvelope
 	if err := c.doJSON(http.MethodPost, "/api/v1/user/order/checkout", token, body, &env); err != nil {
 		return nil, err
@@ -457,6 +492,86 @@ func (c *Client) Checkout(token, tradeNo, method string) (*CheckoutResult, error
 		}
 	}
 	return res, nil
+}
+
+// Plans 拉取可购买套餐列表。
+func (c *Client) Plans(token string) ([]MarketPlan, error) {
+	data, err := c.getRaw("/api/v1/user/plan/fetch", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []MarketPlan
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		var wrapper struct {
+			Data []MarketPlan `json:"data"`
+		}
+		if err2 := json.Unmarshal(data, &wrapper); err2 != nil {
+			return nil, err
+		}
+		list = wrapper.Data
+	}
+	return list, nil
+}
+
+// CreateOrder 创建订单并返回订单号。couponCode 可为空。
+func (c *Client) CreateOrder(token string, planID int, period, couponCode string) (string, error) {
+	body := map[string]any{"plan_id": planID, "period": period}
+	if strings.TrimSpace(couponCode) != "" {
+		body["coupon_code"] = strings.TrimSpace(couponCode)
+	}
+	var env apiEnvelope
+	if err := c.doJSON(http.MethodPost, "/api/v1/user/order/save", token, body, &env); err != nil {
+		return "", err
+	}
+	var tradeNo string
+	if len(env.Data) > 0 && string(env.Data) != "null" {
+		if err := json.Unmarshal(env.Data, &tradeNo); err != nil {
+			var obj struct {
+				TradeNo string `json:"trade_no"`
+			}
+			if err2 := json.Unmarshal(env.Data, &obj); err2 == nil {
+				tradeNo = obj.TradeNo
+			}
+		}
+	}
+	if tradeNo == "" {
+		return "", fmt.Errorf("创建订单失败：未返回订单号")
+	}
+	return tradeNo, nil
+}
+
+// CheckCoupon 校验优惠券是否适用于指定套餐。
+func (c *Client) CheckCoupon(token, code string, planID int) (*CouponData, error) {
+	body := map[string]any{"code": strings.TrimSpace(code), "plan_id": planID}
+	var env apiEnvelope
+	if err := c.doJSON(http.MethodPost, "/api/v1/user/coupon/check", token, body, &env); err != nil {
+		return nil, err
+	}
+	var coupon CouponData
+	if len(env.Data) > 0 && string(env.Data) != "null" {
+		if err := json.Unmarshal(env.Data, &coupon); err != nil {
+			return nil, err
+		}
+	}
+	if coupon.Code == "" {
+		coupon.Code = strings.TrimSpace(code)
+	}
+	return &coupon, nil
+}
+
+// WithdrawCommission 提现佣金。amount 单位为元，method/account 为提现方式与收款账号。
+func (c *Client) WithdrawCommission(token string, amount float64, method, account string) error {
+	body := map[string]any{"amount": amount, "method": method, "account": account}
+	return c.doJSON(http.MethodPost, "/api/v1/user/invite/withdraw", token, body, nil)
+}
+
+// TransferCommission 将可用佣金划转至钱包余额。amount 单位为元。
+func (c *Client) TransferCommission(token string, amount float64) error {
+	body := map[string]any{"amount": amount}
+	return c.doJSON(http.MethodPost, "/api/v1/user/invite/transfer", token, body, nil)
 }
 
 // InviteInfo 拉取邀请码与邀请统计。

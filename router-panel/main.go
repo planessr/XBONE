@@ -443,6 +443,65 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"list": list})
 	})
 
+	mux.HandleFunc("/api/plans", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.Plans(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/orders/save", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			PlanID     int    `json:"plan_id"`
+			Period     string `json:"period"`
+			CouponCode string `json:"coupon_code"`
+		}
+		if !readJSON(r, &req) || req.PlanID <= 0 || strings.TrimSpace(req.Period) == "" {
+			writeErr(w, http.StatusBadRequest, "缺少套餐或周期")
+			return
+		}
+		tradeNo, err := client.CreateOrder(token, req.PlanID, req.Period, req.CouponCode)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"trade_no": tradeNo})
+	})
+
+	mux.HandleFunc("/api/coupon/check", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			Code   string `json:"code"`
+			PlanID int    `json:"plan_id"`
+		}
+		if !readJSON(r, &req) || strings.TrimSpace(req.Code) == "" || req.PlanID <= 0 {
+			writeErr(w, http.StatusBadRequest, "缺少券码或套餐")
+			return
+		}
+		coupon, err := client.CheckCoupon(token, req.Code, req.PlanID)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"coupon": coupon})
+	})
+
 	mux.HandleFunc("/api/orders/checkout", func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Token")
 		if token == "" {
@@ -498,6 +557,48 @@ func main() {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/invite/withdraw", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			Amount  float64 `json:"amount"`
+			Method  string  `json:"method"`
+			Account string  `json:"account"`
+		}
+		if !readJSON(r, &req) || req.Amount <= 0 || strings.TrimSpace(req.Method) == "" || strings.TrimSpace(req.Account) == "" {
+			writeErr(w, http.StatusBadRequest, "请填写提现金额、方式与收款账号")
+			return
+		}
+		if err := client.WithdrawCommission(token, req.Amount, req.Method, strings.TrimSpace(req.Account)); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/invite/transfer", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			Amount float64 `json:"amount"`
+		}
+		if !readJSON(r, &req) || req.Amount <= 0 {
+			writeErr(w, http.StatusBadRequest, "请填写划转金额")
+			return
+		}
+		if err := client.TransferCommission(token, req.Amount); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
 	// ---- 健康自检 ----

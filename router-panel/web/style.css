@@ -106,6 +106,8 @@ textarea { resize: vertical; }
 .reply-row { display: flex; gap: 8px; margin-top: 10px; }
 .reply-row input { flex: 1; }
 .reply-row .primary { width: auto; }
+.wallet-row { display: flex; gap: 8px; margin-top: 12px; }
+#withdrawForm, #transferForm { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .detail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 
 .chart { display: flex; align-items: flex-end; gap: 6px; margin: 12px 0; padding: 10px 4px 0; border-bottom: 1px solid var(--line); }
