@@ -290,12 +290,14 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isMe = message.isMe;
+    final maxBubbleWidth = MediaQuery.of(context).size.width * 0.75;
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+        child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
-        constraints: const BoxConstraints(maxWidth: 0.75),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isMe
@@ -324,6 +326,7 @@ class _MessageBubble extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
