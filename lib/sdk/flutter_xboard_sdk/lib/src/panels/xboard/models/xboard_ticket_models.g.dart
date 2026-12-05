@@ -58,7 +58,7 @@ _$TicketDetailImpl _$$TicketDetailImplFromJson(Map<String, dynamic> json) =>
       replyStatus: (json['reply_status'] as num).toInt(),
       status: (json['status'] as num).toInt(),
       subject: json['subject'] as String,
-      messages: ((json['messages'] ?? json['message']) as List<dynamic>?)
+      messages: _pickTicketMessages(json)
               ?.map((e) => TicketMessage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],

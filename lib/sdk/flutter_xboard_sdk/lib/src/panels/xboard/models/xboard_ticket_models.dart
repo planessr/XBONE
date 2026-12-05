@@ -11,6 +11,16 @@ DateTime _fromUnixTimestamp(dynamic timestamp) {
 }
 int _toUnixTimestamp(DateTime date) => date.millisecondsSinceEpoch ~/ 1000;
 
+/// 不同后端版本对话集合键名不一致，依次兜底取值。
+const _ticketMessageKeys = ['messages', 'message', 'replies', 'reply', 'chat', 'contents'];
+List<dynamic>? _pickTicketMessages(Map<String, dynamic> json) {
+  for (final k in _ticketMessageKeys) {
+    final v = json[k];
+    if (v is List) return v;
+  }
+  return null;
+}
+
 @freezed
 class Ticket with _$Ticket {
   const factory Ticket({

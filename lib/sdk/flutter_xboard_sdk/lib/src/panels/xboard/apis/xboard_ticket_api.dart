@@ -2,6 +2,7 @@ import '../../../core/http/http_service.dart';
 import '../models/xboard_ticket_models.dart';
 import '../../../core/models/api_response.dart';
 import '../../../core/exceptions/xboard_exceptions.dart';
+import '../../../core/debug/ticket_debug.dart';
 
 /// XBoard 工单 API 实现
 class XBoardTicketApi {
@@ -20,8 +21,10 @@ class XBoardTicketApi {
   }
 
   Future<ApiResponse<List<Ticket>>> fetchTickets() async {
+    const path = '/api/v1/user/ticket/fetch';
     try {
-      final result = await _httpService.getRequest('/api/v1/user/ticket/fetch');
+      final result = await _httpService.getRequest(path);
+      TicketDebug.record(result, path);
       final response = ApiResponse.fromJson(
         result,
         (json) => (json as List<dynamic>)
@@ -31,6 +34,7 @@ class XBoardTicketApi {
       _ensureSuccess(response, '获取工单列表');
       return response;
     } catch (e) {
+      TicketDebug.recordError(e, path);
       if (e is XBoardException) rethrow;
       throw ApiException('获取工单列表时发生错误: $e');
     }
@@ -41,12 +45,14 @@ class XBoardTicketApi {
     required int level,
     required String message,
   }) async {
+    const path = '/api/v1/user/ticket/save';
     try {
-      final result = await _httpService.postRequest('/api/v1/user/ticket/save', {
+      final result = await _httpService.postRequest(path, {
         'subject': subject,
         'message': message,
         'level': level,
       });
+      TicketDebug.record(result, path);
       // API可能返回bool表示成功，而不是返回Ticket对象
       final response = ApiResponse.fromJson(result, (json) {
         if (json is Map<String, dynamic>) {
@@ -58,18 +64,22 @@ class XBoardTicketApi {
       _ensureSuccess(response, '创建工单');
       return response;
     } catch (e) {
+      TicketDebug.recordError(e, path);
       if (e is XBoardException) rethrow;
       throw ApiException('创建工单时发生错误: $e');
     }
   }
 
   Future<ApiResponse<TicketDetail>> getTicketDetail(int ticketId) async {
+    final path = '/api/v1/user/ticket/fetch?id=$ticketId';
     try {
-      final result = await _httpService.getRequest('/api/v1/user/ticket/fetch?id=$ticketId');
+      final result = await _httpService.getRequest(path);
+      TicketDebug.record(result, path);
       final response = ApiResponse.fromJson(result, (json) {
-        // 确保对话列表字段存在且为列表（兼容 message / messages 两种键名）
         final data = json as Map<String, dynamic>;
-        if (data['messages'] == null && data['message'] == null) {
+        // 兼容后端不同版本的对话集合键名
+        const candidates = ['messages', 'message', 'replies', 'reply', 'chat', 'contents'];
+        if (!candidates.any((k) => data[k] != null)) {
           data['messages'] = [];
         }
         return TicketDetail.fromJson(data);
@@ -77,6 +87,7 @@ class XBoardTicketApi {
       _ensureSuccess(response, '获取工单详情');
       return response;
     } catch (e) {
+      TicketDebug.recordError(e, path);
       if (e is XBoardException) rethrow;
       throw ApiException('获取工单详情时发生错误: $e');
     }
@@ -86,29 +97,35 @@ class XBoardTicketApi {
     required int ticketId,
     required String message,
   }) async {
+    const path = '/api/v1/user/ticket/reply';
     try {
-      final result = await _httpService.postRequest('/api/v1/user/ticket/reply', {
+      final result = await _httpService.postRequest(path, {
         'id': ticketId,
         'message': message,
       });
+      TicketDebug.record(result, path);
       final response = ApiResponse.fromJson(result, (json) {});
       _ensureSuccess(response, '回复工单');
       return response;
     } catch (e) {
+      TicketDebug.recordError(e, path);
       if (e is XBoardException) rethrow;
       throw ApiException('回复工单失败: $e');
     }
   }
 
   Future<ApiResponse<void>> closeTicket(int ticketId) async {
+    const path = '/api/v1/user/ticket/close';
     try {
-      final result = await _httpService.postRequest('/api/v1/user/ticket/close', {
+      final result = await _httpService.postRequest(path, {
         'id': ticketId,
       });
+      TicketDebug.record(result, path);
       final response = ApiResponse.fromJson(result, (json) {});
       _ensureSuccess(response, '关闭工单');
       return response;
     } catch (e) {
+      TicketDebug.recordError(e, path);
       if (e is XBoardException) rethrow;
       throw ApiException('关闭工单时发生错误: $e');
     }

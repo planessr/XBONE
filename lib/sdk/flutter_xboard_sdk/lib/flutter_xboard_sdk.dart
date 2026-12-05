@@ -17,6 +17,9 @@ export 'src/core/exceptions/xboard_exceptions.dart';
 export 'src/core/models/api_response.dart';
 export 'src/core/user/admin_status.dart';
 
+// 工单排障调试缓存
+export 'src/core/debug/ticket_debug.dart';
+
 // ========== 统一 API 层 ==========
 // 接口
 export 'src/api/interfaces/auth_api.dart';
