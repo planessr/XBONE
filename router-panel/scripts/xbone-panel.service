@@ -1,0 +1,14 @@
+[Unit]
+Description=XBONE router web panel
+After=network-online.target mihomo.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/xbone-panel -config /etc/xbone-panel/panel.json
+Restart=on-failure
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

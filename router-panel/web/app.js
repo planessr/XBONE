@@ -1,12 +1,15 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'xbone_token';
+const PANEL_KEY = 'xbone_panel_token';
 
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
 
 async function api(path, method = 'GET', body = null) {
   const opts = { method, headers: { 'Accept': 'application/json' } };
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   if (token()) opts.headers['X-Token'] = token();
+  if (panelToken()) opts.headers['X-Panel-Token'] = panelToken();
   const resp = await fetch(path, opts);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
@@ -26,10 +29,11 @@ function fmtTime(ts) {
   return isNaN(d) ? '-' : d.toLocaleString('zh-CN');
 }
 
-function showHome(show) {
-  $('loginView').classList.toggle('hidden', show);
-  $('homeView').classList.toggle('hidden', !show);
-  $('logoutBtn').classList.toggle('hidden', !show);
+function showView(which) {
+  $('panelView').classList.toggle('hidden', which !== 'panel');
+  $('loginView').classList.toggle('hidden', which !== 'login');
+  $('homeView').classList.toggle('hidden', which !== 'home');
+  $('logoutBtn').classList.toggle('hidden', which !== 'home');
 }
 
 async function loadMe() {
@@ -104,6 +108,19 @@ function renderProxies(proxies) {
   });
 }
 
+$('panelForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('panelError').classList.add('hidden');
+  try {
+    const data = await api('/api/panel/login', 'POST', { password: $('panelPassword').value });
+    localStorage.setItem(PANEL_KEY, data.panel_token);
+    enterApp();
+  } catch (err) {
+    $('panelError').textContent = err.message;
+    $('panelError').classList.remove('hidden');
+  }
+};
+
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   $('loginError').classList.add('hidden');
@@ -111,7 +128,7 @@ $('loginForm').onsubmit = async (e) => {
     const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
     localStorage.setItem(TOKEN_KEY, data.token);
     await loadMe(); await loadSubscription(); await loadCore();
-    showHome(true);
+    showView('home');
   } catch (err) {
     $('loginError').textContent = err.message;
     $('loginError').classList.remove('hidden');
@@ -120,7 +137,7 @@ $('loginForm').onsubmit = async (e) => {
 
 $('logoutBtn').onclick = () => {
   localStorage.removeItem(TOKEN_KEY);
-  showHome(false);
+  showView('login');
 };
 
 $('refreshSub').onclick = loadSubscription;
@@ -128,10 +145,36 @@ $('copySub').onclick = () => {
   $('subUrl').select();
   navigator.clipboard.writeText($('subUrl').value);
 };
+$('reloadCore').onclick = async () => {
+  try {
+    await api('/api/core/reload', 'POST');
+    loadCore();
+  } catch (e) { alert(e.message); }
+};
 
-// 启动：已有 token 则直接进主页
-if (token()) {
-  loadMe().then(loadSubscription).then(loadCore).then(() => showHome(true)).catch(() => showHome(false));
-} else {
-  showHome(false);
+async function enterApp() {
+  if (token()) {
+    try {
+      await loadMe(); await loadSubscription(); await loadCore();
+      showView('home');
+    } catch {
+      showView('login');
+    }
+  } else {
+    showView('login');
+  }
 }
+
+// 启动：先确认是否需要面板口令
+(async function boot() {
+  let needPanel = false;
+  try {
+    const st = await api('/api/panel/status');
+    needPanel = !!st.auth_enabled;
+  } catch { /* 状态接口不可用时按未启用处理 */ }
+  if (needPanel && !panelToken()) {
+    showView('panel');
+  } else {
+    enterApp();
+  }
+})();

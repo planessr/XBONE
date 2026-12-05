@@ -8,8 +8,11 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/planessr/xbone-router-panel/internal/auth"
 	"github.com/planessr/xbone-router-panel/internal/config"
+	"github.com/planessr/xbone-router-panel/internal/core"
 	"github.com/planessr/xbone-router-panel/internal/mihomo"
 	"github.com/planessr/xbone-router-panel/internal/xboard"
 )
@@ -27,9 +30,36 @@ func main() {
 	}
 
 	client := xboard.NewClient(cfg.PanelURL, cfg.SubscriptionUA)
-	core := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
+	coreCtl := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
+	store := core.NewStore(cfg)
+	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
 	mux := http.NewServeMux()
+
+	// ---- 面板自身访问鉴权 ----
+	mux.HandleFunc("/api/panel/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"auth_enabled": cfg.AuthEnabled()})
+	})
+
+	mux.HandleFunc("/api/panel/login", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Password string `json:"password"`
+		}
+		if !readJSON(r, &req) {
+			writeErr(w, http.StatusBadRequest, "请求参数无效")
+			return
+		}
+		if !cfg.AuthEnabled() || req.Password == cfg.PanelPassword {
+			writeJSON(w, http.StatusOK, map[string]string{"panel_token": sessions.Issue()})
+			return
+		}
+		writeErr(w, http.StatusUnauthorized, "口令错误")
+	})
+
+	mux.HandleFunc("/api/panel/logout", func(w http.ResponseWriter, r *http.Request) {
+		sessions.Revoke(r.Header.Get("X-Panel-Token"))
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
 
 	// ---- XBoard 账号接口 ----
 	mux.HandleFunc("/api/login", func(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +80,7 @@ func main() {
 			writeErr(w, http.StatusUnauthorized, err.Error())
 			return
 		}
+		store.SetToken(token)
 		writeJSON(w, http.StatusOK, map[string]string{"token": token, "email": req.Email})
 	})
 
@@ -87,12 +118,13 @@ func main() {
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
+		_ = store.SaveContent(res.Content)
 		writeJSON(w, http.StatusOK, res)
 	})
 
 	// ---- 内核控制口（代理本地 9090）----
 	mux.HandleFunc("/api/core/version", func(w http.ResponseWriter, r *http.Request) {
-		v, err := core.Version()
+		v, err := coreCtl.Version()
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, err.Error())
 			return
@@ -101,7 +133,7 @@ func main() {
 	})
 
 	mux.HandleFunc("/api/core/proxies", func(w http.ResponseWriter, r *http.Request) {
-		proxies, err := core.Proxies()
+		proxies, err := coreCtl.Proxies()
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, err.Error())
 			return
@@ -117,7 +149,7 @@ func main() {
 			writeErr(w, http.StatusBadRequest, "缺少节点名")
 			return
 		}
-		delay, err := core.Delay(req.Name)
+		delay, err := coreCtl.Delay(req.Name)
 		if err != nil {
 			writeErr(w, http.StatusGatewayTimeout, err.Error())
 			return
@@ -134,20 +166,80 @@ func main() {
 			writeErr(w, http.StatusBadRequest, "缺少分组或节点名")
 			return
 		}
-		if err := core.Switch(req.Group, req.Name); err != nil {
+		if err := coreCtl.Switch(req.Group, req.Name); err != nil {
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/core/reload", func(w http.ResponseWriter, r *http.Request) {
+		if !coreCtl.Alive() {
+			writeErr(w, http.StatusServiceUnavailable, "内核未连接")
+			return
+		}
+		if err := coreCtl.Reload(store.ConfigFile()); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/core/config", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"content": store.LastContent(), "file": store.ConfigFile()})
+	})
+
 	// ---- 静态前端 ----
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
 
+	// 定时刷新订阅并热重载内核
+	go subscriptionRefreshLoop(cfg, client, store, coreCtl)
+
+	handler := authMiddleware(cfg, sessions, mux)
 	log.Printf("XBONE 路由器面板已启动: http://%s", cfg.Listen)
-	if err := http.ListenAndServe(cfg.Listen, mux); err != nil {
+	if err := http.ListenAndServe(cfg.Listen, handler); err != nil {
 		log.Fatalf("服务启动失败: %v", err)
+	}
+}
+
+// authMiddleware 在启用面板口令时，保护除面板登录与静态资源外的所有 /api 路由。
+func authMiddleware(cfg config.Config, sessions *auth.Manager, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !cfg.AuthEnabled() {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/api/panel/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if sessions.Valid(r.Header.Get("X-Panel-Token")) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		writeErr(w, http.StatusUnauthorized, "面板未授权")
+	})
+}
+
+// subscriptionRefreshLoop 周期性拉取最新订阅、落盘并通知内核重载。
+func subscriptionRefreshLoop(cfg config.Config, client *xboard.Client, store *core.Store, coreCtl *mihomo.Controller) {
+	interval := time.Duration(cfg.RefreshMinutes) * time.Minute
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		if store.Token() == "" {
+			continue
+		}
+		if _, err := store.Refresh(client); err != nil {
+			log.Printf("定时刷新订阅失败: %v", err)
+			continue
+		}
+		if coreCtl.Alive() {
+			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
+				log.Printf("内核重载失败: %v", err)
+			}
+		}
 	}
 }
 

@@ -92,6 +92,18 @@ func (c *Controller) Switch(group, name string) error {
 	return c.do(http.MethodPut, path, body, nil)
 }
 
+// Reload 让内核重新加载指定配置文件（force 重载）。
+func (c *Controller) Reload(configPath string) error {
+	body := map[string]string{"path": configPath}
+	return c.do(http.MethodPut, "/configs?force=true", body, nil)
+}
+
+// Alive 探测内核控制口是否可达。
+func (c *Controller) Alive() bool {
+	_, err := c.Version()
+	return err == nil
+}
+
 func (c *Controller) do(method, path string, body any, out any) error {
 	var reader io.Reader
 	if body != nil {

@@ -1,27 +1,31 @@
-# XBONE 路由器面板（Web 后台骨架）
+# XBONE 路由器面板（Web 后台）
 
-面向软路由的独立网页控制面板，技术栈 Go + 原生 HTML/JS，不依赖 LuCI 框架，OpenWrt / iStoreOS / 普通 Linux 软路由均可运行。
+面向软路由的独立网页控制面板，技术栈 Go（标准库）+ 原生 HTML/JS，不依赖 LuCI 框架，OpenWrt / iStoreOS / 普通 Linux 软路由均可运行。
 
-> 本目录是与主客户端（Flutter App）并行的独立组件：主客户端负责手机/桌面图形界面，本组件负责路由器后台网页界面。两者通过同一套 XBoard 后端接口和同一 mihomo 内核对接。
+> 本目录与主客户端（Flutter App）并行：主客户端负责手机/桌面图形界面，本组件负责路由器后台网页界面。两者通过同一套 XBoard 后端接口和同一 mihomo 内核对接。
 
-## 功能现状（骨架阶段）
+## 功能现状
 
-- 账号登录（邮箱 + 密码），token 存浏览器本地。
-- 账号信息展示：邮箱、套餐、到期时间、已用/总流量。
-- 订阅拉取：复刻客户端同款 XOR + 双层 Base64 解密，解不开按明文兜底；展示订阅链接与配置预览。
-- 内核对接：读取 mihomo 版本、分组与节点、节点延迟测试、分组内切换节点（代理本地 `127.0.0.1:9090` 控制口）。
+- **面板访问口令**：可选启用本地口令登录，签发会话令牌，中间件保护除登录外的接口。
+- **账号对接**：邮箱 + 密码登录，Bearer token；展示邮箱、套餐、到期时间、已用/总流量。
+- **订阅拉取与解密**：复刻客户端同款 XOR + 双层 Base64 解密，解不开按明文兜底；保留 `subscription-userinfo` 套餐信息头。
+- **配置落盘**：解密后的 mihomo 配置写入内核配置文件；定时按周期刷新订阅并通知内核热重载。
+- **内核对接**：读取 mihomo 版本、分组与节点、节点延迟测试、分组切换、手动重载内核（代理本地 `127.0.0.1:9090` 控制口）。
+- **守护脚本模板**：提供 systemd 与 OpenWrt procd 两套开机自启/崩溃重启脚本。
 
 ## 目录结构
 
 ```
 router-panel/
-├── main.go                     # HTTP 服务、路由、静态资源
+├── main.go                     # HTTP 服务、路由、鉴权中间件、定时刷新
 ├── config.example.json          # 配置样例
 ├── internal/
 │   ├── config/                 # 配置加载（缺省走默认值）
+│   ├── auth/                   # 面板会话签发与校验
+│   ├── core/                   # 订阅配置落盘与刷新
 │   ├── xboard/                 # 后端 API 客户端 + 订阅拉取/解密
-│   ├── mihomo/                 # 内核 9090 控制口对接
-│   └── web/
+│   └── mihomo/                 # 内核 9090 控制口对接
+├── scripts/                    # systemd / OpenWrt 守护脚本模板
 └── web/                        # 前端单页（index.html / app.js / style.css）
 ```
 
@@ -34,17 +38,24 @@ go build -o xbone-panel .
 # 浏览器访问 http://路由器IP:8088
 ```
 
-## 配置项（config.json）
+## 配置项（panel.json）
 
 | 字段 | 说明 | 默认值 |
 |------|------|--------|
 | `listen` | 监听地址端口 | `:8088` |
+| `panel_password` | 面板访问口令，留空则不启用 | 空 |
+| `session_ttl_minutes` | 面板会话有效期（分钟） | `1440` |
 | `panel_url` | 后端面板/API 直连地址 | `https://gly.xbone.fyi` |
 | `decrypt_key` | 订阅解密密钥，需与服务端插件一致 | 内置 |
 | `fallback_keys` | 兜底解密密钥列表 | 内置 |
 | `subscription_ua` | 订阅请求 UA，服务端按 UA 返回格式 | `FlClash` |
 | `mihomo_controller` | 内核控制口地址 | `127.0.0.1:9090` |
 | `mihomo_secret` | 内核控制口密钥（无则留空） | 空 |
+| `core_binary` | mihomo 内核可执行文件路径 | `/usr/local/bin/mihomo` |
+| `core_config_dir` | 内核数据目录（地理数据等） | `/etc/xbone-panel` |
+| `core_config_file` | 订阅落盘生成的内核配置文件 | `/etc/xbone-panel/config.yaml` |
+| `core_geo_dir` | 地理数据目录 | `/etc/xbone-panel` |
+| `refresh_minutes` | 订阅定时刷新周期（分钟） | `60` |
 
 ## 多架构交叉编译
 
@@ -57,16 +68,46 @@ GOOS=linux GOARCH=arm64 go build -o xbone-panel-linux-arm64 .
 GOOS=linux GOARCH=arm GOARM=7 go build -o xbone-panel-linux-armv7 .
 ```
 
+## 真机部署（Linux / systemd）
+
+1. 放置文件：
+   - 内核：`/usr/local/bin/mihomo`
+   - 后台：`/usr/local/bin/xbone-panel`
+   - 配置：`/etc/xbone-panel/panel.json`（参照 `config.example.json`）
+2. 启用服务：
+
+```bash
+cp scripts/mihomo.service        /etc/systemd/system/
+cp scripts/xbone-panel.service  /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now mihomo.service xbone-panel.service
+```
+
+## 真机部署（OpenWrt / iStoreOS，procd）
+
+1. 放置内核与后台二进制到 `/usr/local/bin/`，配置放到 `/etc/xbone-panel/panel.json`。
+2. 安装守护脚本：
+
+```bash
+cp scripts/mihomo.init        /etc/init.d/mihomo
+cp scripts/xbone-panel.init   /etc/init.d/xbone-panel
+chmod +x /etc/init.d/mihomo /etc/init.d/xbone-panel
+/etc/init.d/mihomo enable
+/etc/init.d/xbone-panel enable
+/etc/init.d/mihomo start
+/etc/init.d/xbone-panel start
+```
+
 ## 待办（真机阶段）
 
-- [ ] 内核守护：开机拉起 mihomo、注入订阅配置、TUN/网关模式、崩溃重启（init 脚本 / procd）。
-- [ ] 订阅定时更新：定时拉取订阅并写回内核配置，热重载。
+- [ ] 内核配置模板：补 `external-controller`、`mixed-port`、TUN/网关模式、DNS 等基础项。
+- [ ] 内核拉起失败诊断与日志落盘；后台健康检查联动内核状态。
 - [ ] 更多页面：流量明细、工单、公告、帮助中心。
 - [ ] OpenWrt ipk 打包与多架构产物发布。
-- [ ] 访问鉴权：后台本身加登录口令，避免局域网裸奔。
+- [ ] 面板口令改为哈希存储，支持修改口令。
 
 ## 已知边界
 
-- 骨架只对接“已经在跑的内核 9090 控制口”，尚未包含内核拉起与守护逻辑。
+- 骨架对接“已经在跑的内核 9090 控制口”；守护脚本负责拉起内核，但内核配置模板与 TUN/网关模式尚未在真机验证。
 - 后端连通性、订阅解密需在能访问 `panel_url` 的网络环境下验证；纯离线环境无法登录/拉订阅。
 - 现有 Flutter 界面代码不复用到本组件，页面布局参照主客户端重做。

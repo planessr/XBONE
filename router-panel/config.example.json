@@ -1,5 +1,7 @@
 {
   "listen": ":8088",
+  "panel_password": "",
+  "session_ttl_minutes": 1440,
   "panel_url": "https://gly.xbone.fyi",
   "decrypt_key": "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",
   "fallback_keys": [
@@ -10,5 +12,10 @@
   ],
   "subscription_ua": "FlClash",
   "mihomo_controller": "127.0.0.1:9090",
-  "mihomo_secret": ""
+  "mihomo_secret": "",
+  "core_binary": "/usr/local/bin/mihomo",
+  "core_config_dir": "/etc/xbone-panel",
+  "core_config_file": "/etc/xbone-panel/config.yaml",
+  "core_geo_dir": "/etc/xbone-panel",
+  "refresh_minutes": 60
 }

@@ -1,0 +1,16 @@
+[Unit]
+Description=mihomo proxy core for XBONE panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# -d 数据目录（放 geoip/geosite 等地理数据），-f 订阅落盘生成的配置文件
+ExecStart=/usr/local/bin/mihomo -d /etc/xbone-panel -f /etc/xbone-panel/config.yaml
+Restart=on-failure
+RestartSec=3
+User=root
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
