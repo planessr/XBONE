@@ -11,7 +11,10 @@
 - **订阅拉取与解密**：复刻客户端同款 XOR + 双层 Base64 解密，解不开按明文兜底；保留 `subscription-userinfo` 套餐信息头。
 - **配置落盘**：解密后的 mihomo 配置写入内核配置文件；定时按周期刷新订阅并通知内核热重载。
 - **内核对接**：读取 mihomo 版本、分组与节点、节点延迟测试、分组切换、手动重载内核（代理本地 `127.0.0.1:9090` 控制口）。
-- **守护脚本模板**：提供 systemd 与 OpenWrt procd 两套开机自启/崩溃重启脚本。
+- **内核守护与诊断**：后台拉起并保活内核进程，输出同时落盘到 `core.log`；状态接口返回进程态、控制器连通态、配置/二进制是否存在及最近报错。
+- **业务页面**：流量明细（合计与逐条记录）、公告、工单、知识库（帮助中心），均对接 XBoard 后端。
+- **口令安全**：面板口令支持加盐哈希存储（PBKDF2-HMAC-SHA256），页面内可直接修改口令；过渡期兼容旧明文配置。
+- **守护脚本模板**：提供 systemd 与 OpenWrt procd 两套开机自启/崩溃重启脚本；可打包成 OpenWrt `.ipk`。
 
 ## 目录结构
 
@@ -60,7 +63,8 @@ go build -o xbone-panel .
 | 字段 | 说明 | 默认值 |
 |------|------|--------|
 | `listen` | 监听地址端口 | `:8088` |
-| `panel_password` | 面板访问口令，留空则不启用 | 空 |
+| `panel_password` | 面板访问口令（明文，过渡期兼容；改密后自动转为哈希） | 空 |
+| `panel_password_hash` | 面板口令哈希（PBKDF2，由改密接口写入，一般手填留空） | 空 |
 | `session_ttl_minutes` | 面板会话有效期（分钟） | `1440` |
 | `panel_url` | 后端面板/API 直连地址 | `https://gly.xbone.fyi` |
 | `decrypt_key` | 订阅解密密钥，需与服务端插件一致 | 内置 |
@@ -91,6 +95,24 @@ GOOS=linux GOARCH=amd64 go build -o xbone-panel-linux-amd64 .
 GOOS=linux GOARCH=arm64 go build -o xbone-panel-linux-arm64 .
 # ARMv7
 GOOS=linux GOARCH=arm GOARM=7 go build -o xbone-panel-linux-armv7 .
+```
+
+## 打包 OpenWrt / iStoreOS ipk
+
+编译出对应架构二进制后，用脚本打成 `.ipk`（内含 procd 开机服务注册）：
+
+```bash
+sh scripts/build-ipk.sh xbone-panel-linux-amd64 amd64 latest ./dist
+# 产物: ./dist/xbone-panel_latest_amd64.ipk
+```
+
+路由器上安装：
+
+```bash
+opkg install xbone-panel_latest_amd64.ipk
+# 装好后编辑 /etc/xbone-panel/panel.json，再启动服务
+/etc/init.d/xbone-panel enable
+/etc/init.d/xbone-panel start
 ```
 
 ## 真机部署（Linux / systemd）
@@ -127,10 +149,11 @@ chmod +x /etc/init.d/mihomo /etc/init.d/xbone-panel
 
 - [x] 内核基础配置模板：控制器、混合端口、allow-lan、模式、DNS、TUN 开关，与订阅配置深合并（订阅优先）。
 - [x] 内核进程拉起与保活：异常退出自动重启；后台状态接口返回进程与控制器连通情况。
-- [ ] 内核拉起失败诊断与日志落盘到文件；网络连通性自检。
-- [ ] 更多页面：流量明细、工单、公告、帮助中心。
-- [ ] OpenWrt ipk 打包与多架构产物发布。
-- [ ] 面板口令改为哈希存储，支持修改口令。
+- [x] 内核日志落盘到文件，状态接口暴露最近报错与日志路径。
+- [x] 业务页面：流量明细、工单、公告、帮助中心（知识库）。
+- [x] OpenWrt ipk 打包脚本与多架构产物接入 CI。
+- [x] 面板口令哈希存储（PBKDF2），支持页面内修改口令。
+- [ ] 内核/后端网络连通性自检与健康评分；工单发帖、回复等写操作页面。
 
 ## 已知边界
 

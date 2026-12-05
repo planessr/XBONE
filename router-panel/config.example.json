@@ -1,6 +1,7 @@
 {
   "listen": ":8088",
   "panel_password": "",
+  "panel_password_hash": "",
   "session_ttl_minutes": 1440,
   "panel_url": "https://gly.xbone.fyi",
   "decrypt_key": "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",

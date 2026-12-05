@@ -1,8 +1,10 @@
 package core
 
 import (
+	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 
 	"github.com/planessr/xbone-router-panel/internal/config"
@@ -14,12 +16,17 @@ type Manager struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	started bool
+	logFile *os.File
+	lastErr string
 }
 
 // NewManager 创建内核进程管理器。
 func NewManager(cfg config.Config) *Manager {
 	return &Manager{cfg: cfg}
 }
+
+// LogPath 内核日志文件路径。
+func (m *Manager) LogPath() string { return filepath.Join(m.cfg.CoreConfigDir, "core.log") }
 
 // Start 拉起内核进程；已在运行则直接返回。
 func (m *Manager) Start() error {
@@ -28,15 +35,43 @@ func (m *Manager) Start() error {
 	if m.alreadyRunning() {
 		return nil
 	}
+
+	// 二进制是否存在（不依赖执行权限位判定，给后面的报错留准确信息）
+	if _, err := os.Stat(m.cfg.CoreBinary); err != nil {
+		m.lastErr = "内核二进制不存在: " + m.cfg.CoreBinary
+		return os.ErrNotExist
+	}
+	if _, err := os.Stat(m.cfg.CoreConfigFile); err != nil {
+		m.lastErr = "内核配置文件不存在: " + m.cfg.CoreConfigFile
+	}
+
 	cmd := exec.Command(m.cfg.CoreBinary, "-d", m.cfg.CoreConfigDir, "-f", m.cfg.CoreConfigFile)
-	// 内核标准输出/错误交给服务进程收集（systemd journal / procd 日志）
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+
+	// 内核标准输出/错误同时写服务日志与落盘日志文件，便于在面板上诊断启动失败。
+	logFile, err := os.OpenFile(m.LogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err == nil {
+		cmd.Stdout = io.MultiWriter(os.Stdout, logFile)
+		cmd.Stderr = io.MultiWriter(os.Stderr, logFile)
+	} else {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		logFile = nil
+	}
+
 	if err := cmd.Start(); err != nil {
+		m.lastErr = "内核启动失败: " + err.Error()
+		if logFile != nil {
+			_ = logFile.Close()
+		}
 		return err
 	}
+	if m.logFile != nil {
+		_ = m.logFile.Close()
+	}
+	m.logFile = logFile
 	m.cmd = cmd
 	m.started = true
+	m.lastErr = ""
 	go m.watch()
 	return nil
 }
@@ -46,8 +81,15 @@ func (m *Manager) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cmd != nil && m.cmd.Process != nil {
-		return m.cmd.Process.Kill()
+		if err := m.cmd.Process.Kill(); err != nil {
+			return err
+		}
 	}
+	if m.logFile != nil {
+		_ = m.logFile.Close()
+		m.logFile = nil
+	}
+	m.started = false
 	return nil
 }
 
@@ -58,6 +100,25 @@ func (m *Manager) Running() bool {
 	return m.alreadyRunning()
 }
 
+// LastError 返回最近一次内核启动/退出的错误信息。
+func (m *Manager) LastError() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lastErr
+}
+
+// ConfigExists 内核配置文件是否已落盘。
+func (m *Manager) ConfigExists() bool {
+	_, err := os.Stat(m.cfg.CoreConfigFile)
+	return err == nil
+}
+
+// BinaryExists 内核二进制是否存在。
+func (m *Manager) BinaryExists() bool {
+	_, err := os.Stat(m.cfg.CoreBinary)
+	return err == nil
+}
+
 func (m *Manager) alreadyRunning() bool {
 	return m.started && m.cmd != nil && m.cmd.Process != nil &&
 		(m.cmd.ProcessState == nil || !m.cmd.ProcessState.Exited())
@@ -65,8 +126,15 @@ func (m *Manager) alreadyRunning() bool {
 
 // watch 等待进程退出，退出后标记为未运行，由保活循环决定是否重启。
 func (m *Manager) watch() {
-	_ = m.cmd.Wait()
+	err := m.cmd.Wait()
 	m.mu.Lock()
 	m.started = false
+	if err != nil {
+		m.lastErr = "内核进程退出: " + err.Error()
+	}
+	if m.logFile != nil {
+		_ = m.logFile.Close()
+		m.logFile = nil
+	}
 	m.mu.Unlock()
 }

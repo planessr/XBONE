@@ -50,6 +50,19 @@
             <td>amd64 / Intel 芯片</td>
             <td><code>XBONE-&lt;版本&gt;-macos-amd64.dmg</code>（Intel 芯片）</td>
         </tr>
+        <tr>
+            <td rowspan="3">软路由<br/>OpenWrt / iStoreOS</td>
+            <td>amd64 / arm64 / armv7 / 面板二进制</td>
+            <td><code>xbone-panel-linux-amd64</code>、<code>xbone-panel-linux-arm64</code>、<code>xbone-panel-linux-armv7</code></td>
+        </tr>
+        <tr>
+            <td>OpenWrt 安装包</td>
+            <td><code>xbone-panel_latest_amd64.ipk</code>、<code>xbone-panel_latest_arm64.ipk</code>、<code>xbone-panel_latest_armv7.ipk</code></td>
+        </tr>
+        <tr>
+            <td>一键安装脚本</td>
+            <td><code>install.sh</code>（root 运行，自动探测架构并注册开机服务）</td>
+        </tr>
     </tbody>
 </table>
 </div>
@@ -75,6 +88,6 @@ curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh
 PORT=8088 PANEL_PASSWORD=你的口令 sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
 ```
 
-安装后浏览器访问 `http://路由器IP:8088`。对应产物：`xbone-panel-linux-amd64`、`xbone-panel-linux-arm64`、`xbone-panel-linux-armv7`、`install.sh`。该面板对接本机 mihomo 内核控制口，内核二进制需另行放置到 `/usr/local/bin/mihomo`。
+安装后浏览器访问 `http://路由器IP:8088`。对应产物：面板二进制 `xbone-panel-linux-amd64`、`xbone-panel-linux-arm64`、`xbone-panel-linux-armv7`，OpenWrt/iStoreOS 安装包 `xbone-panel_latest_amd64.ipk`、`xbone-panel_latest_arm64.ipk`、`xbone-panel_latest_armv7.ipk`，以及一键脚本 `install.sh`。该面板对接本机 mihomo 内核控制口，内核二进制需另行放置到 `/usr/local/bin/mihomo`。
 
 > 本 Release 由 `main` 分支自动构建，随每次推送滚动更新；实际文件名以 Release 页面列出的产物为准。安装与配置教程见 [README](https://github.com/planessr/XBONE/blob/main/README.md)。

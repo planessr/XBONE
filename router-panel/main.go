@@ -24,15 +24,16 @@ func main() {
 	cfgPath := flag.String("config", "config.json", "配置文件路径（JSON）")
 	flag.Parse()
 
-	cfg, err := config.Load(*cfgPath)
+	cfgVal, err := config.Load(*cfgPath)
 	if err != nil {
 		log.Fatalf("读取配置失败: %v", err)
 	}
+	cfg := &cfgVal
 
 	client := xboard.NewClient(cfg.PanelURL, cfg.SubscriptionUA)
 	coreCtl := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
-	store := core.NewStore(cfg)
-	coreMgr := core.NewManager(cfg)
+	store := core.NewStore(*cfg)
+	coreMgr := core.NewManager(*cfg)
 	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
 	mux := http.NewServeMux()
@@ -50,11 +51,51 @@ func main() {
 			writeErr(w, http.StatusBadRequest, "请求参数无效")
 			return
 		}
-		if !cfg.AuthEnabled() || req.Password == cfg.PanelPassword {
+		stored := cfg.PanelPasswordHash
+		if stored == "" {
+			stored = cfg.PanelPassword
+		}
+		if !cfg.AuthEnabled() || auth.VerifyPassword(req.Password, stored) {
 			writeJSON(w, http.StatusOK, map[string]string{"panel_token": sessions.Issue()})
 			return
 		}
 		writeErr(w, http.StatusUnauthorized, "口令错误")
+	})
+
+	mux.HandleFunc("/api/panel/password", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Old string `json:"old_password"`
+			New string `json:"new_password"`
+		}
+		if !readJSON(r, &req) {
+			writeErr(w, http.StatusBadRequest, "请求参数无效")
+			return
+		}
+		if len(req.New) < 6 {
+			writeErr(w, http.StatusBadRequest, "新口令至少 6 位")
+			return
+		}
+		stored := cfg.PanelPasswordHash
+		if stored == "" {
+			stored = cfg.PanelPassword
+		}
+		if cfg.AuthEnabled() && !auth.VerifyPassword(req.Old, stored) {
+			writeErr(w, http.StatusUnauthorized, "原口令错误")
+			return
+		}
+		hash, err := auth.HashPassword(req.New)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "口令生成失败")
+			return
+		}
+		cfg.PanelPasswordHash = hash
+		cfg.PanelPassword = "" // 迁移到哈希后不再保留明文
+		if err := cfg.Save(*cfgPath); err != nil {
+			log.Printf("写回配置失败: %v", err)
+			writeErr(w, http.StatusInternalServerError, "配置保存失败")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
 	mux.HandleFunc("/api/panel/logout", func(w http.ResponseWriter, r *http.Request) {
@@ -128,6 +169,10 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"process_running":  coreMgr.Running(),
 			"controller_alive": coreCtl.Alive(),
+			"config_exists":    coreMgr.ConfigExists(),
+			"binary_exists":    coreMgr.BinaryExists(),
+			"last_error":       coreMgr.LastError(),
+			"log_file":         coreMgr.LogPath(),
 		})
 	})
 
@@ -197,12 +242,69 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"content": store.LastContent(), "file": store.ConfigFile()})
 	})
 
+	// ---- 业务数据（流量明细 / 公告 / 工单 / 知识库）----
+	mux.HandleFunc("/api/traffic", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.TrafficLog(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/notices", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.Notices(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/tickets", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.Tickets(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/knowledge", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		grouped, err := client.Knowledge(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"grouped": grouped})
+	})
+
 	// ---- 静态前端 ----
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
 
 	// 定时刷新订阅并热重载内核
-	go subscriptionRefreshLoop(cfg, client, store, coreCtl)
+	go subscriptionRefreshLoop(*cfg, client, store, coreCtl)
 	// 内核进程保活：异常退出后自动拉起
 	go coreKeepAliveLoop(coreMgr)
 
@@ -214,7 +316,7 @@ func main() {
 }
 
 // authMiddleware 在启用面板口令时，保护除面板登录与静态资源外的所有 /api 路由。
-func authMiddleware(cfg config.Config, sessions *auth.Manager, next http.Handler) http.Handler {
+func authMiddleware(cfg *config.Config, sessions *auth.Manager, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !cfg.AuthEnabled() {
 			next.ServeHTTP(w, r)

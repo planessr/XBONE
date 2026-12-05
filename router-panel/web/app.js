@@ -28,6 +28,9 @@ function fmtTime(ts) {
   const d = new Date(ts * 1000);
   return isNaN(d) ? '-' : d.toLocaleString('zh-CN');
 }
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 function showView(which) {
   $('panelView').classList.toggle('hidden', which !== 'panel');
@@ -65,6 +68,9 @@ async function loadCore() {
     const st = await api('/api/core/status');
     procRunning = !!st.process_running;
     alive = !!st.controller_alive;
+    const errEl = $('coreError');
+    if (st.last_error) { errEl.textContent = st.last_error; errEl.classList.remove('hidden'); }
+    else { errEl.classList.add('hidden'); }
   } catch { /* 状态接口不可用时按未连接处理 */ }
 
   const proc = procRunning ? '进程运行中' : '进程未启动';
@@ -120,6 +126,76 @@ function renderProxies(proxies) {
   });
 }
 
+async function loadTraffic() {
+  try {
+    const data = await api('/api/traffic');
+    const list = data.list || [];
+    let up = 0, down = 0;
+    list.forEach(e => { up += e.u || 0; down += e.d || 0; });
+    $('trafficSummary').innerHTML = `
+      <div class="item"><div class="k">记录条数</div><div class="v">${list.length}</div></div>
+      <div class="item"><div class="k">上传合计</div><div class="v">${fmtBytes(up)}</div></div>
+      <div class="item"><div class="k">下载合计</div><div class="v">${fmtBytes(down)}</div></div>
+      <div class="item"><div class="k">总流量</div><div class="v">${fmtBytes(up + down)}</div></div>`;
+    if (!list.length) { $('trafficList').innerHTML = '<p class="empty">暂无流量记录</p>'; return; }
+    const sorted = [...list].sort((a, b) => (b.record_at || 0) - (a.record_at || 0));
+    $('trafficList').innerHTML = sorted.map(e => `
+      <div class="list-item">
+        <div class="item-head"><span class="item-title">${fmtTime(e.record_at)}</span><span class="item-meta">↑${fmtBytes(e.u)} ↓${fmtBytes(e.d)}</span></div>
+      </div>`).join('');
+  } catch (e) { $('trafficList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function loadNotices() {
+  try {
+    const data = await api('/api/notices');
+    const list = (data.list || []).filter(n => n.show !== false);
+    if (!list.length) { $('noticeList').innerHTML = '<p class="empty">暂无公告</p>'; return; }
+    $('noticeList').innerHTML = list.map(n => `
+      <div class="list-item">
+        <div class="item-head"><span class="item-title">${escapeHtml(n.title)}</span><span class="item-meta">${fmtTime(n.updated_at || n.created_at)}</span></div>
+        <div class="item-body">${escapeHtml(n.content)}</div>
+      </div>`).join('');
+  } catch (e) { $('noticeList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function loadTickets() {
+  try {
+    const data = await api('/api/tickets');
+    const list = data.list || [];
+    if (!list.length) { $('ticketList').innerHTML = '<p class="empty">暂无工单</p>'; return; }
+    const levelText = ['低', '中', '高'];
+    const statusText = ['处理中', '已关闭'];
+    $('ticketList').innerHTML = list.map(t => `
+      <div class="list-item">
+        <div class="item-head"><span class="item-title">${escapeHtml(t.subject)}</span><span class="item-meta">${statusText[t.status] || '处理中'} · 优先级${levelText[t.level] || t.level}</span></div>
+        ${t.message ? `<div class="item-body">${escapeHtml(t.message)}</div>` : ''}
+        <div class="item-meta" style="margin-top:6px">${fmtTime(t.updated_at)}</div>
+      </div>`).join('');
+  } catch (e) { $('ticketList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function loadKnowledge() {
+  try {
+    const data = await api('/api/knowledge');
+    const grouped = data.grouped || {};
+    const cats = Object.keys(grouped);
+    if (!cats.length) { $('knowledgeList').innerHTML = '<p class="empty">暂无帮助文章</p>'; return; }
+    $('knowledgeList').innerHTML = cats.map(cat => `
+      <div class="group-title">${escapeHtml(cat)}</div>
+      ${(grouped[cat] || []).map(a => `
+        <details class="list-item">
+          <summary class="item-title">${escapeHtml(a.title)}</summary>
+          <div class="item-body">${escapeHtml(a.body)}</div>
+        </details>`).join('')}
+    `).join('');
+  } catch (e) { $('knowledgeList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+function loadBusiness() {
+  loadTraffic(); loadNotices(); loadTickets(); loadKnowledge();
+}
+
 $('panelForm').onsubmit = async (e) => {
   e.preventDefault();
   $('panelError').classList.add('hidden');
@@ -139,7 +215,7 @@ $('loginForm').onsubmit = async (e) => {
   try {
     const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
     localStorage.setItem(TOKEN_KEY, data.token);
-    await loadMe(); await loadSubscription(); await loadCore();
+    await loadMe(); await loadSubscription(); await loadCore(); loadBusiness();
     showView('home');
   } catch (err) {
     $('loginError').textContent = err.message;
@@ -153,6 +229,26 @@ $('logoutBtn').onclick = () => {
 };
 
 $('refreshSub').onclick = loadSubscription;
+$('refreshTraffic').onclick = loadTraffic;
+
+$('passwordForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('pwdError').classList.add('hidden');
+  $('pwdOk').classList.add('hidden');
+  try {
+    await api('/api/panel/password', 'POST', {
+      old_password: $('oldPassword').value,
+      new_password: $('newPassword').value,
+    });
+    $('oldPassword').value = '';
+    $('newPassword').value = '';
+    $('pwdOk').textContent = '口令已保存';
+    $('pwdOk').classList.remove('hidden');
+  } catch (err) {
+    $('pwdError').textContent = err.message;
+    $('pwdError').classList.remove('hidden');
+  }
+};
 $('copySub').onclick = () => {
   $('subUrl').select();
   navigator.clipboard.writeText($('subUrl').value);
@@ -167,7 +263,7 @@ $('reloadCore').onclick = async () => {
 async function enterApp() {
   if (token()) {
     try {
-      await loadMe(); await loadSubscription(); await loadCore();
+      await loadMe(); await loadSubscription(); await loadCore(); loadBusiness();
       showView('home');
     } catch {
       showView('login');

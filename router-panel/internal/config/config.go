@@ -9,6 +9,7 @@ import (
 type Config struct {
 	Listen          string   `json:"listen"`
 	PanelPassword   string   `json:"panel_password"`
+	PanelPasswordHash string `json:"panel_password_hash"`
 	SessionTTLMin   int      `json:"session_ttl_minutes"`
 	PanelURL        string   `json:"panel_url"`
 	DecryptKey      string   `json:"decrypt_key"`
@@ -88,5 +89,16 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// AuthEnabled 是否启用面板访问口令。
-func (c Config) AuthEnabled() bool { return c.PanelPassword != "" }
+// AuthEnabled 是否启用面板访问口令（明文或哈希任一非空即启用）。
+func (c Config) AuthEnabled() bool {
+	return c.PanelPassword != "" || c.PanelPasswordHash != ""
+}
+
+// Save 把当前配置写回指定 JSON 文件（权限 0600）。
+func (c Config) Save(path string) error {
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}

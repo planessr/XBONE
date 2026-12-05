@@ -100,6 +100,140 @@ func (c *Client) Me(token string) (*UserInfo, *SubscriptionInfo, error) {
 	return &info, &sub, nil
 }
 
+// ---- 业务数据：流量明细 / 公告 / 工单 / 知识库 ----
+
+// TrafficLogEntry 单条流量使用记录。
+type TrafficLogEntry struct {
+	U        int64  `json:"u"`
+	D        int64  `json:"d"`
+	RecordAt int64  `json:"record_at"`
+	ServerRate *float64 `json:"server_rate"`
+}
+
+// Notice 公告条目。
+type Notice struct {
+	ID        int    `json:"id"`
+	Title     string `json:"title"`
+	Content   string `json:"content"`
+	Show      bool   `json:"show"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
+// Ticket 工单条目。
+type Ticket struct {
+	ID          int    `json:"id"`
+	Level       int    `json:"level"`
+	ReplyStatus int    `json:"reply_status"`
+	Status      int    `json:"status"`
+	Subject     string `json:"subject"`
+	Message     string `json:"message"`
+	CreatedAt   int64  `json:"created_at"`
+	UpdatedAt   int64  `json:"updated_at"`
+}
+
+// KnowledgeArticle 知识库文章。
+type KnowledgeArticle struct {
+	ID        int    `json:"id"`
+	Category  string `json:"category"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
+// TrafficLog 拉取本月流量使用记录。
+func (c *Client) TrafficLog(token string) ([]TrafficLogEntry, error) {
+	data, err := c.getRaw("/api/v1/user/stat/getTrafficLog", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []TrafficLogEntry
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// Notices 拉取公告列表（兼容 data 直接为数组或包裹在 {data:[...]} 内）。
+func (c *Client) Notices(token string) ([]Notice, error) {
+	data, err := c.getRaw("/api/v1/user/notice/fetch", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []Notice
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		var wrapper struct {
+			Data []Notice `json:"data"`
+		}
+		if err2 := json.Unmarshal(data, &wrapper); err2 != nil {
+			return nil, err
+		}
+		list = wrapper.Data
+	}
+	return list, nil
+}
+
+// Tickets 拉取工单列表。
+func (c *Client) Tickets(token string) ([]Ticket, error) {
+	data, err := c.getRaw("/api/v1/user/ticket/fetch", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []Ticket
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// Knowledge 拉取知识库文章，按分类分组返回。
+func (c *Client) Knowledge(token string) (map[string][]KnowledgeArticle, error) {
+	grouped := map[string][]KnowledgeArticle{}
+	for _, path := range []string{
+		"/api/v1/user/knowledge/fetch?language=zh-CN",
+		"/api/v1/user/knowledge/fetch",
+	} {
+		data, err := c.getRaw(path, token)
+		if err != nil {
+			return nil, err
+		}
+		if len(data) == 0 || string(data) == "null" {
+			continue
+		}
+		var asMap map[string][]KnowledgeArticle
+		if err := json.Unmarshal(data, &asMap); err == nil {
+			grouped = asMap
+		} else {
+			var asList []KnowledgeArticle
+			if err := json.Unmarshal(data, &asList); err != nil {
+				return nil, err
+			}
+			grouped["其他"] = asList
+		}
+		if len(grouped) > 0 {
+			break
+		}
+	}
+	return grouped, nil
+}
+
+func (c *Client) getRaw(path, token string) (json.RawMessage, error) {
+	var env apiEnvelope
+	if err := c.doJSON(http.MethodGet, path, token, nil, &env); err != nil {
+		return nil, err
+	}
+	return env.Data, nil
+}
+
 func (c *Client) getWrapped(path, token string, out any) error {
 	var env apiEnvelope
 	if err := c.doJSON(http.MethodGet, path, token, nil, &env); err != nil {

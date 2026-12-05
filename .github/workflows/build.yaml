@@ -258,6 +258,10 @@ jobs:
           GOOS=linux GOARCH=arm64 go build -o ../dist-panel/xbone-panel-linux-arm64 .
           # armv7
           GOOS=linux GOARCH=arm GOARM=7 go build -o ../dist-panel/xbone-panel-linux-armv7 .
+          # OpenWrt / iStoreOS ipk 包（含 procd 开机服务注册）
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-amd64 amd64 latest ../dist-panel
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-arm64 arm64 latest ../dist-panel
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-armv7 armv7 latest ../dist-panel
           cp install.sh ../dist-panel/install.sh
       - name: Upload Panel Artifact
         uses: actions/upload-artifact@v4
@@ -331,8 +335,9 @@ jobs:
             esac
             cp "$f" "release-assets/$new"
           done
-          # 软路由网页面板二进制与一键安装脚本
+          # 软路由网页面板二进制、OpenWrt ipk 包与一键安装脚本
           cp release/panel/xbone-panel-linux-* release-assets/ 2>/dev/null || true
+          cp release/panel/*.ipk release-assets/ 2>/dev/null || true
           cp release/panel/install.sh release-assets/ 2>/dev/null || true
           ls -lh release-assets/
 

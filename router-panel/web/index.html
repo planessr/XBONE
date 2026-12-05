@@ -71,7 +71,47 @@
             <span id="coreStatus" class="badge">检测中…</span>
           </div>
         </div>
+        <div id="coreError" class="error hidden"></div>
         <div id="proxies"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>流量明细</h2>
+          <button id="refreshTraffic" class="secondary">刷新</button>
+        </div>
+        <div id="trafficSummary" class="info-grid"></div>
+        <div id="trafficList" class="list-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>公告</h2>
+        <div id="noticeList" class="list-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>我的工单</h2>
+        <div id="ticketList" class="list-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>帮助中心</h2>
+        <div id="knowledgeList" class="list-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>面板设置</h2>
+        <form id="passwordForm">
+          <label>原口令
+            <input type="password" id="oldPassword" autocomplete="current-password" />
+          </label>
+          <label>新口令（至少 6 位）
+            <input type="password" id="newPassword" autocomplete="new-password" />
+          </label>
+          <button type="submit" class="primary">保存口令</button>
+          <p id="pwdError" class="error hidden"></p>
+          <p id="pwdOk" class="hidden ok-text"></p>
+        </form>
       </div>
     </section>
   </main>

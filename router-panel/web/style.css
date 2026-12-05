@@ -73,3 +73,13 @@ button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 16px; fo
 .proxy-chip.active { border-color: var(--primary); color: var(--primary); }
 .proxy-chip .delay { color: var(--muted); margin-left: 6px; }
 details summary { cursor: pointer; margin-top: 10px; }
+
+.list-box { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.list-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.list-item .item-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.list-item .item-title { font-weight: 600; font-size: 14px; }
+.list-item .item-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.list-item .item-body { margin-top: 8px; font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+.group-title { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+.ok-text { color: #1e7d34; font-size: 13px; margin-top: 10px; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
