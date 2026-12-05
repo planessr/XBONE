@@ -1,12 +1,12 @@
 #!/bin/sh
 # XBONE 路由器面板一键安装脚本
 # 用法（root）：
-#   curl -fsSL https://github.com/planessr/XBONE/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 # 可选环境变量：PORT=8088 PANEL_PASSWORD=你的口令
 set -eu
 
 REPO="planessr/XBONE"
-BASE="https://github.com/${REPO}/releases/latest/download"
+BASE="https://github.com/${REPO}/releases/download/latest"
 BIN_NAME="xbone-panel"
 INSTALL_BIN="/usr/local/bin/${BIN_NAME}"
 CONFIG_DIR="/etc/xbone-panel"

@@ -66,13 +66,13 @@
 路由器上跑的独立网页后台，识别架构后自动安装并注册开机服务。**在路由器上以 root 执行：**
 
 ```bash
-curl -fsSL https://github.com/planessr/XBONE/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 ```
 
 可选环境变量：`PORT=8088` 改端口，`PANEL_PASSWORD=你的口令` 设置面板访问口令：
 
 ```bash
-PORT=8088 PANEL_PASSWORD=你的口令 sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/latest/download/install.sh)"
+PORT=8088 PANEL_PASSWORD=你的口令 sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
 ```
 
 安装后浏览器访问 `http://路由器IP:8088`。对应产物：`xbone-panel-linux-amd64`、`xbone-panel-linux-arm64`、`xbone-panel-linux-armv7`、`install.sh`。该面板对接本机 mihomo 内核控制口，内核二进制需另行放置到 `/usr/local/bin/mihomo`。
