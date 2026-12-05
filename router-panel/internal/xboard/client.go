@@ -132,6 +132,27 @@ type Ticket struct {
 	UpdatedAt   int64  `json:"updated_at"`
 }
 
+// TicketMessage 工单单条对话。
+type TicketMessage struct {
+	ID        int    `json:"id"`
+	TicketID  int    `json:"ticket_id"`
+	IsMe      bool   `json:"is_me"`
+	Message   string `json:"message"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+// TicketDetail 工单详情（含对话记录）。
+type TicketDetail struct {
+	ID          int             `json:"id"`
+	Level       int             `json:"level"`
+	ReplyStatus int             `json:"reply_status"`
+	Status      int             `json:"status"`
+	Subject     string          `json:"subject"`
+	Messages    []TicketMessage `json:"messages"`
+	CreatedAt   int64           `json:"created_at"`
+	UpdatedAt   int64           `json:"updated_at"`
+}
+
 // KnowledgeArticle 知识库文章。
 type KnowledgeArticle struct {
 	ID        int    `json:"id"`
@@ -232,6 +253,52 @@ func (c *Client) getRaw(path, token string) (json.RawMessage, error) {
 		return nil, err
 	}
 	return env.Data, nil
+}
+
+// CreateTicket 提交新工单。level: 0=低 1=中 2=高。
+func (c *Client) CreateTicket(token, subject, message string, level int) error {
+	body := map[string]any{"subject": subject, "message": message, "level": level}
+	return c.doJSON(http.MethodPost, "/api/v1/user/ticket/save", token, body, nil)
+}
+
+// ReplyTicket 回复指定工单。
+func (c *Client) ReplyTicket(token string, id int, message string) error {
+	body := map[string]any{"id": id, "message": message}
+	return c.doJSON(http.MethodPost, "/api/v1/user/ticket/reply", token, body, nil)
+}
+
+// TicketDetail 拉取工单详情与对话记录。
+func (c *Client) TicketDetail(token string, id int) (*TicketDetail, error) {
+	data, err := c.getRaw(fmt.Sprintf("/api/v1/user/ticket/fetch?id=%d", id), token)
+	if err != nil {
+		return nil, err
+	}
+	var d TicketDetail
+	if len(data) == 0 || string(data) == "null" {
+		return &d, nil
+	}
+	if err := json.Unmarshal(data, &d); err != nil {
+		return nil, err
+	}
+	if d.Messages == nil {
+		d.Messages = []TicketMessage{}
+	}
+	return &d, nil
+}
+
+// Ping 探测后端网络是否可达（401/200 均算连通，仅网络层错误视为失败）。
+func (c *Client) Ping() error {
+	req, err := http.NewRequest(http.MethodGet, c.baseURL+"/api/v1/user/info", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "*/*")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	return nil
 }
 
 func (c *Client) getWrapped(path, token string, out any) error {

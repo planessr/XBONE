@@ -6,7 +6,10 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -299,6 +302,83 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"grouped": grouped})
 	})
 
+	// ---- 工单：新建 / 详情 / 回复 ----
+	mux.HandleFunc("/api/tickets", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		if r.Method == http.MethodPost {
+			var req struct {
+				Subject string `json:"subject"`
+				Message string `json:"message"`
+				Level   int    `json:"level"`
+			}
+			if !readJSON(r, &req) || strings.TrimSpace(req.Subject) == "" || strings.TrimSpace(req.Message) == "" {
+				writeErr(w, http.StatusBadRequest, "标题和内容不能为空")
+				return
+			}
+			if err := client.CreateTicket(token, req.Subject, req.Message, req.Level); err != nil {
+				writeErr(w, http.StatusBadGateway, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+		list, err := client.Tickets(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/tickets/detail", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		id, err := strconv.Atoi(r.URL.Query().Get("id"))
+		if err != nil || id <= 0 {
+			writeErr(w, http.StatusBadRequest, "缺少有效的工单 id")
+			return
+		}
+		detail, err := client.TicketDetail(token, id)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"detail": detail})
+	})
+
+	mux.HandleFunc("/api/tickets/reply", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			ID      int    `json:"id"`
+			Message string `json:"message"`
+		}
+		if !readJSON(r, &req) || req.ID <= 0 || strings.TrimSpace(req.Message) == "" {
+			writeErr(w, http.StatusBadRequest, "缺少工单 id 或回复内容")
+			return
+		}
+		if err := client.ReplyTicket(token, req.ID, req.Message); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	// ---- 健康自检 ----
+	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, healthChecks(cfg, client, coreMgr, coreCtl))
+	})
+
 	// ---- 静态前端 ----
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
@@ -385,4 +465,67 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+type healthItem struct {
+	Name   string `json:"name"`
+	Status string `json:"status"` // ok / warn / error
+	Msg    string `json:"msg"`
+}
+
+// healthChecks 聚合后端连通、DNS、内核进程、控制器、配置落盘五项检查并给出评分。
+func healthChecks(cfg *config.Config, client *xboard.Client, coreMgr *core.Manager, coreCtl *mihomo.Controller) map[string]any {
+	items := []healthItem{}
+	score := 0
+	const perItem = 20
+
+	if err := client.Ping(); err != nil {
+		items = append(items, healthItem{"后端连通", "error", err.Error()})
+	} else {
+		items = append(items, healthItem{"后端连通", "ok", "可达"})
+		score += perItem
+	}
+
+	host := ""
+	if u, err := url.Parse(cfg.PanelURL); err == nil {
+		host = u.Hostname()
+	}
+	switch {
+	case host == "":
+		items = append(items, healthItem{"DNS 解析", "warn", "未配置后端地址"})
+	default:
+		if _, err := net.LookupHost(host); err != nil {
+			items = append(items, healthItem{"DNS 解析", "error", err.Error()})
+		} else {
+			items = append(items, healthItem{"DNS 解析", "ok", host})
+			score += perItem
+		}
+	}
+
+	if coreMgr.Running() {
+		items = append(items, healthItem{"内核进程", "ok", "运行中"})
+		score += perItem
+	} else {
+		msg := coreMgr.LastError()
+		if msg == "" {
+			msg = "未运行"
+		}
+		items = append(items, healthItem{"内核进程", "warn", msg})
+	}
+
+	if coreCtl.Alive() {
+		items = append(items, healthItem{"内核控制器", "ok", "已连接"})
+		score += perItem
+	} else {
+		items = append(items, healthItem{"内核控制器", "warn", "未连接 9090 控制口"})
+	}
+
+	if coreMgr.ConfigExists() {
+		items = append(items, healthItem{"订阅配置", "ok", "已落盘"})
+		score += perItem
+	} else {
+		items = append(items, healthItem{"订阅配置", "warn", "尚未落盘，登录拉取订阅后生成"})
+	}
+
+	return map[string]any{"score": score, "checks": items}
 }

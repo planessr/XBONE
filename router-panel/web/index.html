@@ -49,6 +49,14 @@
 
       <div class="card">
         <div class="card-head">
+          <h2>运行状态</h2>
+          <span id="healthScore" class="badge">检测中…</span>
+        </div>
+        <div id="healthList" class="list-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <h2>订阅</h2>
           <button id="refreshSub" class="secondary">刷新订阅</button>
         </div>
@@ -90,8 +98,29 @@
       </div>
 
       <div class="card">
-        <h2>我的工单</h2>
+        <div class="card-head">
+          <h2>我的工单</h2>
+          <button id="newTicketBtn" class="secondary">新建工单</button>
+        </div>
+        <div id="ticketForm" class="hidden">
+          <label>标题
+            <input type="text" id="ticketSubject" autocomplete="off" />
+          </label>
+          <label>优先级
+            <select id="ticketLevel">
+              <option value="0">低</option>
+              <option value="1" selected>中</option>
+              <option value="2">高</option>
+            </select>
+          </label>
+          <label>内容
+            <textarea id="ticketMessage" rows="3"></textarea>
+          </label>
+          <button id="submitTicket" class="primary">提交工单</button>
+          <p id="ticketFormError" class="error hidden"></p>
+        </div>
         <div id="ticketList" class="list-box"></div>
+        <div id="ticketDetail" class="list-box"></div>
       </div>
 
       <div class="card">

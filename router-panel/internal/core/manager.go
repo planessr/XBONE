@@ -10,6 +10,12 @@ import (
 	"github.com/planessr/xbone-router-panel/internal/config"
 )
 
+// 日志文件大小上限与轮转后保留的尾部字节数，避免无限膨胀占满路由存储。
+const (
+	maxLogSize  = 2 * 1024 * 1024
+	keepLogSize = 64 * 1024
+)
+
 // Manager 负责 mihomo 内核进程的拉起、保活与停止。
 type Manager struct {
 	cfg     config.Config
@@ -27,6 +33,20 @@ func NewManager(cfg config.Config) *Manager {
 
 // LogPath 内核日志文件路径。
 func (m *Manager) LogPath() string { return filepath.Join(m.cfg.CoreConfigDir, "core.log") }
+
+// rotateLog 日志超过上限时只保留尾部一段，防止文件无限增长。
+func (m *Manager) rotateLog() {
+	info, err := os.Stat(m.LogPath())
+	if err != nil || info.Size() <= maxLogSize {
+		return
+	}
+	data, err := os.ReadFile(m.LogPath())
+	if err != nil {
+		return
+	}
+	tail := data[len(data)-keepLogSize:]
+	_ = os.WriteFile(m.LogPath(), tail, 0o600)
+}
 
 // Start 拉起内核进程；已在运行则直接返回。
 func (m *Manager) Start() error {
@@ -46,6 +66,9 @@ func (m *Manager) Start() error {
 	}
 
 	cmd := exec.Command(m.cfg.CoreBinary, "-d", m.cfg.CoreConfigDir, "-f", m.cfg.CoreConfigFile)
+
+	// 轮转超限日志，再打开追加句柄。
+	m.rotateLog()
 
 	// 内核标准输出/错误同时写服务日志与落盘日志文件，便于在面板上诊断启动失败。
 	logFile, err := os.OpenFile(m.LogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)

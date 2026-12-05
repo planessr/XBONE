@@ -10,9 +10,17 @@ async function api(path, method = 'GET', body = null) {
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   if (token()) opts.headers['X-Token'] = token();
   if (panelToken()) opts.headers['X-Panel-Token'] = panelToken();
-  const resp = await fetch(path, opts);
+  let resp;
+  try {
+    resp = await fetch(path, opts);
+  } catch {
+    throw new Error('网络连接失败，请检查路由器网络与后端地址');
+  }
   const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+  if (!resp.ok) {
+    const fallback = resp.status === 502 ? '后端服务不可用' : `HTTP ${resp.status}`;
+    throw new Error(data.error || fallback);
+  }
   return data;
 }
 
@@ -159,20 +167,91 @@ async function loadNotices() {
   } catch (e) { $('noticeList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
 
+let activeTicketId = null;
+
 async function loadTickets() {
   try {
     const data = await api('/api/tickets');
     const list = data.list || [];
-    if (!list.length) { $('ticketList').innerHTML = '<p class="empty">暂无工单</p>'; return; }
+    if (!list.length) {
+      $('ticketList').innerHTML = '<p class="empty">暂无工单</p>';
+      $('ticketDetail').classList.add('hidden');
+      return;
+    }
     const levelText = ['低', '中', '高'];
     const statusText = ['处理中', '已关闭'];
     $('ticketList').innerHTML = list.map(t => `
-      <div class="list-item">
+      <div class="list-item" data-ticket="${t.id}" style="cursor:pointer">
         <div class="item-head"><span class="item-title">${escapeHtml(t.subject)}</span><span class="item-meta">${statusText[t.status] || '处理中'} · 优先级${levelText[t.level] || t.level}</span></div>
-        ${t.message ? `<div class="item-body">${escapeHtml(t.message)}</div>` : ''}
         <div class="item-meta" style="margin-top:6px">${fmtTime(t.updated_at)}</div>
       </div>`).join('');
+    document.querySelectorAll('[data-ticket]').forEach(el => {
+      el.onclick = () => openTicket(Number(el.dataset.ticket));
+    });
   } catch (e) { $('ticketList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function openTicket(id) {
+  activeTicketId = id;
+  try {
+    const data = await api(`/api/tickets/detail?id=${id}`);
+    const d = data.detail || {};
+    const msgs = d.messages || [];
+    const levelText = ['低', '中', '高'];
+    const statusText = ['处理中', '已关闭'];
+    $('ticketDetail').classList.remove('hidden');
+    $('ticketDetail').innerHTML = `
+      <div class="list-item">
+        <div class="detail-head">
+          <strong>${escapeHtml(d.subject || '工单 #' + id)}</strong>
+          <span class="item-meta">${statusText[d.status] || '处理中'} · 优先级${levelText[d.level] || d.level}</span>
+        </div>
+        ${msgs.map(m => `
+          <div class="msg ${m.is_me ? 'me' : 'other'}">
+            <div class="msg-meta">${m.is_me ? '我' : '客服'} · ${fmtTime(m.created_at)}</div>
+            ${escapeHtml(m.message)}
+          </div>`).join('')}
+        ${d.status === 1 ? '<p class="empty">工单已关闭</p>' : `
+          <div class="reply-row">
+            <input id="replyInput" placeholder="输入回复内容" />
+            <button id="replyBtn" class="secondary">回复</button>
+          </div>`}
+      </div>`;
+    const replyBtn = $('replyBtn');
+    if (replyBtn) replyBtn.onclick = () => submitReply(id);
+  } catch (e) { $('ticketDetail').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function submitReply(id) {
+  const input = $('replyInput');
+  const message = (input.value || '').trim();
+  if (!message) return;
+  try {
+    await api('/api/tickets/reply', 'POST', { id, message });
+    input.value = '';
+    openTicket(id);
+    loadTickets();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadHealth() {
+  try {
+    const data = await api('/api/health');
+    const score = data.score ?? 0;
+    const badge = $('healthScore');
+    badge.textContent = `健康分 ${score}/100`;
+    badge.className = 'badge ' + (score >= 80 ? 'ok' : score >= 50 ? '' : 'bad');
+    const items = data.checks || [];
+    $('healthList').innerHTML = items.map(c => `
+      <div class="health-item ${c.status}">
+        <span class="health-dot"></span>
+        <span class="health-name">${escapeHtml(c.name)}</span>
+        <span class="health-msg">${escapeHtml(c.msg)}</span>
+      </div>`).join('');
+  } catch (e) {
+    $('healthScore').textContent = '检测失败';
+    $('healthList').innerHTML = `<p class="error">${e.message}</p>`;
+  }
 }
 
 async function loadKnowledge() {
@@ -193,8 +272,32 @@ async function loadKnowledge() {
 }
 
 function loadBusiness() {
-  loadTraffic(); loadNotices(); loadTickets(); loadKnowledge();
+  loadHealth(); loadTraffic(); loadNotices(); loadTickets(); loadKnowledge();
 }
+
+$('newTicketBtn').onclick = () => $('ticketForm').classList.toggle('hidden');
+
+$('submitTicket').onclick = async () => {
+  $('ticketFormError').classList.add('hidden');
+  const subject = $('ticketSubject').value.trim();
+  const message = $('ticketMessage').value.trim();
+  const level = Number($('ticketLevel').value);
+  if (!subject || !message) {
+    $('ticketFormError').textContent = '标题和内容不能为空';
+    $('ticketFormError').classList.remove('hidden');
+    return;
+  }
+  try {
+    await api('/api/tickets', 'POST', { subject, message, level });
+    $('ticketSubject').value = '';
+    $('ticketMessage').value = '';
+    $('ticketForm').classList.add('hidden');
+    loadTickets();
+  } catch (e) {
+    $('ticketFormError').textContent = e.message;
+    $('ticketFormError').classList.remove('hidden');
+  }
+};
 
 $('panelForm').onsubmit = async (e) => {
   e.preventDefault();

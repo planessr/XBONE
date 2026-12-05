@@ -83,3 +83,26 @@ details summary { cursor: pointer; margin-top: 10px; }
 .group-title { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
 .ok-text { color: #1e7d34; font-size: 13px; margin-top: 10px; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+textarea, select {
+  width: 100%; margin-top: 6px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; font-size: 15px;
+  font-family: inherit; background: #fff;
+}
+textarea { resize: vertical; }
+
+.health-item { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.health-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); }
+.health-item.ok .health-dot { background: #1e7d34; }
+.health-item.warn .health-dot { background: #e8a13a; }
+.health-item.error .health-dot { background: var(--error); }
+.health-name { font-weight: 600; font-size: 14px; min-width: 84px; }
+.health-msg { color: var(--muted); font-size: 13px; flex: 1; }
+
+.msg { border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; line-height: 1.6; }
+.msg.me { background: #eaf1fe; margin-left: 24px; }
+.msg.other { background: var(--bg); margin-right: 24px; }
+.msg .msg-meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.reply-row { display: flex; gap: 8px; margin-top: 10px; }
+.reply-row input { flex: 1; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
