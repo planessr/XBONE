@@ -61,8 +61,16 @@ type UserInfo struct {
 	ExpiredAt int64 `json:"expired_at"`
 }
 
+// apiEnvelope 通用响应外壳。
 type apiEnvelope struct {
 	Data json.RawMessage `json:"data"`
+}
+
+type responseEnvelope struct {
+	Status  string          `json:"status"`
+	Success *bool           `json:"success"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data"`
 }
 
 // loginResponse 登录响应。
@@ -152,6 +160,30 @@ type TicketDetail struct {
 	Messages    []TicketMessage `json:"messages"`
 	CreatedAt   int64           `json:"created_at"`
 	UpdatedAt   int64           `json:"updated_at"`
+}
+
+// UnmarshalJSON 兼容后端对话列表字段：标准 XBoard 输出为 message，
+// 部分变体为 messages；解析后统一归入 Messages 供前端使用。
+func (d *TicketDetail) UnmarshalJSON(b []byte) error {
+	type plain TicketDetail
+	var raw struct {
+		plain
+		Message  []TicketMessage `json:"message"`
+		Messages []TicketMessage `json:"messages"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*d = TicketDetail(raw.plain)
+	switch {
+	case len(raw.Message) > 0:
+		d.Messages = raw.Message
+	case len(raw.Messages) > 0:
+		d.Messages = raw.Messages
+	default:
+		d.Messages = []TicketMessage{}
+	}
+	return nil
 }
 
 // KnowledgeArticle 知识库文章。
@@ -656,9 +688,32 @@ func (c *Client) doJSON(method, path, token string, body any, out any) error {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
+	var env responseEnvelope
+	_ = json.Unmarshal(raw, &env)
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(raw))
+		msg := strings.TrimSpace(env.Message)
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+			if s := strings.TrimSpace(string(raw)); s != "" {
+				if len(s) > 200 {
+					s = s[:200]
+				}
+				msg += ": " + s
+			}
+		}
+		return fmt.Errorf("%s", msg)
 	}
+
+	// HTTP 200 但业务状态为 fail / success=false 时，抛出后端返回的提示
+	if env.Status == "fail" || (env.Success != nil && !*env.Success) {
+		msg := strings.TrimSpace(env.Message)
+		if msg == "" {
+			msg = "请求失败"
+		}
+		return fmt.Errorf("%s", msg)
+	}
+
 	if out == nil {
 		return nil
 	}

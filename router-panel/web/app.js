@@ -444,7 +444,7 @@ async function openTicket(id) {
   try {
     const data = await api(`/api/tickets/detail?id=${id}`);
     const d = data.detail || {};
-    const msgs = d.messages || [];
+    const msgs = d.messages || d.message || [];
     const levelText = ['低', '中', '高'];
     const statusText = ['处理中', '已关闭'];
     $('ticketDetail').classList.remove('hidden');
