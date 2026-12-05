@@ -56,7 +56,7 @@ class V2BoardTicketApi {
     }
   }
 
-  Future<ApiResponse<Ticket>> createTicket({
+  Future<ApiResponse<Ticket?>> createTicket({
     required String subject,
     required int level,
     required String message,
