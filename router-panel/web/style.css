@@ -1,14 +1,15 @@
 :root {
-  --bg: #f4f6f8;
+  --bg: #f3eff0;
   --card: #ffffff;
-  --text: #1c2733;
-  --muted: #6b7785;
-  --line: #e3e8ee;
-  --primary: #2563eb;
-  --primary-2: #1d4fc0;
-  --secondary: #eef2f6;
-  --error: #d64545;
-  --radius: 14px;
+  --text: #1c1b1f;
+  --muted: #57535e;
+  --line: #e7e0e6;
+  --primary: #9a6470;
+  --primary-2: #82515c;
+  --primary-container: #f3dde2;
+  --secondary: #ede7ea;
+  --error: #b3261e;
+  --radius: 12px;
 }
 * { box-sizing: border-box; }
 body {
@@ -34,6 +35,7 @@ body {
   border-radius: var(--radius);
   padding: 18px;
   margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(28, 27, 31, 0.06);
 }
 .card-head { display: flex; justify-content: space-between; align-items: center; }
 .head-actions { display: flex; align-items: center; gap: 10px; }
@@ -77,7 +79,7 @@ details summary { cursor: pointer; margin-top: 10px; }
 .list-box { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .list-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .list-item .item-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-.list-item .item-title { font-weight: 600; font-size: 14px; }
+.list-item .item-title { font-weight: 500; font-size: 15px; }
 .list-item .item-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .list-item .item-body { margin-top: 8px; font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; }
 .group-title { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
@@ -100,7 +102,7 @@ textarea { resize: vertical; }
 .health-msg { color: var(--muted); font-size: 13px; flex: 1; }
 
 .msg { border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; line-height: 1.6; }
-.msg.me { background: #eaf1fe; margin-left: 24px; }
+.msg.me { background: var(--primary-container); margin-left: 24px; }
 .msg.other { background: var(--bg); margin-right: 24px; }
 .msg .msg-meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .reply-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -115,7 +117,7 @@ textarea { resize: vertical; }
 .chart-bars { display: flex; align-items: flex-end; gap: 2px; height: 110px; }
 .bar { width: 8px; border-radius: 4px 4px 0 0; }
 .bar-up { background: var(--primary); }
-.bar-down { background: #9db4cc; }
+.bar-down { background: #c8b9be; }
 .chart-label { font-size: 11px; color: var(--muted); }
 .chart-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .chart-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
