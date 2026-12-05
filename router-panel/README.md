@@ -73,6 +73,14 @@ go build -o xbone-panel .
 | `core_config_file` | 订阅落盘生成的内核配置文件 | `/etc/xbone-panel/config.yaml` |
 | `core_geo_dir` | 地理数据目录 | `/etc/xbone-panel` |
 | `refresh_minutes` | 订阅定时刷新周期（分钟） | `60` |
+| `mixed_port` | 内核混合代理端口 | `7890` |
+| `allow_lan` | 是否允许局域网连接 | `false` |
+| `mode` | 运行模式（rule/global/direct） | `rule` |
+| `log_level` | 内核日志级别 | `info` |
+| `enable_tun` | 是否开启 TUN 模式 | `false` |
+| `dns_enabled` | 是否启用内置 DNS | `true` |
+| `dns_nameservers` | DNS 上游服务器列表 | `223.5.5.5, 119.29.29.29` |
+| `fake_ip_range` | fake-ip 网段 | `198.18.0.1/16` |
 
 ## 多架构交叉编译
 
@@ -117,8 +125,9 @@ chmod +x /etc/init.d/mihomo /etc/init.d/xbone-panel
 
 ## 待办（真机阶段）
 
-- [ ] 内核配置模板：补 `external-controller`、`mixed-port`、TUN/网关模式、DNS 等基础项。
-- [ ] 内核拉起失败诊断与日志落盘；后台健康检查联动内核状态。
+- [x] 内核基础配置模板：控制器、混合端口、allow-lan、模式、DNS、TUN 开关，与订阅配置深合并（订阅优先）。
+- [x] 内核进程拉起与保活：异常退出自动重启；后台状态接口返回进程与控制器连通情况。
+- [ ] 内核拉起失败诊断与日志落盘到文件；网络连通性自检。
 - [ ] 更多页面：流量明细、工单、公告、帮助中心。
 - [ ] OpenWrt ipk 打包与多架构产物发布。
 - [ ] 面板口令改为哈希存储，支持修改口令。

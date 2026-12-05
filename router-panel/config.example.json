@@ -17,5 +17,13 @@
   "core_config_dir": "/etc/xbone-panel",
   "core_config_file": "/etc/xbone-panel/config.yaml",
   "core_geo_dir": "/etc/xbone-panel",
-  "refresh_minutes": 60
+  "refresh_minutes": 60,
+  "mixed_port": 7890,
+  "allow_lan": false,
+  "mode": "rule",
+  "log_level": "info",
+  "enable_tun": false,
+  "dns_enabled": true,
+  "dns_nameservers": ["223.5.5.5", "119.29.29.29"],
+  "fake_ip_range": "198.18.0.1/16"
 }

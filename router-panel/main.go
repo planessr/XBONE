@@ -32,6 +32,7 @@ func main() {
 	client := xboard.NewClient(cfg.PanelURL, cfg.SubscriptionUA)
 	coreCtl := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
 	store := core.NewStore(cfg)
+	coreMgr := core.NewManager(cfg)
 	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
 	mux := http.NewServeMux()
@@ -123,6 +124,13 @@ func main() {
 	})
 
 	// ---- 内核控制口（代理本地 9090）----
+	mux.HandleFunc("/api/core/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"process_running":  coreMgr.Running(),
+			"controller_alive": coreCtl.Alive(),
+		})
+	})
+
 	mux.HandleFunc("/api/core/version", func(w http.ResponseWriter, r *http.Request) {
 		v, err := coreCtl.Version()
 		if err != nil {
@@ -195,6 +203,8 @@ func main() {
 
 	// 定时刷新订阅并热重载内核
 	go subscriptionRefreshLoop(cfg, client, store, coreCtl)
+	// 内核进程保活：异常退出后自动拉起
+	go coreKeepAliveLoop(coreMgr)
 
 	handler := authMiddleware(cfg, sessions, mux)
 	log.Printf("XBONE 路由器面板已启动: http://%s", cfg.Listen)
@@ -238,6 +248,19 @@ func subscriptionRefreshLoop(cfg config.Config, client *xboard.Client, store *co
 		if coreCtl.Alive() {
 			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
 				log.Printf("内核重载失败: %v", err)
+			}
+		}
+	}
+}
+
+// coreKeepAliveLoop 周期性检查内核进程，未运行则自动拉起。
+func coreKeepAliveLoop(mgr *core.Manager) {
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		if !mgr.Running() {
+			if err := mgr.Start(); err != nil {
+				log.Printf("内核保活启动失败: %v", err)
 			}
 		}
 	}

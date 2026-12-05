@@ -60,16 +60,28 @@ async function loadSubscription() {
 
 async function loadCore() {
   const status = $('coreStatus');
+  let procRunning = false, alive = false;
   try {
-    const v = await api('/api/core/version');
-    status.textContent = `已连接 · ${v.version || 'mihomo'}`;
+    const st = await api('/api/core/status');
+    procRunning = !!st.process_running;
+    alive = !!st.controller_alive;
+  } catch { /* 状态接口不可用时按未连接处理 */ }
+
+  const proc = procRunning ? '进程运行中' : '进程未启动';
+  if (alive) {
+    status.textContent = `已连接 · ${proc}`;
     status.className = 'badge ok';
+  } else {
+    status.textContent = `未连接 · ${proc}`;
+    status.className = 'badge bad';
+  }
+
+  try {
+    await api('/api/core/version');
     const proxies = await api('/api/core/proxies');
     renderProxies(proxies.proxies || []);
   } catch (e) {
-    status.textContent = '内核未连接';
-    status.className = 'badge bad';
-    $('proxies').innerHTML = `<p class="error">${e.message}</p>`;
+    if (!alive) $('proxies').innerHTML = `<p class="error">${e.message}</p>`;
   }
 }
 

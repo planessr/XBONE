@@ -40,17 +40,21 @@ func (s *Store) Token() string {
 // ConfigFile 返回内核配置文件路径。
 func (s *Store) ConfigFile() string { return s.cfg.CoreConfigFile }
 
-// SaveContent 把解密后的 mihomo 配置写入内核配置文件。
-func (s *Store) SaveContent(content string) error {
+// SaveContent 把订阅配置与基础模板合并后写入内核配置文件。
+func (s *Store) SaveContent(subscriptionYaml string) error {
+	rendered, err := Render(subscriptionYaml, s.cfg)
+	if err != nil {
+		return err
+	}
 	dir := filepath.Dir(s.cfg.CoreConfigFile)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(s.cfg.CoreConfigFile, []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(s.cfg.CoreConfigFile, rendered, 0o600); err != nil {
 		return err
 	}
 	s.mu.Lock()
-	s.lastContent = content
+	s.lastContent = string(rendered)
 	s.mu.Unlock()
 	return nil
 }

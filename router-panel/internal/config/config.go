@@ -23,6 +23,16 @@ type Config struct {
 	CoreConfigFile string `json:"core_config_file"`
 	CoreGeoDir     string `json:"core_geo_dir"`
 	RefreshMinutes int    `json:"refresh_minutes"`
+
+	// 内核基础网络配置（模板兜底，订阅配置里已有的同名字段不覆盖）
+	MixedPort   int      `json:"mixed_port"`
+	AllowLan    bool     `json:"allow_lan"`
+	Mode        string   `json:"mode"`
+	LogLevel    string   `json:"log_level"`
+	EnableTun   bool     `json:"enable_tun"`
+	DnsEnabled  bool     `json:"dns_enabled"`
+	DnsNameservers []string `json:"dns_nameservers"`
+	FakeIPRange string   `json:"fake_ip_range"`
 }
 
 // Default 返回内置默认配置（与客户端 assets/config 保持一致）。
@@ -42,6 +52,14 @@ func Default() Config {
 		CoreConfigFile:  "/etc/xbone-panel/config.yaml",
 		CoreGeoDir:      "/etc/xbone-panel",
 		RefreshMinutes:  60,
+		MixedPort:       7890,
+		AllowLan:        false,
+		Mode:            "rule",
+		LogLevel:        "info",
+		EnableTun:       false,
+		DnsEnabled:      true,
+		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
+		FakeIPRange:     "198.18.0.1/16",
 	}
 }
 
