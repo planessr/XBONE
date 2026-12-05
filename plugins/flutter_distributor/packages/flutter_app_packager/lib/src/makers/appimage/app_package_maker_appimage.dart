@@ -25,9 +25,9 @@ class AppPackageMakerAppImage extends AppPackageMaker {
   Future<Set<String>> _getSharedDependencies(String so) {
     return $('ldd', ['-d', so]).then((value) {
       if (value.exitCode != 0) {
-        throw MakeError(value.stderr as String);
+        throw MakeError(value.stderr ?? '');
       }
-      return value.stdout as String;
+      return value.stdout ?? '';
     }).then(
       (lines) {
         final soDeps = lines
@@ -73,7 +73,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         ),
       ]).then((value) {
         if (value.exitCode != 0) {
-          throw MakeError(value.stderr as String);
+          throw MakeError(value.stderr ?? '');
         }
       });
 
@@ -99,7 +99,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
 
       await $('chmod', ['+x', appRunFile.path]).then((value) {
         if (value.exitCode != 0) {
-          throw MakeError(value.stderr as String);
+          throw MakeError(value.stderr ?? '');
         }
       });
 
@@ -131,7 +131,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         icon256x256,
       ]).then((value) {
         if (value.exitCode != 0) {
-          throw MakeError(value.stderr as String);
+          throw MakeError(value.stderr ?? '');
         }
       });
 
@@ -172,7 +172,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         ),
       ]).then((value) {
         if (value.exitCode != 0) {
-          throw MakeError(value.stderr as String);
+          throw MakeError(value.stderr ?? '');
         }
       });
 
@@ -206,7 +206,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
             ],
           ).then((value) {
             if (value.exitCode != 0) {
-              throw MakeError(value.stderr as String);
+              throw MakeError(value.stderr ?? '');
             }
           });
         }),
@@ -216,9 +216,9 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         makeConfig.include.map((so) async {
           final file = await $('locate', [so]).then((value) {
             if (value.exitCode != 0) {
-              throw MakeError(value.stderr as String);
+              throw MakeError(value.stderr ?? '');
             }
-            return value.stdout as String;
+            return value.stdout ?? '';
           }).then((out) {
             final paths = out
                 .split('\n')
@@ -254,7 +254,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         },
       ).then((value) {
         if (value.exitCode != 0) {
-          throw MakeError(value.stderr as String);
+          throw MakeError(value.stderr ?? '');
         }
       });
 
