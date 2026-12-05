@@ -429,6 +429,42 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/orders/methods", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.PaymentMethods(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/orders/checkout", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			TradeNo string `json:"trade_no"`
+			Method  string `json:"method"`
+		}
+		if !readJSON(r, &req) || strings.TrimSpace(req.TradeNo) == "" || strings.TrimSpace(req.Method) == "" {
+			writeErr(w, http.StatusBadRequest, "缺少订单号或支付方式")
+			return
+		}
+		res, err := client.Checkout(token, req.TradeNo, req.Method)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"result": res})
+	})
+
 	// ---- 邀请返利 ----
 	mux.HandleFunc("/api/invite", func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Token")

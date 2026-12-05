@@ -196,7 +196,10 @@ async function loadOrders() {
         <div class="item-head"><span class="item-title">${escapeHtml(plan)}</span><span class="item-meta">${status}</span></div>
         <div class="item-body">订单号：${escapeHtml(o.trade_no || '-')}</div>
         <div class="item-body">金额：¥${Number(o.total_amount || 0).toFixed(2)} · ${fmtTime(o.created_at)}</div>
-        ${pending ? `<div class="reply-row"><button class="secondary" data-cancel="${escapeHtml(o.trade_no || '')}">取消订单</button></div>` : ''}
+        ${pending ? `<div class="reply-row">
+          <button class="primary" data-pay="${escapeHtml(o.trade_no || '')}">继续支付</button>
+          <button class="secondary" data-cancel="${escapeHtml(o.trade_no || '')}">取消订单</button>
+        </div>` : ''}
       </div>`;
     }).join('');
     document.querySelectorAll('[data-cancel]').forEach(btn => {
@@ -206,7 +209,47 @@ async function loadOrders() {
         catch (e) { alert(e.message); }
       };
     });
+    document.querySelectorAll('[data-pay]').forEach(btn => {
+      btn.onclick = () => handlePay(btn.dataset.pay);
+    });
   } catch (e) { $('orderList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function handlePay(tradeNo) {
+  if (!tradeNo) return;
+  let methods;
+  try {
+    const data = await api('/api/orders/methods');
+    methods = (data.list || []).filter(m => m.is_available !== false);
+  } catch (e) { alert(e.message); return; }
+  if (!methods.length) { alert('暂无可支付方式'); return; }
+  let method = methods[0];
+  if (methods.length > 1) {
+    const lines = methods.map((m, i) => `${i + 1}. ${m.name}`).join('\n');
+    const sel = prompt(`选择支付方式：\n${lines}`, '1');
+    const idx = Number(sel) - 1;
+    if (isNaN(idx) || idx < 0 || idx >= methods.length) return;
+    method = methods[idx];
+  }
+  const methodId = String(method.id ?? '');
+  try {
+    const data = await api('/api/orders/checkout', 'POST', { trade_no: tradeNo, method: methodId });
+    const res = data.result || {};
+    if (res.type === -1) {
+      alert('支付成功');
+      loadOrders();
+      return;
+    }
+    const url = typeof res.data === 'string' ? res.data : '';
+    if (url) {
+      navigator.clipboard.writeText(url).catch(() => {});
+      window.open(url, '_blank');
+      alert('支付链接已复制并在新窗口打开');
+      loadOrders();
+    } else {
+      alert('未获取到支付链接，请稍后在客户端查看');
+    }
+  } catch (e) { alert(e.message); }
 }
 
 async function loadInvite() {

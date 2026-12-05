@@ -206,6 +206,21 @@ type CommissionDetail struct {
 	CreatedAt   int64  `json:"created_at"`
 }
 
+// PaymentMethod 支付方式。
+type PaymentMethod struct {
+	ID          any              `json:"id"`
+	Name        string           `json:"name"`
+	Icon        string           `json:"icon"`
+	IsAvailable bool             `json:"is_available"`
+	Config      map[string]any   `json:"config"`
+}
+
+// CheckoutResult 结账结果：type=-1 余额/免费成功，0 跳转支付，1 二维码支付。
+type CheckoutResult struct {
+	Type int `json:"type"`
+	Data any `json:"data"`
+}
+
 // TrafficLog 拉取本月流量使用记录。
 func (c *Client) TrafficLog(token string) ([]TrafficLogEntry, error) {
 	data, err := c.getRaw("/api/v1/user/stat/getTrafficLog", token)
@@ -377,6 +392,71 @@ func (c *Client) Orders(token string) ([]Order, error) {
 func (c *Client) CancelOrder(token, tradeNo string) error {
 	body := map[string]any{"trade_no": tradeNo}
 	return c.doJSON(http.MethodPost, "/api/v1/user/order/cancel", token, body, nil)
+}
+
+// PaymentMethods 拉取可用支付方式。
+func (c *Client) PaymentMethods(token string) ([]PaymentMethod, error) {
+	data, err := c.getRaw("/api/v1/user/order/getPaymentMethod", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []PaymentMethod
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		var wrapper struct {
+			Data []PaymentMethod `json:"data"`
+		}
+		if err2 := json.Unmarshal(data, &wrapper); err2 != nil {
+			return nil, err
+		}
+		list = wrapper.Data
+	}
+	return list, nil
+}
+
+// Checkout 提交结账，返回支付结果（type=-1 成功，0/1 为跳转或二维码链接）。
+func (c *Client) Checkout(token, tradeNo, method string) (*CheckoutResult, error) {
+	body := map[string]any{"trade_no": tradeNo, "method": method}
+	var env apiEnvelope
+	if err := c.doJSON(http.MethodPost, "/api/v1/user/order/checkout", token, body, &env); err != nil {
+		return nil, err
+	}
+	var outer struct {
+		Type int             `json:"type"`
+		Data json.RawMessage `json:"data"`
+	}
+	res := &CheckoutResult{}
+	if len(env.Data) > 0 && string(env.Data) != "null" {
+		if err := json.Unmarshal(env.Data, &outer); err == nil {
+			// 兼容格式1：data 内部再包一层 {type, data}
+			var inner map[string]any
+			if json.Unmarshal(outer.Data, &inner) == nil {
+				if t, ok := inner["type"]; ok {
+					if f, ok := t.(float64); ok {
+						outer.Type = int(f)
+					}
+					if d, ok := inner["data"]; ok {
+						res.Data = d
+					}
+				}
+			}
+			if res.Data == nil {
+				var v any
+				if json.Unmarshal(outer.Data, &v) == nil {
+					res.Data = v
+				}
+			}
+			res.Type = outer.Type
+		} else {
+			var v any
+			if json.Unmarshal(env.Data, &v) == nil {
+				res.Data = v
+			}
+		}
+	}
+	return res, nil
 }
 
 // InviteInfo 拉取邀请码与邀请统计。
