@@ -47,15 +47,24 @@ class EncryptedSubscriptionService {
 
       _logger.info('获取到订阅URL: $subscribeUrl');
 
-      // 2. 本地静态端点配置缺失时，直接复用面板返回的原始订阅链接拉取并解密，
-      //    避免因兜底配置没有 subscription 段、subscriptionInfo 为 null 而直接失败。
+      // 2. 优先直接请求面板返回的原始订阅链接（域名 / 路径以面板为准），
+      //    不擅自改写到本地兜底配置里的面板站。原始链接不通时再用本地端点重建兜底。
+      final rawResult = await _fetchAndParse(subscribeUrl);
+      if (rawResult.success) {
+        _logger.info('[订阅服务] 原始订阅链接拉取成功');
+        return rawResult;
+      }
+      _logger.warning('原始订阅链接拉取失败: ${rawResult.error}，改用本地端点重建兜底');
+
+      // 3. 原始链接不通：用本地配置端点重建
       final localSubInfo = XBoardConfig.subscriptionInfo;
       if (localSubInfo == null || localSubInfo.urls.isEmpty) {
-        _logger.info('本地订阅端点配置为空，直接使用面板原始订阅链接');
-        return await _fetchAndDecrypt(subscribeUrl);
+        return SubscriptionResult.failure(
+          '原始订阅链接失败，且本地无可用订阅端点: ${rawResult.error}',
+        );
       }
 
-      // 3. 从订阅URL中提取订阅token（不是Auth Token！）
+      // 4. 从订阅URL中提取订阅token（不是Auth Token！）
       final token = _extractTokenFromSubscriptionUrl(subscribeUrl);
 
       if (token == null || token.isEmpty) {
@@ -64,7 +73,7 @@ class EncryptedSubscriptionService {
 
       _logger.info('从订阅URL提取到订阅token: ${token.substring(0, 8)}...');
 
-      // 4. 使用订阅token获取加密订阅
+      // 5. 使用订阅token走本地端点重建获取加密订阅
       return await getEncryptedSubscription(
         token,
         preferEncrypt: preferEncrypt,
@@ -199,10 +208,10 @@ class EncryptedSubscriptionService {
     }
   }
 
-  /// 直接用给定订阅链接拉取并解密（静态端点配置缺失时的兜底）
+  /// 拉取给定订阅链接并解析：先尝试解密，解不开则按明文订阅内容兜底。
   ///
   /// [url] 面板返回的原始订阅链接
-  static Future<SubscriptionResult> _fetchAndDecrypt(String url) async {
+  static Future<SubscriptionResult> _fetchAndParse(String url) async {
     final encryptedData = await _fetchEncryptedData(url);
     if (!encryptedData.success) {
       return SubscriptionResult.failure(encryptedData.error!);
@@ -214,19 +223,30 @@ class EncryptedSubscriptionService {
       configuredKey: decryptKey,
       tryFallback: true,
     );
-    if (!decryptResult.success) {
-      _logger.error('[订阅服务] 💥 解密失败: ${decryptResult.message}');
-      return SubscriptionResult.failure('解密失败: ${decryptResult.message}');
+
+    String content;
+    bool encryptionUsed;
+    String? keyUsed;
+    if (decryptResult.success) {
+      content = decryptResult.content;
+      encryptionUsed = true;
+      keyUsed = decryptResult.keyUsed;
+      _logger.info('[订阅服务] 🎉 解密成功！使用密钥: ${decryptResult.keyUsed?.substring(0, 8)}...');
+    } else {
+      // 解密未通过：按明文订阅内容原样返回（普通用户 / 分享链接格式）
+      content = encryptedData.data!;
+      encryptionUsed = false;
+      keyUsed = null;
+      _logger.warning('[订阅服务] 解密未通过，按明文订阅内容处理: ${decryptResult.message}');
     }
 
-    _logger.info('[订阅服务] 🎉 解密成功！使用密钥: ${decryptResult.keyUsed?.substring(0, 8)}...');
-    final contentPreview = decryptResult.content.trim();
+    final contentPreview = content.trim();
     _logger.info('[订阅服务] 解密内容预览: ${contentPreview.length > 80 ? '${contentPreview.substring(0, 80)}…' : contentPreview}');
     _logger.info('[订阅服务] 套餐信息头: ${encryptedData.subscriptionUserInfo ?? "无"}');
     return SubscriptionResult.success(
-      content: decryptResult.content,
-      encryptionUsed: true,
-      keyUsed: decryptResult.keyUsed,
+      content: content,
+      encryptionUsed: encryptionUsed,
+      keyUsed: keyUsed,
       originalUrl: url,
       subscriptionUserInfo: encryptedData.subscriptionUserInfo,
     );
