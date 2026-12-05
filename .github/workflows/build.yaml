@@ -237,9 +237,38 @@ jobs:
           path: ./dist
           overwrite: true
 
+  panel:
+    name: Router Panel (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build panel binaries
+        working-directory: router-panel
+        run: |
+          set -e
+          mkdir -p ../dist-panel
+          # amd64
+          GOOS=linux GOARCH=amd64 go build -o ../dist-panel/xbone-panel-linux-amd64 .
+          # arm64
+          GOOS=linux GOARCH=arm64 go build -o ../dist-panel/xbone-panel-linux-arm64 .
+          # armv7
+          GOOS=linux GOARCH=arm GOARM=7 go build -o ../dist-panel/xbone-panel-linux-armv7 .
+          cp install.sh ../dist-panel/install.sh
+      - name: Upload Panel Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-panel-bin
+          path: ./dist-panel
+          overwrite: true
+
   release:
     name: Publish Release
-    needs: [android, windows, linux, macos]
+    needs: [android, windows, linux, macos, panel]
     # 允许个别任务被取消（如某台 macOS runner 临时排队失败）：只有真正出现 failure 才跳过发布
     if: always() && !contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
@@ -278,6 +307,12 @@ jobs:
           path: release/macos
           merge-multiple: true
 
+      - name: Download Panel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-panel-bin
+          path: release/panel
+
       - name: Collect release assets
         shell: bash
         run: |
@@ -296,6 +331,9 @@ jobs:
             esac
             cp "$f" "release-assets/$new"
           done
+          # 软路由网页面板二进制与一键安装脚本
+          cp release/panel/xbone-panel-linux-* release-assets/ 2>/dev/null || true
+          cp release/panel/install.sh release-assets/ 2>/dev/null || true
           ls -lh release-assets/
 
       - name: Publish to Release

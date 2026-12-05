@@ -29,6 +29,23 @@ router-panel/
 └── web/                        # 前端单页（index.html / app.js / style.css）
 ```
 
+## 一键安装（软路由 / Linux）
+
+在路由器上以 root 执行，自动识别架构、下载对应二进制、写配置并注册开机服务：
+
+```bash
+curl -fsSL https://github.com/planessr/XBONE/releases/latest/download/install.sh | sh
+```
+
+可选环境变量：
+
+```bash
+PORT=8088 PANEL_PASSWORD=你的口令 \
+  sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/latest/download/install.sh)"
+```
+
+安装后访问 `http://路由器IP:8088`。配置文件位于 `/etc/xbone-panel/panel.json`。
+
 ## 本地编译运行
 
 ```bash
