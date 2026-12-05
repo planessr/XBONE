@@ -1,0 +1,124 @@
+package mihomo
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+)
+
+// Controller 对接本地 mihomo 内核 external-controller（默认 127.0.0.1:9090）。
+type Controller struct {
+	baseURL string
+	secret  string
+	http    *http.Client
+}
+
+// NewController 创建内核控制器客户端。
+func NewController(addr, secret string) *Controller {
+	return &Controller{
+		baseURL: "http://" + addr,
+		secret:  secret,
+		http:    &http.Client{Timeout: 8 * time.Second},
+	}
+}
+
+// Version 内核版本信息。
+type Version struct {
+	Version string `json:"version"`
+	Meta    bool   `json:"meta"`
+}
+
+// Proxy 单个代理/分组。
+type Proxy struct {
+	Name   string   `json:"name"`
+	Type   string   `json:"type"`
+	Now    string   `json:"now"`
+	All    []string `json:"all"`
+	UDPMode bool    `json:"udp"`
+}
+
+// Version 查询内核版本。
+func (c *Controller) Version() (*Version, error) {
+	var v Version
+	if err := c.do(http.MethodGet, "/version", nil, &v); err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// Proxies 拉取全部分组与节点。
+func (c *Controller) Proxies() ([]Proxy, error) {
+	var resp struct {
+		Proxies map[string]struct {
+			Type    string   `json:"type"`
+			Now     string   `json:"now"`
+			All     []string `json:"all"`
+			UDPMode bool     `json:"udp"`
+		} `json:"proxies"`
+	}
+	if err := c.do(http.MethodGet, "/proxies", nil, &resp); err != nil {
+		return nil, err
+	}
+	out := make([]Proxy, 0, len(resp.Proxies))
+	for name, p := range resp.Proxies {
+		out = append(out, Proxy{Name: name, Type: p.Type, Now: p.Now, All: p.All, UDPMode: p.UDPMode})
+	}
+	return out, nil
+}
+
+// Delay 测试节点延迟（毫秒）。
+func (c *Controller) Delay(name string) (int, error) {
+	q := url.Values{}
+	q.Set("url", "http://www.gstatic.com/generate_204")
+	q.Set("timeout", "5000")
+	var resp struct {
+		Delay int `json:"delay"`
+	}
+	path := "/proxies/" + url.PathEscape(name) + "/delay?" + q.Encode()
+	if err := c.do(http.MethodGet, path, nil, &resp); err != nil {
+		return 0, err
+	}
+	return resp.Delay, nil
+}
+
+// Switch 在指定分组下切换到目标节点。
+func (c *Controller) Switch(group, name string) error {
+	body := map[string]string{"name": name}
+	path := "/proxies/" + url.PathEscape(group)
+	return c.do(http.MethodPut, path, body, nil)
+}
+
+func (c *Controller) do(method, path string, body any, out any) error {
+	var reader io.Reader
+	if body != nil {
+		buf, _ := json.Marshal(body)
+		reader = bytes.NewReader(buf)
+	}
+	req, err := http.NewRequest(method, c.baseURL+path, reader)
+	if err != nil {
+		return err
+	}
+	if c.secret != "" {
+		req.Header.Set("Authorization", "Bearer "+c.secret)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("内核连接失败: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("内核 HTTP %d: %s", resp.StatusCode, string(raw))
+	}
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal(raw, out)
+}

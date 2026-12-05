@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XBONE 路由器面板</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">XBONE <span>路由器面板</span></div>
+    <button id="logoutBtn" class="link-btn hidden">退出登录</button>
+  </header>
+
+  <main class="container">
+    <!-- 登录 -->
+    <section id="loginView" class="card">
+      <h2>登录账号</h2>
+      <form id="loginForm">
+        <label>邮箱
+          <input type="email" id="email" autocomplete="username" required />
+        </label>
+        <label>密码
+          <input type="password" id="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="primary">登录</button>
+        <p id="loginError" class="error hidden"></p>
+      </form>
+    </section>
+
+    <!-- 主界面 -->
+    <section id="homeView" class="hidden">
+      <div class="card">
+        <h2>账号信息</h2>
+        <div id="userInfo" class="info-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>订阅</h2>
+          <button id="refreshSub" class="secondary">刷新订阅</button>
+        </div>
+        <div id="subInfo" class="info-grid"></div>
+        <div class="sub-url-row">
+          <input id="subUrl" readonly />
+          <button id="copySub" class="secondary">复制</button>
+        </div>
+        <details>
+          <summary>订阅配置预览</summary>
+          <pre id="subPreview" class="preview">尚未拉取</pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>内核节点</h2>
+          <span id="coreStatus" class="badge">检测中…</span>
+        </div>
+        <div id="proxies"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

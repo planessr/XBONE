@@ -1,0 +1,137 @@
+const $ = (id) => document.getElementById(id);
+const TOKEN_KEY = 'xbone_token';
+
+function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Accept': 'application/json' } };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  if (token()) opts.headers['X-Token'] = token();
+  const resp = await fetch(path, opts);
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+  return data;
+}
+
+function fmtBytes(n) {
+  if (!n && n !== 0) return '-';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(2)} ${u[i]}`;
+}
+function fmtTime(ts) {
+  if (!ts) return '长期有效';
+  const d = new Date(ts * 1000);
+  return isNaN(d) ? '-' : d.toLocaleString('zh-CN');
+}
+
+function showHome(show) {
+  $('loginView').classList.toggle('hidden', show);
+  $('homeView').classList.toggle('hidden', !show);
+  $('logoutBtn').classList.toggle('hidden', !show);
+}
+
+async function loadMe() {
+  const data = await api('/api/me');
+  const u = data.user || {};
+  const s = data.subscription || {};
+  const plan = s.plan || {};
+  const used = (s.u || 0) + (s.d || 0);
+  $('userInfo').innerHTML = `
+    <div class="item"><div class="k">邮箱</div><div class="v">${u.email || s.email || '-'}</div></div>
+    <div class="item"><div class="k">套餐</div><div class="v">${plan.name || '-'}</div></div>
+    <div class="item"><div class="k">到期时间</div><div class="v">${fmtTime(s.expired_at)}</div></div>
+    <div class="item"><div class="k">已用流量</div><div class="v">${fmtBytes(used)} / ${fmtBytes(s.transfer_enable)}</div></div>`;
+  $('subUrl').value = s.subscribe_url || '';
+}
+
+async function loadSubscription() {
+  const data = await api('/api/subscription');
+  $('subInfo').innerHTML = `
+    <div class="item"><div class="k">加密订阅</div><div class="v">${data.encrypted ? '是' : '否'}</div></div>
+    <div class="item"><div class="k">套餐信息头</div><div class="v">${data.user_info || '-'}</div></div>`;
+  $('subPreview').textContent = data.content || '无内容';
+}
+
+async function loadCore() {
+  const status = $('coreStatus');
+  try {
+    const v = await api('/api/core/version');
+    status.textContent = `已连接 · ${v.version || 'mihomo'}`;
+    status.className = 'badge ok';
+    const proxies = await api('/api/core/proxies');
+    renderProxies(proxies.proxies || []);
+  } catch (e) {
+    status.textContent = '内核未连接';
+    status.className = 'badge bad';
+    $('proxies').innerHTML = `<p class="error">${e.message}</p>`;
+  }
+}
+
+function renderProxies(proxies) {
+  const groups = proxies.filter(p => p.all && p.all.length > 0);
+  if (!groups.length) { $('proxies').innerHTML = '<p>暂无可切换分组</p>'; return; }
+  $('proxies').innerHTML = groups.map(g => `
+    <div class="proxy-group">
+      <div class="g-head"><strong>${g.name}</strong><span class="muted">当前：${g.now || '-'}</span></div>
+      <div class="proxy-list">
+        ${g.all.map(name => `
+          <button class="proxy-chip ${name === g.now ? 'active' : ''}" data-group="${g.name}" data-name="${name}">
+            ${name}<span class="delay" data-delay="${name}"></span>
+          </button>`).join('')}
+      </div>
+    </div>`).join('');
+
+  document.querySelectorAll('.proxy-chip').forEach(chip => {
+    chip.onclick = async () => {
+      const group = chip.dataset.group, name = chip.dataset.name;
+      try {
+        await api('/api/core/proxies/switch', 'POST', { group, name });
+        loadCore();
+      } catch (e) { alert(e.message); }
+    };
+    chip.querySelector('.delay').onclick = async (ev) => {
+      ev.stopPropagation();
+      const name = chip.dataset.name;
+      const el = chip.querySelector('.delay');
+      el.textContent = ' 测试中…';
+      try {
+        const r = await api('/api/core/proxies/delay', 'POST', { name });
+        el.textContent = ` ${r.delay}ms`;
+      } catch (e) { el.textContent = ' 超时'; }
+    };
+  });
+}
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginError').classList.add('hidden');
+  try {
+    const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
+    localStorage.setItem(TOKEN_KEY, data.token);
+    await loadMe(); await loadSubscription(); await loadCore();
+    showHome(true);
+  } catch (err) {
+    $('loginError').textContent = err.message;
+    $('loginError').classList.remove('hidden');
+  }
+};
+
+$('logoutBtn').onclick = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  showHome(false);
+};
+
+$('refreshSub').onclick = loadSubscription;
+$('copySub').onclick = () => {
+  $('subUrl').select();
+  navigator.clipboard.writeText($('subUrl').value);
+};
+
+// 启动：已有 token 则直接进主页
+if (token()) {
+  loadMe().then(loadSubscription).then(loadCore).then(() => showHome(true)).catch(() => showHome(false));
+} else {
+  showHome(false);
+}

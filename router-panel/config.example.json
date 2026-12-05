@@ -1,0 +1,14 @@
+{
+  "listen": ":8088",
+  "panel_url": "https://gly.xbone.fyi",
+  "decrypt_key": "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",
+  "fallback_keys": [
+    "xboard_default_key_2024",
+    "xboard_encrypt_key_2024",
+    "xboard_subscription_key",
+    "xboard_default_encrypt_key"
+  ],
+  "subscription_ua": "FlClash",
+  "mihomo_controller": "127.0.0.1:9090",
+  "mihomo_secret": ""
+}

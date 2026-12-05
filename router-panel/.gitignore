@@ -1,0 +1,5 @@
+# 编译产物
+xbone-panel
+xbone-panel-linux-*
+*.panel
+config.json

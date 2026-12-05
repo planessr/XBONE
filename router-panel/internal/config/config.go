@@ -1,0 +1,50 @@
+package config
+
+import (
+	"encoding/json"
+	"os"
+)
+
+// Config 路由器网页后台配置。配置文件为 JSON，缺省字段走默认值。
+type Config struct {
+	Listen          string   `json:"listen"`
+	PanelURL        string   `json:"panel_url"`
+	DecryptKey      string   `json:"decrypt_key"`
+	FallbackKeys    []string `json:"fallback_keys"`
+	SubscriptionUA  string   `json:"subscription_ua"`
+	MihomoController string  `json:"mihomo_controller"`
+	MihomoSecret    string   `json:"mihomo_secret"`
+}
+
+// Default 返回内置默认配置（与客户端 assets/config 保持一致）。
+func Default() Config {
+	return Config{
+		Listen:          ":8088",
+		PanelURL:        "https://gly.xbone.fyi",
+		DecryptKey:      "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",
+		FallbackKeys:    []string{"xboard_default_key_2024", "xboard_encrypt_key_2024", "xboard_subscription_key", "xboard_default_encrypt_key"},
+		SubscriptionUA:  "FlClash",
+		MihomoController: "127.0.0.1:9090",
+		MihomoSecret:    "",
+	}
+}
+
+// Load 从 path 读取 JSON 配置并合并到默认值；文件不存在时返回默认值。
+func Load(path string) (Config, error) {
+	cfg := Default()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return cfg, nil
+		}
+		return cfg, err
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return cfg, err
+	}
+	// 保留默认兜底密钥：配置里若为空则补回内置列表
+	if len(cfg.FallbackKeys) == 0 {
+		cfg.FallbackKeys = Default().FallbackKeys
+	}
+	return cfg, nil
+}
