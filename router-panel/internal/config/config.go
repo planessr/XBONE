@@ -35,6 +35,9 @@ type Config struct {
 	DnsEnabled  bool     `json:"dns_enabled"`
 	DnsNameservers []string `json:"dns_nameservers"`
 	FakeIPRange string   `json:"fake_ip_range"`
+
+	// 在线客服（Crisp）Website ID，留空则不启用客服外链。
+	CrispWebsiteID string `json:"crisp_website_id"`
 }
 
 // Default 返回内置默认配置（与客户端 assets/config 保持一致）。
@@ -62,6 +65,7 @@ func Default() Config {
 		DnsEnabled:      true,
 		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
 		FakeIPRange:     "198.18.0.1/16",
+		CrispWebsiteID:  "f8137d25-bda9-442d-956d-a78fe8461088",
 	}
 }
 

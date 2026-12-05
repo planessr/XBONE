@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'xbone_token';
 const PANEL_KEY = 'xbone_panel_token';
-const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '' };
+const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '' };
 
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
@@ -531,8 +531,22 @@ async function loadKnowledge() {
   } catch (e) { $('knowledgeList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
 
+async function loadSupport() {
+  const btn = $('supportBtn');
+  try {
+    const data = await api('/api/support');
+    if (!data.available) { btn.classList.add('hidden'); return; }
+    state.supportURL = data.url || '';
+    btn.classList.remove('hidden');
+  } catch { btn.classList.add('hidden'); }
+}
+
+$('supportBtn').onclick = () => {
+  if (state.supportURL) window.open(state.supportURL, '_blank');
+};
+
 function loadBusiness() {
-  loadHealth(); loadTraffic(); loadPlans(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadInvite(); loadSettings();
+  loadHealth(); loadTraffic(); loadPlans(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadSupport(); loadInvite(); loadSettings();
 }
 
 $('newTicketBtn').onclick = () => $('ticketForm').classList.toggle('hidden');

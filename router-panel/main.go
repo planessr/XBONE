@@ -143,6 +143,32 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"user": user, "subscription": sub})
 	})
 
+	mux.HandleFunc("/api/support", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		id := strings.TrimSpace(cfg.CrispWebsiteID)
+		if id == "" {
+			writeJSON(w, http.StatusOK, map[string]bool{"available": false})
+			return
+		}
+		email := ""
+		if user, _, err := client.Me(token); err == nil && user != nil {
+			email = strings.TrimSpace(user.Email)
+		}
+		supportURL := "https://go.crisp.chat/chat/embed/?website_id=" + url.QueryEscape(id)
+		if email != "" {
+			supportURL += "&email=" + url.QueryEscape(email)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"available":   true,
+			"website_id":  id,
+			"url":         supportURL,
+		})
+	})
+
 	mux.HandleFunc("/api/subscription", func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Token")
 		if token == "" {

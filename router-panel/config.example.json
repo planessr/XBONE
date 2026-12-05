@@ -26,5 +26,6 @@
   "enable_tun": false,
   "dns_enabled": true,
   "dns_nameservers": ["223.5.5.5", "119.29.29.29"],
-  "fake_ip_range": "198.18.0.1/16"
+  "fake_ip_range": "198.18.0.1/16",
+  "crisp_website_id": "f8137d25-bda9-442d-956d-a78fe8461088"
 }
