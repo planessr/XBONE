@@ -22,31 +22,26 @@ class AppPackageMakerAppImage extends AppPackageMaker {
       ..packageFormat = packageFormat;
   }
 
-  Future<Set<String>> _getSharedDependencies(String so) {
-    return $('ldd', ['-d', so]).then((value) {
-      if (value.exitCode != 0) {
-        throw MakeError(value.stderr ?? '');
-      }
-      return value.stdout ?? '';
-    }).then(
-      (lines) {
-        final soDeps = lines
-            .split('\n')
-            .where(
-              (line) => line.contains('=>') && line.trim().startsWith('lib'),
-            )
+  Future<Set<String>> _getSharedDependencies(String so) async {
+    final value = await $('ldd', ['-d', so]);
+    if (value.exitCode != 0) {
+      throw MakeError(value.stderr ?? '');
+    }
+    final lines = value.stdout ?? '';
+    final List<String> soDeps = lines
+        .split('\n')
+        .where(
+          (line) => line.contains('=>') && line.trim().startsWith('lib'),
+        )
 
-            /// converts this:
-            ///  libkeybinder-3.0.so.0 => /lib64/libkeybinder-3.0.so.0 (0x00007f6513811000)
-            /// to this:
-            ///  /lib64/libkeybinder-3.0.so.0
-            .map((line) => line.split(' => ')[1].trim().split(' ').first.trim())
-            .toList()
-          ..sort();
-
-        return soDeps.toSet();
-      },
-    );
+        /// converts this:
+        ///  libkeybinder-3.0.so.0 => /lib64/libkeybinder-3.0.so.0 (0x00007f6513811000)
+        /// to this:
+        ///  /lib64/libkeybinder-3.0.so.0
+        .map((line) => line.split(' => ')[1].trim().split(' ').first.trim())
+        .toList();
+    soDeps.sort();
+    return Set<String>.from(soDeps);
   }
 
   @override
