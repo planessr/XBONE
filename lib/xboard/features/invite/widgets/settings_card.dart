@@ -3,11 +3,50 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/xboard/core/core.dart';
+import 'package:fl_clash/xboard/config/utils/config_file_loader.dart';
+import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/invite/dialogs/theme_dialog.dart';
 
-/// 个人中心 / 设置卡片：主题切换、运行日志导出。
-class SettingsCard extends ConsumerWidget {
+/// 个人中心 / 设置卡片：主题切换（所有人可见）、运行日志导出（仅管理员可见）。
+class SettingsCard extends ConsumerStatefulWidget {
   const SettingsCard({super.key});
+
+  @override
+  ConsumerState<SettingsCard> createState() => _SettingsCardState();
+}
+
+class _SettingsCardState extends ConsumerState<SettingsCard> {
+  bool _isAdmin = false;
+  bool _checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAdmin();
+  }
+
+  /// 按配置中的管理员邮箱白名单判断当前账号是否为管理员。
+  Future<void> _checkAdmin() async {
+    bool admin = false;
+    try {
+      final security = await ConfigFileLoaderHelper.getSecurityConfig();
+      final raw = security['admin_emails'];
+      final emails = <String>{};
+      if (raw is List) {
+        emails.addAll(raw.map((e) => e.toString().toLowerCase().trim()));
+      }
+      final email = ref.read(xboardUserProvider).email?.toLowerCase().trim() ?? '';
+      admin = email.isNotEmpty && emails.contains(email);
+    } catch (_) {
+      admin = false;
+    }
+    if (mounted) {
+      setState(() {
+        _isAdmin = admin;
+        _checking = false;
+      });
+    }
+  }
 
   /// 导出运行日志到应用数据目录，并把日志尾部复制到剪贴板，便于反馈问题。
   Future<void> _exportLog(BuildContext context) async {
@@ -42,7 +81,7 @@ class SettingsCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -74,14 +113,16 @@ class SettingsCard extends ConsumerWidget {
                 );
               },
             ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.bug_report_outlined),
-              title: const Text('导出运行日志'),
-              subtitle: const Text('把订阅、解密等排障日志导出并复制'),
-              contentPadding: EdgeInsets.zero,
-              onTap: () => _exportLog(context),
-            ),
+            // 仅管理员可见日志导出入口
+            if (!_checking && _isAdmin)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.bug_report_outlined),
+                title: const Text('导出运行日志'),
+                subtitle: const Text('把订阅、解密等排障日志导出并复制'),
+                contentPadding: EdgeInsets.zero,
+                onTap: () => _exportLog(context),
+              ),
           ],
         ),
       ),

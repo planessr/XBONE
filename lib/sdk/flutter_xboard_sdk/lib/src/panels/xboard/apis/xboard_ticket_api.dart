@@ -30,7 +30,7 @@ class XBoardTicketApi {
     required String message,
   }) async {
     try {
-      final result = await _httpService.postRequest('/api/v1/user/ticket/withdraw', {
+      final result = await _httpService.postRequest('/api/v1/user/ticket/save', {
         'subject': subject,
         'message': message,
         'level': level,

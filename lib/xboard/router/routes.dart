@@ -4,7 +4,12 @@ import 'package:fl_clash/xboard/features/payment/pages/plans.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plan_purchase_page.dart';
 import 'package:fl_clash/xboard/features/payment/pages/payment_gateway_page.dart';
 import 'package:fl_clash/xboard/features/online_support/pages/online_support_page.dart';
+import 'package:fl_clash/xboard/features/ticket/pages/ticket_list_page.dart';
+import 'package:fl_clash/xboard/features/ticket/pages/ticket_detail_page.dart';
+import 'package:fl_clash/xboard/features/ticket/pages/create_ticket_page.dart';
 import 'package:fl_clash/xboard/features/invite/pages/invite_page.dart';
+import 'package:fl_clash/xboard/features/order/pages/order_list_page.dart';
+import 'package:fl_clash/xboard/features/help/pages/help_center_page.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
 import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:flutter/material.dart';
@@ -111,6 +116,54 @@ final List<RouteBase> routes = [
       pageBuilder: (context, state) => const MaterialPage(
         child: SubscriptionPage(),
       ),
+    ),
+
+    // 订单记录页面
+    GoRoute(
+      path: '/orders',
+      name: 'orders',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: OrderListPage(),
+      ),
+    ),
+
+    // 帮助中心占位页面
+    GoRoute(
+      path: '/help',
+      name: 'help',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: HelpCenterPage(),
+      ),
+    ),
+
+    // 工单列表页面
+    GoRoute(
+      path: '/ticket',
+      name: 'ticket',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: TicketListPage(),
+      ),
+    ),
+
+    // 新建工单页面
+    GoRoute(
+      path: '/ticket/create',
+      name: 'ticket_create',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: CreateTicketPage(),
+      ),
+    ),
+
+    // 工单详情页面
+    GoRoute(
+      path: '/ticket/:id',
+      name: 'ticket_detail',
+      pageBuilder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+        return MaterialPage(
+          child: TicketDetailPage(ticketId: id),
+        );
+      },
     ),
     
     // 登录页面

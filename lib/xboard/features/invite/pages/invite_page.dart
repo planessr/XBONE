@@ -11,6 +11,7 @@ import 'package:fl_clash/xboard/features/invite/widgets/invite_stats_card.dart';
 import 'package:fl_clash/xboard/features/invite/widgets/wallet_details_card.dart';
 import 'package:fl_clash/xboard/features/invite/widgets/commission_history_card.dart';
 import 'package:fl_clash/xboard/features/invite/widgets/settings_card.dart';
+import 'package:fl_clash/xboard/features/invite/widgets/me_menu_card.dart';
 
 class InvitePage extends ConsumerStatefulWidget {
   const InvitePage({super.key});
@@ -68,7 +69,10 @@ class _InvitePageState extends ConsumerState<InvitePage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const ErrorCard(),
-                  
+
+                  const MeMenuCard(),
+                  const SizedBox(height: 16),
+
                   const InviteRulesCard(),
                   const SizedBox(height: 16),
                   
