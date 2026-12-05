@@ -30,8 +30,8 @@ class MeMenuCard extends ConsumerWidget {
                 icon: Icons.bar_chart,
                 iconColor: Colors.blue,
                 title: '流量明细',
-                subtitle: '每日用量与倍率记录',
-                onTap: () => context.push('/subscription'),
+                subtitle: '本月每日用量与倍率记录',
+                onTap: () => context.push('/traffic'),
               ),
               const _Divider(),
               _MenuRow(
@@ -43,8 +43,7 @@ class MeMenuCard extends ConsumerWidget {
                   '赚佣金',
                   style: TextStyle(color: Colors.orange, fontSize: 13),
                 ),
-                // 本页即邀请返利页，留在当前页
-                onTap: () {},
+                onTap: () => context.push('/invite/referral'),
               ),
             ],
           ),

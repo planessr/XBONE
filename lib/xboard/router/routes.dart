@@ -8,8 +8,12 @@ import 'package:fl_clash/xboard/features/ticket/pages/ticket_list_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/ticket_detail_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/create_ticket_page.dart';
 import 'package:fl_clash/xboard/features/invite/pages/invite_page.dart';
+import 'package:fl_clash/xboard/features/invite/pages/invite_referral_page.dart';
 import 'package:fl_clash/xboard/features/order/pages/order_list_page.dart';
 import 'package:fl_clash/xboard/features/help/pages/help_center_page.dart';
+import 'package:fl_clash/xboard/features/traffic/pages/traffic_log_page.dart';
+import 'package:fl_clash/xboard/features/help/pages/knowledge_detail_page.dart';
+import 'package:fl_clash/xboard/features/help/providers/knowledge_provider.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
 import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:flutter/material.dart';
@@ -127,7 +131,37 @@ final List<RouteBase> routes = [
       ),
     ),
 
-    // 帮助中心占位页面
+    // 流量使用明细页面
+    GoRoute(
+      path: '/traffic',
+      name: 'traffic',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: TrafficLogPage(),
+      ),
+    ),
+
+    // 邀请返利独立页面
+    GoRoute(
+      path: '/invite/referral',
+      name: 'invite_referral',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: InviteReferralPage(),
+      ),
+    ),
+
+    // 知识库文章详情页面
+    GoRoute(
+      path: '/knowledge/detail',
+      name: 'knowledge_detail',
+      pageBuilder: (context, state) {
+        final article = state.extra as KnowledgeArticle;
+        return MaterialPage(
+          child: KnowledgeDetailPage(article: article),
+        );
+      },
+    ),
+
+    // 帮助中心页面
     GoRoute(
       path: '/help',
       name: 'help',

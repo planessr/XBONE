@@ -31,7 +31,8 @@ xboard:
     obfuscation_prefix: ""
 
     # 管理员邮箱白名单：仅列表内账号可见「导出运行日志」按钮，留空则所有人都不可见
-    admin_emails: []
+    admin_emails:
+      - "10001@qq.com"
     user_agents:
       api_encrypted: ""
       domain_racing_test: "FlClash/1.0 (Domain Racing Test)"

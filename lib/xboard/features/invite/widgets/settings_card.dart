@@ -6,6 +6,7 @@ import 'package:fl_clash/xboard/core/core.dart';
 import 'package:fl_clash/xboard/config/utils/config_file_loader.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/invite/dialogs/theme_dialog.dart';
+import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart' show AdminStatus;
 
 /// 个人中心 / 设置卡片：主题切换（所有人可见）、运行日志导出（仅管理员可见）。
 class SettingsCard extends ConsumerStatefulWidget {
@@ -25,7 +26,8 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
     _checkAdmin();
   }
 
-  /// 按配置中的管理员邮箱白名单判断当前账号是否为管理员。
+  /// 判定当前账号是否为管理员。
+  /// 优先采用用户信息接口下发的角色标识；接口未下发可识别字段时，回退邮箱白名单。
   Future<void> _checkAdmin() async {
     bool admin = false;
     try {
@@ -36,7 +38,16 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
         emails.addAll(raw.map((e) => e.toString().toLowerCase().trim()));
       }
       final email = ref.read(xboardUserProvider).email?.toLowerCase().trim() ?? '';
-      admin = email.isNotEmpty && emails.contains(email);
+
+      final apiFlag = AdminStatus.isAdminFromApi;
+      if (apiFlag == true) {
+        admin = true;
+      } else if (apiFlag == false) {
+        admin = false;
+      } else {
+        // 接口未下发角色字段，回退邮箱白名单兜底。
+        admin = email.isNotEmpty && emails.contains(email);
+      }
     } catch (_) {
       admin = false;
     }
@@ -82,6 +93,10 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
 
   @override
   Widget build(BuildContext context) {
+    // 用户信息（含接口角色标识）异步到达后重新判定管理员身份。
+    ref.listen(userInfoProvider, (prev, next) {
+      if (next != null) _checkAdmin();
+    });
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),

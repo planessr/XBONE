@@ -15,6 +15,7 @@ export 'src/core/exceptions/xboard_exceptions.dart';
 
 // 通用模型
 export 'src/core/models/api_response.dart';
+export 'src/core/user/admin_status.dart';
 
 // ========== 统一 API 层 ==========
 // 接口

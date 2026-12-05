@@ -453,9 +453,8 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
   }
   Future<void> logout() async {
     _logger.info('用户登出');
-    
-    _logger.info('用户登出');
-    
+
+    AdminStatus.reset();
     await XBoardSDK.instance.logout();
     await _storageService.clearAuthData();
     
