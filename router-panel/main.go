@@ -374,9 +374,49 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/tickets/close", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			ID int `json:"id"`
+		}
+		if !readJSON(r, &req) || req.ID <= 0 {
+			writeErr(w, http.StatusBadRequest, "缺少工单 id")
+			return
+		}
+		if err := client.CloseTicket(token, req.ID); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
 	// ---- 健康自检 ----
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, healthChecks(cfg, client, coreMgr, coreCtl))
+	})
+
+	// ---- 面板配置读取 / 更新 ----
+	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			writeJSON(w, http.StatusOK, cfg.SettingsView())
+			return
+		}
+		var in map[string]any
+		if !readJSON(r, &in) {
+			writeErr(w, http.StatusBadRequest, "参数无效")
+			return
+		}
+		cfg.ApplySettings(in)
+		if err := cfg.Save(*cfgPath); err != nil {
+			log.Printf("配置写回失败: %v", err)
+			writeErr(w, http.StatusInternalServerError, "配置保存失败")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": cfg.SettingsView()})
 	})
 
 	// ---- 静态前端 ----

@@ -267,6 +267,12 @@ func (c *Client) ReplyTicket(token string, id int, message string) error {
 	return c.doJSON(http.MethodPost, "/api/v1/user/ticket/reply", token, body, nil)
 }
 
+// CloseTicket 关闭指定工单。
+func (c *Client) CloseTicket(token string, id int) error {
+	body := map[string]any{"id": id}
+	return c.doJSON(http.MethodPost, "/api/v1/user/ticket/close", token, body, nil)
+}
+
 // TicketDetail 拉取工单详情与对话记录。
 func (c *Client) TicketDetail(token string, id int) (*TicketDetail, error) {
 	data, err := c.getRaw(fmt.Sprintf("/api/v1/user/ticket/fetch?id=%d", id), token)

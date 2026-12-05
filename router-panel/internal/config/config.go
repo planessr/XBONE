@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"os"
+	"strings"
 )
 
 // Config 路由器网页后台配置。配置文件为 JSON，缺省字段走默认值。
@@ -101,4 +102,93 @@ func (c Config) Save(path string) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o600)
+}
+
+// SettingsView 导出给前端的可编辑配置（不含口令等敏感项）。
+func (c Config) SettingsView() map[string]any {
+	return map[string]any{
+		"listen":             c.Listen,
+		"mixed_port":         c.MixedPort,
+		"allow_lan":          c.AllowLan,
+		"mode":               c.Mode,
+		"log_level":          c.LogLevel,
+		"enable_tun":         c.EnableTun,
+		"dns_enabled":        c.DnsEnabled,
+		"dns_nameservers":    c.DnsNameservers,
+		"fake_ip_range":      c.FakeIPRange,
+		"refresh_minutes":    c.RefreshMinutes,
+		"session_ttl_minutes": c.SessionTTLMin,
+	}
+}
+
+// ApplySettings 按入参更新可编辑字段，类型不符或为空时跳过。
+func (c *Config) ApplySettings(in map[string]any) {
+	if v, ok := in["listen"].(string); ok && v != "" {
+		c.Listen = v
+	}
+	if v, ok := toInt(in["mixed_port"]); ok && v > 0 {
+		c.MixedPort = v
+	}
+	if v, ok := in["allow_lan"].(bool); ok {
+		c.AllowLan = v
+	}
+	if v, ok := in["mode"].(string); ok && v != "" {
+		c.Mode = v
+	}
+	if v, ok := in["log_level"].(string); ok && v != "" {
+		c.LogLevel = v
+	}
+	if v, ok := in["enable_tun"].(bool); ok {
+		c.EnableTun = v
+	}
+	if v, ok := in["dns_enabled"].(bool); ok {
+		c.DnsEnabled = v
+	}
+	if ns, ok := toStringSlice(in["dns_nameservers"]); ok {
+		c.DnsNameservers = ns
+	}
+	if v, ok := in["fake_ip_range"].(string); ok && v != "" {
+		c.FakeIPRange = v
+	}
+	if v, ok := toInt(in["refresh_minutes"]); ok && v > 0 {
+		c.RefreshMinutes = v
+	}
+	if v, ok := toInt(in["session_ttl_minutes"]); ok && v > 0 {
+		c.SessionTTLMin = v
+	}
+}
+
+func toInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int(n), true
+	case int:
+		return n, true
+	}
+	return 0, false
+}
+
+func toStringSlice(v any) ([]string, bool) {
+	switch t := v.(type) {
+	case []string:
+		return t, true
+	case []any:
+		out := make([]string, 0, len(t))
+		for _, e := range t {
+			if s, ok := e.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+		return out, true
+	case string:
+		parts := strings.Split(t, ",")
+		out := make([]string, 0, len(parts))
+		for _, s := range parts {
+			if strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+		return out, true
+	}
+	return nil, false
 }

@@ -89,6 +89,7 @@
           <button id="refreshTraffic" class="secondary">刷新</button>
         </div>
         <div id="trafficSummary" class="info-grid"></div>
+        <div id="trafficChart"></div>
         <div id="trafficList" class="list-box"></div>
       </div>
 
@@ -140,6 +141,50 @@
           <button type="submit" class="primary">保存口令</button>
           <p id="pwdError" class="error hidden"></p>
           <p id="pwdOk" class="hidden ok-text"></p>
+        </form>
+        <form id="settingsForm" style="margin-top:18px">
+          <h2 style="font-size:15px;margin-bottom:12px">面板与内核配置</h2>
+          <div class="form-grid">
+            <label>监听地址
+              <input id="cfgListen" placeholder=":8088" />
+            </label>
+            <label>混合端口
+              <input id="cfgMixedPort" type="number" min="1" max="65535" />
+            </label>
+            <label>运行模式
+              <select id="cfgMode">
+                <option value="rule">rule</option>
+                <option value="global">global</option>
+                <option value="direct">direct</option>
+              </select>
+            </label>
+            <label>日志级别
+              <select id="cfgLogLevel">
+                <option value="info">info</option>
+                <option value="warning">warning</option>
+                <option value="error">error</option>
+                <option value="debug">debug</option>
+              </select>
+            </label>
+            <label>DNS 上游（逗号分隔）
+              <input id="cfgDnsNameservers" />
+            </label>
+            <label>fake-ip 网段
+              <input id="cfgFakeIp" />
+            </label>
+            <label>订阅刷新周期（分钟）
+              <input id="cfgRefresh" type="number" min="1" />
+            </label>
+            <label>会话有效期（分钟）
+              <input id="cfgSessionTTL" type="number" min="1" />
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="cfgAllowLan" /> 允许局域网连接</label>
+          <label class="check"><input type="checkbox" id="cfgEnableTun" /> 开启 TUN 模式</label>
+          <label class="check"><input type="checkbox" id="cfgDnsEnabled" /> 启用内置 DNS</label>
+          <button type="submit" class="primary">保存配置</button>
+          <p id="cfgError" class="error hidden"></p>
+          <p id="cfgOk" class="hidden ok-text"></p>
         </form>
       </div>
     </section>

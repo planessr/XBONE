@@ -145,13 +145,40 @@ async function loadTraffic() {
       <div class="item"><div class="k">上传合计</div><div class="v">${fmtBytes(up)}</div></div>
       <div class="item"><div class="k">下载合计</div><div class="v">${fmtBytes(down)}</div></div>
       <div class="item"><div class="k">总流量</div><div class="v">${fmtBytes(up + down)}</div></div>`;
-    if (!list.length) { $('trafficList').innerHTML = '<p class="empty">暂无流量记录</p>'; return; }
+    if (!list.length) { $('trafficList').innerHTML = '<p class="empty">暂无流量记录</p>'; $('trafficChart').innerHTML = ''; return; }
+    renderTrafficChart(list);
     const sorted = [...list].sort((a, b) => (b.record_at || 0) - (a.record_at || 0));
     $('trafficList').innerHTML = sorted.map(e => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${fmtTime(e.record_at)}</span><span class="item-meta">↑${fmtBytes(e.u)} ↓${fmtBytes(e.d)}</span></div>
       </div>`).join('');
   } catch (e) { $('trafficList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+function renderTrafficChart(list) {
+  const data = [...list]
+    .sort((a, b) => (a.record_at || 0) - (b.record_at || 0))
+    .slice(-14);
+  if (!data.length) { $('trafficChart').innerHTML = ''; return; }
+  const max = Math.max(...data.flatMap(e => [e.u || 0, e.d || 0]), 1);
+  const cols = data.map(e => {
+    const uh = ((e.u || 0) / max * 100).toFixed(1);
+    const dh = ((e.d || 0) / max * 100).toFixed(1);
+    const day = new Date((e.record_at || 0) * 1000).getDate();
+    return `<div class="chart-col">
+      <div class="chart-bars">
+        <div class="bar bar-up" style="height:${uh}%"></div>
+        <div class="bar bar-down" style="height:${dh}%"></div>
+      </div>
+      <span class="chart-label">${day}</span>
+    </div>`;
+  }).join('');
+  $('trafficChart').innerHTML = `
+    <div class="chart">${cols}</div>
+    <div class="chart-legend">
+      <span><span class="dot legend-up"></span>上传</span>
+      <span><span class="dot legend-down"></span>下载</span>
+    </div>`;
 }
 
 async function loadNotices() {
@@ -215,11 +242,23 @@ async function openTicket(id) {
           <div class="reply-row">
             <input id="replyInput" placeholder="输入回复内容" />
             <button id="replyBtn" class="secondary">回复</button>
+            <button id="closeBtn" class="secondary">关闭</button>
           </div>`}
       </div>`;
     const replyBtn = $('replyBtn');
     if (replyBtn) replyBtn.onclick = () => submitReply(id);
+    const closeBtn = $('closeBtn');
+    if (closeBtn) closeBtn.onclick = () => submitClose(id);
   } catch (e) { $('ticketDetail').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function submitClose(id) {
+  if (!confirm('确定关闭该工单？')) return;
+  try {
+    await api('/api/tickets/close', 'POST', { id });
+    openTicket(id);
+    loadTickets();
+  } catch (e) { alert(e.message); }
 }
 
 async function submitReply(id) {
@@ -272,7 +311,7 @@ async function loadKnowledge() {
 }
 
 function loadBusiness() {
-  loadHealth(); loadTraffic(); loadNotices(); loadTickets(); loadKnowledge();
+  loadHealth(); loadTraffic(); loadNotices(); loadTickets(); loadKnowledge(); loadSettings();
 }
 
 $('newTicketBtn').onclick = () => $('ticketForm').classList.toggle('hidden');
@@ -352,6 +391,51 @@ $('passwordForm').onsubmit = async (e) => {
     $('pwdError').classList.remove('hidden');
   }
 };
+async function loadSettings() {
+  try {
+    const s = await api('/api/config');
+    $('cfgListen').value = s.listen || '';
+    $('cfgMixedPort').value = s.mixed_port ?? '';
+    $('cfgMode').value = s.mode || 'rule';
+    $('cfgLogLevel').value = s.log_level || 'info';
+    $('cfgDnsNameservers').value = (s.dns_nameservers || []).join(', ');
+    $('cfgFakeIp').value = s.fake_ip_range || '';
+    $('cfgRefresh').value = s.refresh_minutes ?? '';
+    $('cfgSessionTTL').value = s.session_ttl_minutes ?? '';
+    $('cfgAllowLan').checked = !!s.allow_lan;
+    $('cfgEnableTun').checked = !!s.enable_tun;
+    $('cfgDnsEnabled').checked = !!s.dns_enabled;
+  } catch { /* 配置读取失败不阻塞其他页面 */ }
+}
+
+$('settingsForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('cfgError').classList.add('hidden');
+  $('cfgOk').classList.add('hidden');
+  const num = (v) => { const n = Number(v); return v === '' || isNaN(n) ? undefined : n; };
+  const body = {
+    listen: $('cfgListen').value.trim(),
+    mixed_port: num($('cfgMixedPort').value),
+    mode: $('cfgMode').value,
+    log_level: $('cfgLogLevel').value,
+    dns_nameservers: $('cfgDnsNameservers').value.split(',').map(x => x.trim()).filter(Boolean),
+    fake_ip_range: $('cfgFakeIp').value.trim(),
+    refresh_minutes: num($('cfgRefresh').value),
+    session_ttl_minutes: num($('cfgSessionTTL').value),
+    allow_lan: $('cfgAllowLan').checked,
+    enable_tun: $('cfgEnableTun').checked,
+    dns_enabled: $('cfgDnsEnabled').checked,
+  };
+  try {
+    await api('/api/config', 'POST', body);
+    $('cfgOk').textContent = '配置已保存（部分项重启后生效）';
+    $('cfgOk').classList.remove('hidden');
+  } catch (err) {
+    $('cfgError').textContent = err.message;
+    $('cfgError').classList.remove('hidden');
+  }
+};
+
 $('copySub').onclick = () => {
   $('subUrl').select();
   navigator.clipboard.writeText($('subUrl').value);

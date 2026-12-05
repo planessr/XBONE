@@ -106,3 +106,19 @@ textarea { resize: vertical; }
 .reply-row { display: flex; gap: 8px; margin-top: 10px; }
 .reply-row input { flex: 1; }
 .detail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+
+.chart { display: flex; align-items: flex-end; gap: 6px; margin: 12px 0; padding: 10px 4px 0; border-bottom: 1px solid var(--line); }
+.chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.chart-bars { display: flex; align-items: flex-end; gap: 2px; height: 110px; }
+.bar { width: 8px; border-radius: 4px 4px 0 0; }
+.bar-up { background: var(--primary); }
+.bar-down { background: #9db4cc; }
+.chart-label { font-size: 11px; color: var(--muted); }
+.chart-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.chart-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+.legend-up { background: var(--primary); }
+.legend-down { background: #9db4cc; }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 14px; }
+label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+label.check input { width: auto; margin-top: 0; }
