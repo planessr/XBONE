@@ -120,7 +120,9 @@ class _ArticleRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: showDivider
-            ? const Border(bottom: BorderSide(color: Color(0x11000000), height: 1))
+            ? const BoxDecoration(
+                border: Border(bottom: BorderSide(color: Color(0x11000000), width: 1)),
+              )
             : null,
         child: Row(
           children: [
