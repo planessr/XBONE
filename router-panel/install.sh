@@ -1,8 +1,12 @@
 #!/bin/sh
-# XBONE 路由器面板一键安装脚本
-# 用法（root）：
+# XBONE 路由器面板一键安装 / 卸载脚本
+# 安装（root）：
 #   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 # 可选环境变量：PORT=8088 PANEL_PASSWORD=你的口令
+# 卸载（保留配置）：
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall
+# 彻底卸载（连配置目录一起删）：
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall --purge
 set -eu
 
 REPO="planessr/XBONE"
@@ -14,10 +18,53 @@ CONFIG_FILE="${CONFIG_DIR}/panel.json"
 PORT="${PORT:-8088}"
 PANEL_PASSWORD="${PANEL_PASSWORD:-}"
 
+# 卸载：停掉并禁用服务、删除服务文件与二进制；默认保留配置目录，--purge 一并删除。
+uninstall_panel() {
+  echo ">> 停止并禁用面板服务"
+  if command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/xbone-panel.service ]; then
+    systemctl stop xbone-panel.service 2>/dev/null || true
+    systemctl disable xbone-panel.service 2>/dev/null || true
+    rm -f /etc/systemd/system/xbone-panel.service
+    systemctl daemon-reload 2>/dev/null || true
+  fi
+  if [ -f /etc/init.d/xbone-panel ]; then
+    /etc/init.d/xbone-panel disable 2>/dev/null || true
+    /etc/init.d/xbone-panel stop 2>/dev/null || true
+    rm -f /etc/init.d/xbone-panel
+  fi
+
+  echo ">> 删除二进制 ${INSTALL_BIN}"
+  rm -f "$INSTALL_BIN"
+
+  if [ "${PURGE:-0}" = "1" ]; then
+    echo ">> 彻底删除配置目录 ${CONFIG_DIR}"
+    rm -rf "$CONFIG_DIR"
+  else
+    echo ">> 保留配置目录 ${CONFIG_DIR}（需要一并删除请加 --purge）"
+  fi
+
+  echo "✅ 卸载完成"
+}
+
 # 1. root 检测
 if [ "$(id -u)" -ne 0 ]; then
   echo "请使用 root 运行（加 sudo）。"
   exit 1
+fi
+
+# 2. 解析参数：默认安装；install.sh uninstall [--purge] 为卸载
+ACTION="install"
+PURGE=0
+for arg in "$@"; do
+  case "$arg" in
+    uninstall) ACTION="uninstall" ;;
+    --purge)   PURGE=1 ;;
+  esac
+done
+
+if [ "$ACTION" = "uninstall" ]; then
+  uninstall_panel
+  exit 0
 fi
 
 # 2. 架构探测
