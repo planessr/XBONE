@@ -56,7 +56,7 @@ class Navigation {
         modes: [NavigationItemMode.desktop], // 桌面端显示
       ),
       const NavigationItem(
-        icon: Icon(Icons.people),
+        icon: Icon(Icons.person),
         label: PageLabel.invite,
         view: InvitePage(
           key: GlobalObjectKey(

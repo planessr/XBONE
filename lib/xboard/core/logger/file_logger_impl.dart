@@ -96,6 +96,21 @@ class FileLoggerImpl implements LoggerInterface {
     _write(LogLevel.error, 'ERROR', message, error, stackTrace);
   }
 
+  /// 当前日志文件路径
+  String get logFilePath => _file.path;
+
+  /// 读取日志末尾最多 [maxLines] 行；无文件返回 null。
+  Future<String?> readTail(int maxLines) async {
+    try {
+      if (!await _file.exists()) return null;
+      final lines = await _file.readAsLines();
+      final start = lines.length > maxLines ? lines.length - maxLines : 0;
+      return lines.sublist(start).join('\n');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 导出当前日志到指定目录，返回导出后的文件路径；失败返回 null。
   Future<String?> exportTo(String dirPath) async {
     try {
