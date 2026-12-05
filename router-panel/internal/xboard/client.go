@@ -162,6 +162,50 @@ type KnowledgeArticle struct {
 	UpdatedAt int64  `json:"updated_at"`
 }
 
+// OrderPlan 订单内套餐信息。
+type OrderPlan struct {
+	ID           int     `json:"id"`
+	Name         string  `json:"name"`
+	OnetimePrice float64 `json:"onetime_price"`
+	Content      string  `json:"content"`
+}
+
+// Order 订单条目。
+type Order struct {
+	PlanID      int        `json:"plan_id"`
+	TradeNo     string     `json:"trade_no"`
+	TotalAmount float64    `json:"total_amount"`
+	Period      string     `json:"period"`
+	Status      int        `json:"status"`
+	CreatedAt   int64      `json:"created_at"`
+	Plan        *OrderPlan `json:"plan"`
+}
+
+// InviteCode 邀请码。
+type InviteCode struct {
+	UserID    int    `json:"user_id"`
+	Code      string `json:"code"`
+	PV        int    `json:"pv"`
+	Status    bool   `json:"status"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
+// InviteInfo 邀请信息，stat: [总邀请, 总佣金, 待处理, 返利比例, 可用佣金]。
+type InviteInfo struct {
+	Codes []InviteCode `json:"codes"`
+	Stat  []float64    `json:"stat"`
+}
+
+// CommissionDetail 佣金明细。
+type CommissionDetail struct {
+	ID          int    `json:"id"`
+	OrderAmount int    `json:"order_amount"`
+	TradeNo     string `json:"trade_no"`
+	GetAmount   int    `json:"get_amount"`
+	CreatedAt   int64  `json:"created_at"`
+}
+
 // TrafficLog 拉取本月流量使用记录。
 func (c *Client) TrafficLog(token string) ([]TrafficLogEntry, error) {
 	data, err := c.getRaw("/api/v1/user/stat/getTrafficLog", token)
@@ -305,6 +349,78 @@ func (c *Client) Ping() error {
 	}
 	defer resp.Body.Close()
 	return nil
+}
+
+// Orders 拉取订单列表（兼容 data 直接为数组或包裹在 {data:[...]} 内）。
+func (c *Client) Orders(token string) ([]Order, error) {
+	data, err := c.getRaw("/api/v1/user/order/fetch", token)
+	if err != nil {
+		return nil, err
+	}
+	var list []Order
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		var wrapper struct {
+			Data []Order `json:"data"`
+		}
+		if err2 := json.Unmarshal(data, &wrapper); err2 != nil {
+			return nil, err
+		}
+		list = wrapper.Data
+	}
+	return list, nil
+}
+
+// CancelOrder 取消指定订单。
+func (c *Client) CancelOrder(token, tradeNo string) error {
+	body := map[string]any{"trade_no": tradeNo}
+	return c.doJSON(http.MethodPost, "/api/v1/user/order/cancel", token, body, nil)
+}
+
+// InviteInfo 拉取邀请码与邀请统计。
+func (c *Client) InviteInfo(token string) (*InviteInfo, error) {
+	data, err := c.getRaw("/api/v1/user/invite/fetch", token)
+	if err != nil {
+		return nil, err
+	}
+	var info InviteInfo
+	if len(data) == 0 || string(data) == "null" {
+		return &info, nil
+	}
+	if err := json.Unmarshal(data, &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// CommissionDetails 拉取佣金明细。
+func (c *Client) CommissionDetails(token string, current, pageSize int) ([]CommissionDetail, error) {
+	path := fmt.Sprintf("/api/v1/user/invite/details?current=%d&page_size=%d", current, pageSize)
+	data, err := c.getRaw(path, token)
+	if err != nil {
+		return nil, err
+	}
+	var list []CommissionDetail
+	if len(data) == 0 || string(data) == "null" {
+		return list, nil
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		var wrapper struct {
+			Data []CommissionDetail `json:"data"`
+		}
+		if err2 := json.Unmarshal(data, &wrapper); err2 != nil {
+			return nil, err
+		}
+		list = wrapper.Data
+	}
+	return list, nil
+}
+
+// GenerateInviteCode 生成新邀请码。
+func (c *Client) GenerateInviteCode(token string) error {
+	return c.doJSON(http.MethodGet, "/api/v1/user/invite/save", token, nil, nil)
 }
 
 func (c *Client) getWrapped(path, token string, out any) error {

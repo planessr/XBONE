@@ -181,6 +181,61 @@ function renderTrafficChart(list) {
     </div>`;
 }
 
+const orderStatusText = { 0: '待支付', 1: '开通中', 2: '已取消', 3: '已完成', 4: '已折抵' };
+
+async function loadOrders() {
+  try {
+    const data = await api('/api/orders');
+    const list = data.list || [];
+    if (!list.length) { $('orderList').innerHTML = '<p class="empty">暂无订单记录</p>'; return; }
+    $('orderList').innerHTML = list.map(o => {
+      const plan = o.plan?.name || ('套餐 #' + (o.plan_id ?? '-'));
+      const status = orderStatusText[o.status] || '未知';
+      const pending = o.status === 0;
+      return `<div class="list-item">
+        <div class="item-head"><span class="item-title">${escapeHtml(plan)}</span><span class="item-meta">${status}</span></div>
+        <div class="item-body">订单号：${escapeHtml(o.trade_no || '-')}</div>
+        <div class="item-body">金额：¥${Number(o.total_amount || 0).toFixed(2)} · ${fmtTime(o.created_at)}</div>
+        ${pending ? `<div class="reply-row"><button class="secondary" data-cancel="${escapeHtml(o.trade_no || '')}">取消订单</button></div>` : ''}
+      </div>`;
+    }).join('');
+    document.querySelectorAll('[data-cancel]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('确定取消该订单？')) return;
+        try { await api('/api/orders/cancel', 'POST', { trade_no: btn.dataset.cancel }); loadOrders(); }
+        catch (e) { alert(e.message); }
+      };
+    });
+  } catch (e) { $('orderList').innerHTML = `<p class="error">${e.message}</p>`; }
+}
+
+async function loadInvite() {
+  try {
+    const data = await api('/api/invite');
+    const info = data.info || {};
+    const stat = info.stat || [];
+    const codes = info.codes || [];
+    const code = (codes.find(c => c.status) || codes[0] || {}).code || '';
+    $('inviteLink').value = code ? location.origin + '/?code=' + code : '';
+    $('inviteSummary').innerHTML = `
+      <div class="item"><div class="k">总邀请</div><div class="v">${stat[0] ?? 0}</div></div>
+      <div class="item"><div class="k">总佣金</div><div class="v">¥${stat[1] ?? 0}</div></div>
+      <div class="item"><div class="k">待处理</div><div class="v">¥${stat[2] ?? 0}</div></div>
+      <div class="item"><div class="k">可用佣金</div><div class="v">¥${stat[4] ?? 0}</div></div>`;
+    const det = await api('/api/invite/details');
+    const dlist = det.list || [];
+    if (!dlist.length) { $('commissionList').innerHTML = '<p class="empty">暂无佣金明细</p>'; return; }
+    $('commissionList').innerHTML = dlist.map(d => `
+      <div class="list-item">
+        <div class="item-head"><span class="item-title">${escapeHtml(d.trade_no)}</span><span class="item-meta">${fmtTime(d.created_at)}</span></div>
+        <div class="item-body">订单 ¥${((d.order_amount || 0) / 100).toFixed(2)} · 获得 ¥${((d.get_amount || 0) / 100).toFixed(2)}</div>
+      </div>`).join('');
+  } catch (e) {
+    $('inviteSummary').innerHTML = '';
+    $('commissionList').innerHTML = `<p class="error">${e.message}</p>`;
+  }
+}
+
 async function loadNotices() {
   try {
     const data = await api('/api/notices');
@@ -311,7 +366,7 @@ async function loadKnowledge() {
 }
 
 function loadBusiness() {
-  loadHealth(); loadTraffic(); loadNotices(); loadTickets(); loadKnowledge(); loadSettings();
+  loadHealth(); loadTraffic(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadInvite(); loadSettings();
 }
 
 $('newTicketBtn').onclick = () => $('ticketForm').classList.toggle('hidden');
@@ -372,6 +427,15 @@ $('logoutBtn').onclick = () => {
 
 $('refreshSub').onclick = loadSubscription;
 $('refreshTraffic').onclick = loadTraffic;
+
+$('genInviteBtn').onclick = async () => {
+  try { await api('/api/invite', 'POST'); loadInvite(); }
+  catch (e) { alert(e.message); }
+};
+$('copyInvite').onclick = () => {
+  $('inviteLink').select();
+  navigator.clipboard.writeText($('inviteLink').value).catch(() => {});
+};
 
 $('passwordForm').onsubmit = async (e) => {
   e.preventDefault();

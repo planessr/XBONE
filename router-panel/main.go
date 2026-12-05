@@ -394,6 +394,76 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	// ---- 订单 ----
+	mux.HandleFunc("/api/orders", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.Orders(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
+	mux.HandleFunc("/api/orders/cancel", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		var req struct {
+			TradeNo string `json:"trade_no"`
+		}
+		if !readJSON(r, &req) || strings.TrimSpace(req.TradeNo) == "" {
+			writeErr(w, http.StatusBadRequest, "缺少订单号")
+			return
+		}
+		if err := client.CancelOrder(token, req.TradeNo); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	// ---- 邀请返利 ----
+	mux.HandleFunc("/api/invite", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		if r.Method == http.MethodPost {
+			if err := client.GenerateInviteCode(token); err != nil {
+				writeErr(w, http.StatusBadGateway, err.Error())
+				return
+			}
+		}
+		info, err := client.InviteInfo(token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"info": info})
+	})
+
+	mux.HandleFunc("/api/invite/details", func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("X-Token")
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "未登录")
+			return
+		}
+		list, err := client.CommissionDetails(token, 1, 50)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"list": list})
+	})
+
 	// ---- 健康自检 ----
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, healthChecks(cfg, client, coreMgr, coreCtl))
