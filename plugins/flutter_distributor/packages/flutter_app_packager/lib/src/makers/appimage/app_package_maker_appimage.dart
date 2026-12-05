@@ -171,7 +171,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
         }
       });
 
-      final libFlutterGtkDeps = await _getSharedDependencies(
+      final Set<String> libFlutterGtkDeps = await _getSharedDependencies(
         path.join(
           makeConfig.packagingDirectory.path,
           '${makeConfig.appName}.AppDir/lib/libflutter_linux_gtk.so',
@@ -180,19 +180,18 @@ class AppPackageMakerAppImage extends AppPackageMaker {
 
       await Future.wait(
         appSOLibs.map((so) async {
-          final referencedSharedLibs =
-              await _getSharedDependencies(so.path).then(
-            (d) => d.difference(libFlutterGtkDeps)
-              ..removeWhere(
-                (lib) => lib.contains('libflutter_linux_gtk.so'),
-              ),
-          );
+          final deps = await _getSharedDependencies(so.path);
+          final Set<String> referencedSharedLibs =
+              deps.difference(libFlutterGtkDeps)
+                ..removeWhere(
+                  (lib) => lib.contains('libflutter_linux_gtk.so'),
+                );
 
           if (referencedSharedLibs.isEmpty) return;
 
           await $(
             'cp',
-            [
+            <String>[
               ...referencedSharedLibs,
               path.join(
                 makeConfig.packagingDirectory.path,
@@ -209,7 +208,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
 
       await Future.wait(
         makeConfig.include.map((so) async {
-          final file = await $('locate', [so]).then((value) {
+          final file = await $('locate', <String>[so]).then((value) {
             if (value.exitCode != 0) {
               throw MakeError(value.stderr ?? '');
             }
@@ -237,7 +236,7 @@ class AppPackageMakerAppImage extends AppPackageMaker {
 
       await $(
         'appimagetool',
-        [
+        <String>[
           path.join(
             makeConfig.packagingDirectory.path,
             '${makeConfig.appName}.AppDir',
@@ -255,9 +254,9 @@ class AppPackageMakerAppImage extends AppPackageMaker {
 
       makeConfig.packagingDirectory.deleteSync(recursive: true);
       return MakeResult(makeConfig);
-    } catch (e) {
+    } catch (e, stackTrace) {
       if (e is MakeError) rethrow;
-      throw MakeError(e.toString());
+      throw MakeError('${e.runtimeType}: $e\n$stackTrace');
     }
   }
 }
