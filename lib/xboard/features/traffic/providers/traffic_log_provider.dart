@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/xboard/adapter/initialization/sdk_provider.dart';
+import 'package:fl_clash/xboard/core/core.dart';
+
+final _logger = FileLogger('traffic_log_provider.dart');
 
 /// 单条流量使用记录（来自 `/api/v1/user/stat/getTrafficLog`）。
 class TrafficLogEntry {
@@ -41,13 +44,20 @@ class TrafficLogEntry {
 /// 拉取当前账号本月流量使用记录。
 final trafficLogProvider =
     FutureProvider.autoDispose<List<TrafficLogEntry>>((ref) async {
-  final sdk = await ref.watch(xboardSdkProvider.future);
-  final result = await sdk.httpService
-      .getRequest('/api/v1/user/stat/getTrafficLog');
+  const path = '/api/v1/user/stat/getTrafficLog';
+  _logger.info('[流量] 请求本月用量记录: GET $path');
+  try {
+    final sdk = await ref.watch(xboardSdkProvider.future);
+    final result = await sdk.httpService.getRequest(path);
 
-  final dynamic data = result['data'];
-  final list = data is List ? data : const [];
-  return list
-      .map((e) => TrafficLogEntry.fromJson(e as Map<String, dynamic>))
-      .toList();
+    final dynamic data = result['data'];
+    final list = data is List ? data : const [];
+    _logger.info('[流量] 响应成功: 记录数=${list.length}');
+    return list
+        .map((e) => TrafficLogEntry.fromJson(e as Map<String, dynamic>))
+        .toList();
+  } catch (e) {
+    _logger.error('[流量] 拉取用量记录失败', e);
+    rethrow;
+  }
 });

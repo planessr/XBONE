@@ -396,8 +396,8 @@ class SubscriptionUsageCard extends ConsumerWidget {
                 child: _buildStatItem(
                   icon: Icons.schedule,
                   label: AppLocalizations.of(context).xboardValidityPeriod,
-                  value: '$remainingDays',
-                  subtitle: AppLocalizations.of(context).xboardDays,
+                  value: _isLongTermValid() ? '长期有效' : '$remainingDays',
+                  subtitle: _isLongTermValid() ? '' : AppLocalizations.of(context).xboardDays,
                   theme: theme,
                 ),
               ),
@@ -484,6 +484,15 @@ class SubscriptionUsageCard extends ConsumerWidget {
     final now = DateTime.now();
     final difference = expiredAt.difference(now);
     return difference.inDays.clamp(0, double.infinity).toInt();
+  }
+
+  /// 是否为长期有效套餐：到期时间缺失、为 0 或为 epoch 1970，均视为长期有效。
+  bool _isLongTermValid() {
+    final expire = profileSubscriptionInfo?.expire;
+    if (expire != null && expire != 0) return false;
+    final expiredAt = subscriptionInfo?.expiredAt;
+    if (expiredAt == null) return true;
+    return expiredAt.millisecondsSinceEpoch <= 0;
   }
   double _getProgressValue() {
     if (profileSubscriptionInfo != null && profileSubscriptionInfo!.total > 0) {

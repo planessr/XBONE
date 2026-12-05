@@ -8,6 +8,8 @@ import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dar
 import 'package:fl_clash/xboard/features/invite/dialogs/theme_dialog.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart' show AdminStatus;
 
+final _logger = FileLogger('settings_card.dart');
+
 /// 个人中心 / 设置卡片：主题切换（所有人可见）、运行日志导出（仅管理员可见）。
 class SettingsCard extends ConsumerStatefulWidget {
   const SettingsCard({super.key});
@@ -30,14 +32,23 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
   /// 优先采用用户信息接口下发的角色标识；接口未下发可识别字段时，回退邮箱白名单。
   Future<void> _checkAdmin() async {
     bool admin = false;
+    List<String> emails = [];
+    String email = '';
     try {
       final security = await ConfigFileLoaderHelper.getSecurityConfig();
       final raw = security['admin_emails'];
-      final emails = <String>{};
       if (raw is List) {
-        emails.addAll(raw.map((e) => e.toString().toLowerCase().trim()));
+        emails = raw
+            .map((e) => e.toString().toLowerCase().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
       }
-      final email = ref.read(xboardUserProvider).email?.toLowerCase().trim() ?? '';
+      // 邮箱优先取用户信息，回退认证状态里保存的邮箱。
+      final stateEmail =
+          ref.read(xboardUserProvider).email?.toLowerCase().trim() ?? '';
+      final infoEmail =
+          ref.read(userInfoProvider)?.email?.toLowerCase().trim() ?? '';
+      email = infoEmail.isNotEmpty ? infoEmail : stateEmail;
 
       final apiFlag = AdminStatus.isAdminFromApi;
       if (apiFlag == true) {
@@ -45,12 +56,15 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
       } else if (apiFlag == false) {
         admin = false;
       } else {
-        // 接口未下发角色字段，回退邮箱白名单兜底。
         admin = email.isNotEmpty && emails.contains(email);
       }
-    } catch (_) {
+    } catch (e) {
+      _logger.error('管理员判定失败', e);
       admin = false;
     }
+    _logger.info(
+      '管理员判定: email=$email, 白名单=$emails, apiFlag=${AdminStatus.isAdminFromApi}, admin=$admin',
+    );
     if (mounted) {
       setState(() {
         _isAdmin = admin;
@@ -93,7 +107,7 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
 
   @override
   Widget build(BuildContext context) {
-    // 用户信息（含接口角色标识）异步到达后重新判定管理员身份。
+    // 用户信息（含邮箱与接口角色标识）异步到达后重新判定管理员身份。
     ref.listen(userInfoProvider, (prev, next) {
       if (next != null) _checkAdmin();
     });

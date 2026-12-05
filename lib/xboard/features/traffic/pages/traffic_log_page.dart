@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/xboard/features/traffic/providers/traffic_log_provider.dart';
+import 'package:fl_clash/xboard/features/traffic/widgets/traffic_bar_chart.dart';
 
 /// 流量使用明细页：展示本月每日上传 / 下载记录。
 class TrafficLogPage extends ConsumerWidget {
@@ -109,6 +110,21 @@ class TrafficLogPage extends ConsumerWidget {
                           value: _formatBytes(totalUpload + totalDownload),
                           color: Colors.green,
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('用量趋势',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 12),
+                        TrafficBarChart(entries: logs.reversed.toList()),
                       ],
                     ),
                   ),
