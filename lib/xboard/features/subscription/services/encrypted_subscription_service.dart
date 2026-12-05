@@ -220,6 +220,9 @@ class EncryptedSubscriptionService {
     }
 
     _logger.info('[订阅服务] 🎉 解密成功！使用密钥: ${decryptResult.keyUsed?.substring(0, 8)}...');
+    final contentPreview = decryptResult.content.trim();
+    _logger.info('[订阅服务] 解密内容预览: ${contentPreview.length > 80 ? '${contentPreview.substring(0, 80)}…' : contentPreview}');
+    _logger.info('[订阅服务] 套餐信息头: ${encryptedData.subscriptionUserInfo ?? "无"}');
     return SubscriptionResult.success(
       content: decryptResult.content,
       encryptionUsed: true,
@@ -261,8 +264,12 @@ class EncryptedSubscriptionService {
           client.close();
 
           _logger.debug('[数据获取] ✅ 响应成功，数据长度: ${responseBody.length}');
+          final preview = responseBody.trim();
+          _logger.debug('[数据获取] 响应预览: ${preview.length > 80 ? '${preview.substring(0, 80)}…' : preview}');
           if (subscriptionUserInfo != null) {
             _logger.debug('[数据获取] 📊 获取到订阅信息: $subscriptionUserInfo');
+          } else {
+            _logger.warning('[数据获取] ⚠️ 响应缺少 subscription-userinfo 套餐信息头');
           }
 
           // 尝试解析JSON响应

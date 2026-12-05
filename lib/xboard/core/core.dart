@@ -32,6 +32,7 @@ library;
 
 // ===== 导出日志模块 =====
 export 'logger/logger.dart';
+export 'logger/file_logger_impl.dart';
 
 // ===== 导出异常模块 =====
 export 'exceptions/exceptions.dart';

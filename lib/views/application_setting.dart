@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/xboard/core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -232,6 +233,40 @@ class OpenLogsItem extends ConsumerWidget {
   }
 }
 
+class ExportLogItem extends ConsumerWidget {
+  const ExportLogItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListItem(
+      title: const Text('导出运行日志'),
+      subtitle: const Text('把订阅拉取、解密、鉴权等排障日志保存为文件'),
+      onTap: () async {
+        try {
+          final dir = await appPath.homeDirPath;
+          final file = await FileLoggerImpl.instance?.exportTo(dir);
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(file != null ? '日志已导出: $file' : '暂无可导出的日志'),
+              backgroundColor: file != null ? Colors.green : Colors.orange,
+            ),
+          );
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('导出失败: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
+    );
+  }
+}
+
 class AutoCheckUpdateItem extends ConsumerWidget {
   const AutoCheckUpdateItem({super.key});
 
@@ -279,6 +314,7 @@ class ApplicationSettingView extends StatelessWidget {
       ],
       AnimateTabItem(),
       OpenLogsItem(),
+      ExportLogItem(),
       CloseConnectionsItem(),
       UsageItem(),
       AutoCheckUpdateItem(),

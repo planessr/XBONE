@@ -10,6 +10,7 @@ import 'package:fl_clash/plugins/tile.dart';
 import 'package:fl_clash/plugins/vpn.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/xboard/config/xboard_config.dart';
+import 'package:fl_clash/xboard/core/core.dart';
 import 'package:fl_clash/xboard/config/utils/config_file_loader.dart'; // 配置文件加载器
 import 'package:fl_clash/xboard/infrastructure/network/domain_racing_service.dart'; // 域名竞速服务
 import 'package:flutter/material.dart';
@@ -30,6 +31,15 @@ RemoteTaskManager? remoteTaskManager;
 Future<void> main() async {
   globalState.isService = false;
   WidgetsFlutterBinding.ensureInitialized(); // 确保 Flutter 绑定已初始化
+
+  // 初始化落盘文件日志：订阅拉取/解密/鉴权等链路日志写入本地，便于导出排障。
+  try {
+    final homeDir = await appPath.homeDirPath;
+    await FileLoggerImpl.init('$homeDir/xboard.log');
+    XBoardLogger.info('文件日志已初始化: $homeDir/xboard.log');
+  } catch (e) {
+    print('[Main] 文件日志初始化失败，回退控制台: $e');
+  }
 
   // 全局错误兜底：把框架层/未捕获异常完整打到日志，避免 release 静默白屏、debug 也看不到堆栈。
   FlutterError.onError = (details) {
