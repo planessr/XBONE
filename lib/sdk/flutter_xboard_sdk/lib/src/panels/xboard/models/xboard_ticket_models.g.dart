@@ -13,8 +13,8 @@ _$TicketImpl _$$TicketImplFromJson(Map<String, dynamic> json) => _$TicketImpl(
       status: (json['status'] as num).toInt(),
       subject: json['subject'] as String,
       message: json['message'] as String?,
-      createdAt: _fromUnixTimestamp((json['created_at'] as num).toInt()),
-      updatedAt: _fromUnixTimestamp((json['updated_at'] as num).toInt()),
+      createdAt: _fromUnixTimestamp(json['created_at']),
+      updatedAt: _fromUnixTimestamp(json['updated_at']),
       userId: (json['user_id'] as num).toInt(),
     );
 
@@ -35,10 +35,10 @@ _$TicketMessageImpl _$$TicketMessageImplFromJson(Map<String, dynamic> json) =>
     _$TicketMessageImpl(
       id: (json['id'] as num).toInt(),
       ticketId: (json['ticket_id'] as num).toInt(),
-      isMe: json['is_me'] as bool,
+      isMe: json['is_me'] == true,
       message: json['message'] as String,
-      createdAt: _fromUnixTimestamp((json['created_at'] as num).toInt()),
-      updatedAt: _fromUnixTimestamp((json['updated_at'] as num).toInt()),
+      createdAt: _fromUnixTimestamp(json['created_at']),
+      updatedAt: _fromUnixTimestamp(json['updated_at']),
     );
 
 Map<String, dynamic> _$$TicketMessageImplToJson(_$TicketMessageImpl instance) =>
@@ -58,12 +58,12 @@ _$TicketDetailImpl _$$TicketDetailImplFromJson(Map<String, dynamic> json) =>
       replyStatus: (json['reply_status'] as num).toInt(),
       status: (json['status'] as num).toInt(),
       subject: json['subject'] as String,
-      messages: (json['messages'] as List<dynamic>?)
+      messages: ((json['messages'] ?? json['message']) as List<dynamic>?)
               ?.map((e) => TicketMessage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
-      createdAt: _fromUnixTimestamp((json['created_at'] as num).toInt()),
-      updatedAt: _fromUnixTimestamp((json['updated_at'] as num).toInt()),
+      createdAt: _fromUnixTimestamp(json['created_at']),
+      updatedAt: _fromUnixTimestamp(json['updated_at']),
       userId: (json['user_id'] as num).toInt(),
     );
 

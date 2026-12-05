@@ -4,7 +4,10 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'ticket_model.freezed.dart';
 part 'ticket_model.g.dart';
 
-DateTime _fromUnixTimestamp(int timestamp) => DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+DateTime _fromUnixTimestamp(dynamic timestamp) {
+  final n = timestamp is num ? timestamp.toInt() : int.tryParse('$timestamp') ?? 0;
+  return DateTime.fromMillisecondsSinceEpoch(n * 1000);
+}
 int _toUnixTimestamp(DateTime date) => date.millisecondsSinceEpoch ~/ 1000;
 
 @freezed

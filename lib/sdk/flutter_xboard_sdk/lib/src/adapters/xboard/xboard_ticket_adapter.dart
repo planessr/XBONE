@@ -36,7 +36,7 @@ class XBoardTicketAdapter implements TicketApi {
 
   @override
   Future<bool> closeTicket(int id) async {
-    await _api.closeTicket(id.toString());
+    await _api.closeTicket(id);
     return true;
   }
 
