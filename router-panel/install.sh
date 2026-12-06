@@ -91,6 +91,7 @@ else
 fi
 
 # 4. 安装二进制
+mkdir -p "$(dirname "$INSTALL_BIN")"
 cp "$tmp" "$INSTALL_BIN"
 chmod 0755 "$INSTALL_BIN"
 echo ">> 已安装到 $INSTALL_BIN"
