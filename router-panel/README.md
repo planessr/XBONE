@@ -42,14 +42,14 @@ router-panel/
 在路由器上以 root 执行，自动识别架构、下载对应二进制、写配置并注册开机服务：
 
 ```bash
-curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
+curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 ```
 
 可选环境变量：
 
 ```bash
 PORT=8088 PANEL_PASSWORD=你的口令 \
-  sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
+  sh -c "$(curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
 ```
 
 安装后访问 `http://路由器IP:8088`。配置文件位于 `/etc/xbone-panel/panel.json`。
@@ -59,13 +59,13 @@ PORT=8088 PANEL_PASSWORD=你的口令 \
 停止并禁用服务、删除二进制；默认保留配置目录：
 
 ```bash
-curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall
+curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall
 ```
 
 连配置目录（`/etc/xbone-panel`）一起彻底删除：
 
 ```bash
-curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall --purge
+curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall --purge
 ```
 
 > 卸载只移除面板自身，不删除独立的 mihomo 内核二进制。

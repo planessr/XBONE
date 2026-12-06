@@ -79,14 +79,16 @@
 路由器上跑的独立网页后台，识别架构后自动安装并注册开机服务。**在路由器上以 root 执行：**
 
 ```bash
-curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
+curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 ```
 
 可选环境变量：`PORT=8088` 改端口，`PANEL_PASSWORD=你的口令` 设置面板访问口令：
 
 ```bash
-PORT=8088 PANEL_PASSWORD=你的口令 sh -c "$(curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
+PORT=8088 PANEL_PASSWORD=你的口令 sh -c "$(curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh)"
 ```
+
+> 下载命令已套 GitHub 加速前缀 `gh-proxy.com`；若该源不通，可把命令里的 `gh-proxy.com` 换成 `gh-proxy.net`。脚本安装面板程序与内核时会自动换源、失败回退官方直连。
 
 安装后浏览器访问 `http://路由器IP:8088`。对应产物：面板二进制 `xbone-panel-linux-amd64`、`xbone-panel-linux-arm64`、`xbone-panel-linux-armv7`，OpenWrt/iStoreOS 安装包 `xbone-panel_latest_amd64.ipk`、`xbone-panel_latest_arm64.ipk`、`xbone-panel_latest_armv7.ipk`，以及一键脚本 `install.sh`。该面板对接本机 mihomo 内核控制口，内核二进制需另行放置到 `/usr/local/bin/mihomo`。
 
