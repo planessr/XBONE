@@ -1,106 +1,117 @@
 #!/bin/sh
-# XBONE 路由器面板一键安装 / 卸载脚本
-# 安装（root）：
-#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
-# 可选环境变量：PORT=8088 PANEL_PASSWORD=你的口令
-# 卸载（保留配置）：
-#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall
-# 彻底卸载（连配置目录一起删）：
-#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh -s -- uninstall --purge
+# XBONE 路由器面板 管理脚本（安装 / 卸载 / 状态 / 日志）
+#
+# 交互式菜单（下载到本地后运行）：
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh -o /tmp/xbone-panel.sh
+#   sh /tmp/xbone-panel.sh
+#
+# 命令行直接执行（免菜单）：
+#   sh install.sh install                 安装
+#   sh install.sh uninstall               卸载（保留配置）
+#   sh install.sh uninstall --purge       彻底卸载（删除配置目录）
+#   sh install.sh status                  查看运行状态
+#   sh install.sh logs                    查看日志
+#   sh install.sh -h                      帮助
+#
+# 安装可选环境变量：PORT=8088 PANEL_PASSWORD=你的口令
 set -eu
 
 REPO="planessr/XBONE"
 BASE="https://github.com/${REPO}/releases/download/latest"
 BIN_NAME="xbone-panel"
+SERVICE_NAME="xbone-panel"
 INSTALL_BIN="/usr/local/bin/${BIN_NAME}"
 CONFIG_DIR="/etc/xbone-panel"
 CONFIG_FILE="${CONFIG_DIR}/panel.json"
+CORE_LOG="${CONFIG_DIR}/core.log"
 PORT="${PORT:-8088}"
 PANEL_PASSWORD="${PANEL_PASSWORD:-}"
 
-# 卸载：停掉并禁用服务、删除服务文件与二进制；默认保留配置目录，--purge 一并删除。
-uninstall_panel() {
-  echo ">> 停止并禁用面板服务"
-  if command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/xbone-panel.service ]; then
-    systemctl stop xbone-panel.service 2>/dev/null || true
-    systemctl disable xbone-panel.service 2>/dev/null || true
-    rm -f /etc/systemd/system/xbone-panel.service
-    systemctl daemon-reload 2>/dev/null || true
-  fi
-  if [ -f /etc/init.d/xbone-panel ]; then
-    /etc/init.d/xbone-panel disable 2>/dev/null || true
-    /etc/init.d/xbone-panel stop 2>/dev/null || true
-    rm -f /etc/init.d/xbone-panel
-  fi
+# ---------- 基础判断 ----------
 
-  echo ">> 删除二进制 ${INSTALL_BIN}"
-  rm -f "$INSTALL_BIN"
-
-  if [ "${PURGE:-0}" = "1" ]; then
-    echo ">> 彻底删除配置目录 ${CONFIG_DIR}"
-    rm -rf "$CONFIG_DIR"
-  else
-    echo ">> 保留配置目录 ${CONFIG_DIR}（需要一并删除请加 --purge）"
-  fi
-
-  echo "✅ 卸载完成"
+is_systemd() {
+  command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]
 }
 
-# 1. root 检测
-if [ "$(id -u)" -ne 0 ]; then
-  echo "请使用 root 运行（加 sudo）。"
-  exit 1
-fi
+is_openwrt() {
+  [ -d /etc/init.d ]
+}
 
-# 2. 解析参数：默认安装；install.sh uninstall [--purge] 为卸载
-ACTION="install"
-PURGE=0
-for arg in "$@"; do
-  case "$arg" in
-    uninstall) ACTION="uninstall" ;;
-    --purge)   PURGE=1 ;;
+need_root() {
+  if [ "$(id -u)" -ne 0 ]; then
+    echo "❌ 该操作需要 root 权限，请用 root 运行（或加 sudo）。"
+    return 1
+  fi
+  return 0
+}
+
+# 从配置读取监听端口，读不到则回退默认
+read_port() {
+  p=""
+  if [ -f "$CONFIG_FILE" ]; then
+    p="$(sed -n 's/.*"listen"[^0-9]*\([0-9]\+\).*/\1/p' "$CONFIG_FILE" | head -1)"
+  fi
+  [ -n "$p" ] && { echo "$p"; return; }
+  echo "$PORT"
+}
+
+usage() {
+  cat <<'EOF'
+XBONE 路由器面板 管理脚本
+
+用法：
+  sh install.sh                  进入交互菜单
+  sh install.sh install          安装面板
+  sh install.sh uninstall         卸载面板（保留配置目录）
+  sh install.sh uninstall --purge 彻底卸载（连配置目录一起删除）
+  sh install.sh status           查看运行状态
+  sh install.sh logs            查看日志
+  sh install.sh -h               显示本帮助
+
+安装可选环境变量：
+  PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
+EOF
+}
+
+# ---------- 安装 ----------
+
+do_install() {
+  need_root || return 1
+
+  # 1. 架构探测
+  arch="$(uname -m)"
+  case "$arch" in
+    x86_64|amd64)  goarch="amd64" ;;
+    aarch64|arm64) goarch="arm64" ;;
+    armv7l|armv7)  goarch="armv7" ;;
+    *) echo "❌ 不支持的架构: $arch"; return 1 ;;
   esac
-done
+  asset="xbone-panel-linux-${goarch}"
+  echo ">> 架构 $arch -> $asset"
 
-if [ "$ACTION" = "uninstall" ]; then
-  uninstall_panel
-  exit 0
-fi
+  # 2. 下载对应二进制
+  tmp="$(mktemp)"
+  trap 'rm -f "$tmp"' EXIT
+  echo ">> 下载 ${BASE}/${asset}"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fSL --retry 3 -o "$tmp" "${BASE}/${asset}"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -O "$tmp" "${BASE}/${asset}"
+  else
+    echo "❌ 需要 curl 或 wget。"; return 1
+  fi
 
-# 2. 架构探测
-arch="$(uname -m)"
-case "$arch" in
-  x86_64|amd64)  goarch="amd64" ;;
-  aarch64|arm64) goarch="arm64" ;;
-  armv7l|armv7)  goarch="armv7" ;;
-  *) echo "不支持的架构: $arch"; exit 1 ;;
-esac
-asset="xbone-panel-linux-${goarch}"
-echo ">> 架构 $arch -> $asset"
+  # 3. 安装二进制
+  mkdir -p "$(dirname "$INSTALL_BIN")"
+  cp "$tmp" "$INSTALL_BIN"
+  chmod 0755 "$INSTALL_BIN"
+  echo ">> 已安装到 $INSTALL_BIN"
 
-# 3. 下载对应二进制
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
-echo ">> 下载 ${BASE}/${asset}"
-if command -v curl >/dev/null 2>&1; then
-  curl -fSL --retry 3 -o "$tmp" "${BASE}/${asset}"
-elif command -v wget >/dev/null 2>&1; then
-  wget -O "$tmp" "${BASE}/${asset}"
-else
-  echo "需要 curl 或 wget。"; exit 1
-fi
-
-# 4. 安装二进制
-mkdir -p "$(dirname "$INSTALL_BIN")"
-cp "$tmp" "$INSTALL_BIN"
-chmod 0755 "$INSTALL_BIN"
-echo ">> 已安装到 $INSTALL_BIN"
-
-# 5. 生成配置（已有配置则保留）
-mkdir -p "$CONFIG_DIR"
-if [ ! -f "$CONFIG_FILE" ]; then
-  password_escaped="$(printf '%s' "$PANEL_PASSWORD" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-  cat > "$CONFIG_FILE" <<EOF
+  # 4. 生成配置（已有配置则保留）
+  mkdir -p "$CONFIG_DIR"
+  if [ ! -f "$CONFIG_FILE" ]; then
+    password_escaped="$(printf '%s' "$PANEL_PASSWORD" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    cat > "$CONFIG_FILE" <<EOF
 {
   "listen": ":${PORT}",
   "panel_password": "${password_escaped}",
@@ -117,14 +128,14 @@ if [ ! -f "$CONFIG_FILE" ]; then
   "refresh_minutes": 60
 }
 EOF
-  echo ">> 已生成配置 $CONFIG_FILE"
-else
-  echo ">> 保留已有配置 $CONFIG_FILE"
-fi
+    echo ">> 已生成配置 $CONFIG_FILE"
+  else
+    echo ">> 保留已有配置 $CONFIG_FILE"
+  fi
 
-# 6. 注册服务并启动
-if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
-  cat > /etc/systemd/system/xbone-panel.service <<EOF
+  # 5. 注册服务并启动
+  if is_systemd; then
+    cat > /etc/systemd/system/${SERVICE_NAME}.service <<EOF
 [Unit]
 Description=XBONE router web panel
 After=network-online.target
@@ -140,11 +151,11 @@ User=root
 [Install]
 WantedBy=multi-user.target
 EOF
-  systemctl daemon-reload
-  systemctl enable --now xbone-panel.service
-  echo ">> systemd 服务已启动"
-elif [ -d /etc/init.d ]; then
-  cat > /etc/init.d/xbone-panel <<EOF
+    systemctl daemon-reload
+    systemctl enable --now ${SERVICE_NAME}.service
+    echo ">> systemd 服务已启动"
+  elif is_openwrt; then
+    cat > /etc/init.d/${SERVICE_NAME} <<EOF
 #!/bin/sh /etc/rc.common
 START=98
 USE_PROCD=1
@@ -156,22 +167,224 @@ start_service() {
   procd_set_param stderr 1
   procd_close_instance
 }
-stop_service() { procd_kill_instance xbone-panel; }
+stop_service() { procd_kill_instance ${SERVICE_NAME}; }
 EOF
-  chmod +x /etc/init.d/xbone-panel
-  /etc/init.d/xbone-panel enable
-  /etc/init.d/xbone-panel restart
-  echo ">> OpenWrt procd 服务已启动"
-else
-  echo ">> 未识别 init 系统，可手动运行: ${INSTALL_BIN} -config ${CONFIG_FILE}"
-fi
+    chmod +x /etc/init.d/${SERVICE_NAME}
+    /etc/init.d/${SERVICE_NAME} enable
+    /etc/init.d/${SERVICE_NAME} restart
+    echo ">> OpenWrt procd 服务已启动"
+  else
+    echo ">> 未识别 init 系统，可手动运行: ${INSTALL_BIN} -config ${CONFIG_FILE}"
+  fi
 
-# 7. 输出访问地址
-ipaddr="$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2; exit}')"
-[ -z "${ipaddr:-}" ] && ipaddr="路由器IP"
-ipaddr="${ipaddr%/*}"
-echo ""
-echo "✅ 安装完成"
-echo "   访问地址: http://${ipaddr}:${PORT}"
-echo "   配置文件: ${CONFIG_FILE}"
-echo "   状态查看: systemctl status xbone-panel  或  /etc/init.d/xbone-panel status"
+  # 6. 输出访问地址
+  ipaddr="$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2; exit}')"
+  [ -z "${ipaddr:-}" ] && ipaddr="路由器IP"
+  ipaddr="${ipaddr%/*}"
+  port="$(read_port)"
+  echo ""
+  echo "✅ 安装完成"
+  echo "   访问地址: http://${ipaddr}:${port}"
+  echo "   配置文件: ${CONFIG_FILE}"
+}
+
+# ---------- 卸载 ----------
+
+do_uninstall() {
+  purge="${1:-0}"
+  need_root || return 1
+
+  echo ">> 停止并禁用面板服务"
+  if is_systemd && [ -f /etc/systemd/system/${SERVICE_NAME}.service ]; then
+    systemctl stop ${SERVICE_NAME}.service 2>/dev/null || true
+    systemctl disable ${SERVICE_NAME}.service 2>/dev/null || true
+    rm -f /etc/systemd/system/${SERVICE_NAME}.service
+    systemctl daemon-reload 2>/dev/null || true
+  fi
+  if [ -f /etc/init.d/${SERVICE_NAME} ]; then
+    /etc/init.d/${SERVICE_NAME} disable 2>/dev/null || true
+    /etc/init.d/${SERVICE_NAME} stop 2>/dev/null || true
+    rm -f /etc/init.d/${SERVICE_NAME}
+  fi
+
+  # 兜底：杀掉可能残留的面板进程
+  pkill -f "$INSTALL_BIN" 2>/dev/null || true
+
+  echo ">> 删除二进制 ${INSTALL_BIN}"
+  rm -f "$INSTALL_BIN"
+
+  if [ "$purge" = "1" ]; then
+    echo ">> 彻底删除配置目录 ${CONFIG_DIR}"
+    rm -rf "$CONFIG_DIR"
+  else
+    echo ">> 保留配置目录 ${CONFIG_DIR}（需要一并删除请选「彻底卸载」）"
+  fi
+
+  echo "✅ 卸载完成"
+}
+
+# ---------- 状态 ----------
+
+proc_running() {
+  ps w 2>/dev/null | grep -v grep | grep -q "$INSTALL_BIN"
+}
+
+do_status() {
+  port="$(read_port)"
+  echo "===== XBONE 面板运行状态 ====="
+  echo "二进制: ${INSTALL_BIN}"
+  echo "配置文件: ${CONFIG_FILE}"
+  echo "监听端口: ${port}"
+  echo ""
+
+  # 服务状态
+  if is_systemd; then
+    echo "[服务] systemd"
+    if [ -f /etc/systemd/system/${SERVICE_NAME}.service ]; then
+      systemctl is-active ${SERVICE_NAME}.service 2>/dev/null | sed 's/^/  active: /' || true
+      systemctl status ${SERVICE_NAME}.service --no-pager 2>/dev/null | head -5 || true
+    else
+      echo "  未安装 systemd 服务文件"
+    fi
+  elif is_openwrt; then
+    echo "[服务] OpenWrt procd"
+    if [ -f /etc/init.d/${SERVICE_NAME} ]; then
+      /etc/init.d/${SERVICE_NAME} status 2>/dev/null || true
+    else
+      echo "  未安装 init.d 服务文件"
+    fi
+  else
+    echo "[服务] 未识别 init 系统"
+  fi
+  echo ""
+
+  # 进程
+  echo "[进程]"
+  if proc_running; then
+    echo "  ✅ 面板进程正在运行"
+    ps w 2>/dev/null | grep -v grep | grep "$INSTALL_BIN" || true
+  else
+    echo "  ❌ 面板进程未运行"
+  fi
+  echo ""
+
+  # 端口监听
+  echo "[端口 :${port}]"
+  if command -v netstat >/dev/null 2>&1; then
+    if netstat -tlnp 2>/dev/null | grep -q ":${port} "; then
+      echo "  ✅ 端口 ${port} 处于监听"
+      netstat -tlnp 2>/dev/null | grep ":${port} " || true
+    else
+      echo "  ❌ 端口 ${port} 未监听"
+    fi
+  elif command -v ss >/dev/null 2>&1; then
+    if ss -tlnp 2>/dev/null | grep -q ":${port} "; then
+      echo "  ✅ 端口 ${port} 处于监听"
+      ss -tlnp 2>/dev/null | grep ":${port} " || true
+    else
+      echo "  ❌ 端口 ${port} 未监听"
+    fi
+  else
+    echo "  （无 netstat/ss，无法检测端口）"
+  fi
+  echo ""
+
+  # 健康自检
+  echo "[健康自检]"
+  body=""
+  if command -v curl >/dev/null 2>&1; then
+    body="$(curl -s -m 3 "http://127.0.0.1:${port}/api/health" || true)"
+  elif command -v wget >/dev/null 2>&1; then
+    body="$(wget -qO- -T 3 "http://127.0.0.1:${port}/api/health" || true)"
+  fi
+  if [ -n "$body" ]; then
+    echo "$body"
+  else
+    echo "  （无法连接面板接口，可能进程未启动或端口不对）"
+  fi
+}
+
+# ---------- 日志 ----------
+
+do_logs() {
+  echo "===== 内核日志（${CORE_LOG}，最近 80 行）====="
+  if [ -f "$CORE_LOG" ]; then
+    tail -n 80 "$CORE_LOG"
+  else
+    echo "（暂无内核日志）"
+  fi
+  echo ""
+  echo "===== 面板服务日志（最近 80 行）====="
+  if is_systemd; then
+    journalctl -u ${SERVICE_NAME} -n 80 --no-pager 2>/dev/null || echo "（无 journalctl 记录）"
+  elif is_openwrt; then
+    logread 2>/dev/null | grep -i "${BIN_NAME}" | tail -n 80 || echo "（logread 中暂无面板记录）"
+  else
+    echo "（前台运行时，日志直接打印在当前终端）"
+  fi
+}
+
+# ---------- 交互菜单 ----------
+
+menu() {
+  while true; do
+    clear 2>/dev/null || echo ""
+    echo "=========================================="
+    echo "      XBONE 路由器面板 管理菜单"
+    echo "=========================================="
+    echo "  1) 安装面板"
+    echo "  2) 卸载面板（保留配置）"
+    echo "  3) 彻底卸载（删除配置目录）"
+    echo "  4) 查看运行状态"
+    echo "  5) 查看日志"
+    echo "  0) 退出"
+    echo "------------------------------------------"
+    printf "请选择 [0-5]: "
+    read opt || { echo ""; break; }
+    case "$opt" in
+      1) echo ""; do_install ;;
+      2) echo ""; do_uninstall 0 ;;
+      3) echo ""; do_uninstall 1 ;;
+      4) echo ""; do_status ;;
+      5) echo ""; do_logs ;;
+      0) echo "再见"; exit 0 ;;
+      *) echo "❌ 无效选择，请输入 0-5" ;;
+    esac
+    echo ""
+    printf "按回车返回菜单..."; read _ || true
+  done
+}
+
+# ---------- 入口 ----------
+
+ACTION=""
+PURGE=0
+for arg in "$@"; do
+  case "$arg" in
+    install)   ACTION="install" ;;
+    uninstall) ACTION="uninstall" ;;
+    status)    ACTION="status" ;;
+    logs)      ACTION="logs" ;;
+    --purge)   PURGE=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "未知选项: $arg"; usage; exit 1 ;;
+  esac
+done
+
+case "$ACTION" in
+  install)   need_root; do_install ;;
+  uninstall) need_root; do_uninstall "$PURGE" ;;
+  status)    do_status ;;
+  logs)      do_logs ;;
+  "")
+    # 无参数：进入菜单；管道运行（stdin 非终端）时提示先下载
+    if ! [ -t 0 ]; then
+      echo "当前为管道运行，无法显示交互菜单。"
+      echo "请先下载到本地再运行："
+      echo "  curl -fsSL ${BASE}/install.sh -o /tmp/xbone-panel.sh && sh /tmp/xbone-panel.sh"
+      echo "或直接带参数：sh install.sh install|uninstall|status|logs"
+      exit 1
+    fi
+    menu
+    ;;
+esac
