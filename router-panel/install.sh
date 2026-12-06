@@ -1,8 +1,10 @@
 #!/bin/sh
 # XBONE 路由器面板 管理脚本（安装 / 卸载 / 状态 / 日志）
 #
+# 一键安装（管道运行自动安装）：
+#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 # 交互式菜单（下载到本地后运行）：
-#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh -o /tmp/xbone-panel.sh
+#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh -o /tmp/xbone-panel.sh
 #   sh /tmp/xbone-panel.sh
 #
 # 命令行直接执行（免菜单）：
@@ -69,7 +71,8 @@ proxy_url() {
   esac
 }
 
-# 输出下载候选地址：强制代理 -> 内置代理源 -> 官方直连（每行一个）
+# 输出下载候选地址：强制代理 -> 内置加速源（每行一个）。
+# 路由器直连 GitHub 通常超时，不再回退官方直连；需要追加源可用 PROXY_FALLBACK 覆盖。
 candidate_urls() {
   url="$1"
   if [ -n "$GITHUB_PROXY" ]; then
@@ -79,7 +82,6 @@ candidate_urls() {
   for p in $PROXY_FALLBACK; do
     proxy_url_with "$p" "$url"; echo
   done
-  printf '%s\n' "$url"
 }
 
 # 下载文件到 $2，依次尝试候选源；成功返回 0。
@@ -248,7 +250,13 @@ do_install() {
   "core_config_dir": "${CONFIG_DIR}",
   "core_config_file": "${CONFIG_DIR}/config.yaml",
   "core_geo_dir": "${CONFIG_DIR}",
-  "refresh_minutes": 60
+  "refresh_minutes": 60,
+  "mixed_port": 7890,
+  "allow_lan": true,
+  "mode": "rule",
+  "enable_tun": false,
+  "dns_enabled": true,
+  "dns_nameservers": ["223.5.5.5", "119.29.29.29"]
 }
 EOF
     echo ">> 已生成配置 $CONFIG_FILE"
@@ -517,14 +525,12 @@ case "$ACTION" in
   logs)      do_logs ;;
   core)      need_root; do_install_core ;;
   "")
-    # 交互菜单需要在终端中操作；管道运行（stdin 非终端）时提示先下载到本地
-    if ! [ -t 0 ]; then
-      echo "当前为管道运行，交互菜单需要在终端中打开。"
-      echo "请先下载到本地再运行："
-      echo "  curl -fsSL ${BASE}/install.sh -o /tmp/xbone-panel.sh && sh /tmp/xbone-panel.sh"
-      echo "或带参数直接执行：sh install.sh install|uninstall|status|logs|core"
-      exit 1
+    # 终端手动运行进入交互菜单；管道运行（curl | sh，stdin 非终端）无法交互，默认直接完整安装。
+    if [ -t 0 ]; then
+      menu
+    else
+      echo ">> 管道运行，自动执行完整安装（如需菜单请下载到本地: sh /tmp/xbone-panel.sh）"
+      need_root; do_install
     fi
-    menu
     ;;
 esac
