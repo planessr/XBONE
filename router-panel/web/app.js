@@ -6,6 +6,61 @@ const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode:
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
 
+// ---- 通用分页器 ----
+const PAGE_SIZE = 8;
+const pagerState = {};
+const pagerData = {};
+
+function drawPaged(containerId) {
+  const d = pagerData[containerId];
+  if (!d) return;
+  const container = $(containerId);
+  const pager = $(containerId + 'Pager');
+  const items = d.items;
+  if (!items.length) { container.innerHTML = ''; if (pager) pager.innerHTML = ''; return; }
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const st = pagerState[containerId] || (pagerState[containerId] = { page: 1 });
+  if (st.page > pages) st.page = pages;
+  const start = (st.page - 1) * PAGE_SIZE;
+  container.innerHTML = items.slice(start, start + PAGE_SIZE).map(d.renderItem).join('');
+
+  if (!pager) return;
+  if (pages <= 1) { pager.innerHTML = ''; return; }
+  let nums = '';
+  for (let i = 1; i <= pages; i++) {
+    nums += `<button class="pager-page ${i === st.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+  }
+  pager.innerHTML = `
+    <button data-nav="prev" ${st.page === 1 ? 'disabled' : ''}>上一页</button>
+    ${nums}
+    <button data-nav="next" ${st.page === pages ? 'disabled' : ''}>下一页</button>
+    <span class="pager-info">第 ${st.page}/${pages} 页 · 共 ${items.length} 条</span>`;
+  pager.querySelectorAll('[data-page]').forEach(b => {
+    b.onclick = () => { st.page = Number(b.dataset.page); drawPaged(containerId); };
+  });
+  const prev = pager.querySelector('[data-nav="prev"]');
+  const next = pager.querySelector('[data-nav="next"]');
+  if (prev) prev.onclick = () => { if (st.page > 1) { st.page--; drawPaged(containerId); } };
+  if (next) next.onclick = () => { if (st.page < pages) { st.page++; drawPaged(containerId); } };
+  if (d.onRender) d.onRender();
+}
+
+function renderPaged(containerId, items, renderItem, onRender) {
+  pagerData[containerId] = { items, renderItem, onRender };
+  drawPaged(containerId);
+}
+
+// ---- 分类页签切换 ----
+function switchTab(tab) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
+  const pane = $('pane-' + tab);
+  if (pane) pane.classList.remove('hidden');
+  document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+}
+document.querySelectorAll('.cat-tab').forEach(b => {
+  b.onclick = () => switchTab(b.dataset.tab);
+});
+
 async function api(path, method = 'GET', body = null) {
   const opts = { method, headers: { 'Accept': 'application/json' } };
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
@@ -151,10 +206,10 @@ async function loadTraffic() {
     if (!list.length) { $('trafficList').innerHTML = '<p class="empty">暂无流量记录</p>'; $('trafficChart').innerHTML = ''; return; }
     renderTrafficChart(list);
     const sorted = [...list].sort((a, b) => (b.record_at || 0) - (a.record_at || 0));
-    $('trafficList').innerHTML = sorted.map(e => `
+    renderPaged('trafficList', sorted, e => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${fmtTime(e.record_at)}</span><span class="item-meta">↑${fmtBytes(e.u)} ↓${fmtBytes(e.d)}</span></div>
-      </div>`).join('');
+      </div>`);
   } catch (e) { $('trafficList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
 
@@ -271,7 +326,7 @@ async function loadOrders() {
     const data = await api('/api/orders');
     const list = data.list || [];
     if (!list.length) { $('orderList').innerHTML = '<p class="empty">暂无订单记录</p>'; return; }
-    $('orderList').innerHTML = list.map(o => {
+    renderPaged('orderList', list, o => {
       const plan = o.plan?.name || ('套餐 #' + (o.plan_id ?? '-'));
       const status = orderStatusText[o.status] || '未知';
       const pending = o.status === 0;
@@ -284,16 +339,17 @@ async function loadOrders() {
           <button class="secondary" data-cancel="${escapeHtml(o.trade_no || '')}">取消订单</button>
         </div>` : ''}
       </div>`;
-    }).join('');
-    document.querySelectorAll('[data-cancel]').forEach(btn => {
-      btn.onclick = async () => {
-        if (!confirm('确定取消该订单？')) return;
-        try { await api('/api/orders/cancel', 'POST', { trade_no: btn.dataset.cancel }); loadOrders(); }
-        catch (e) { alert(e.message); }
-      };
-    });
-    document.querySelectorAll('[data-pay]').forEach(btn => {
-      btn.onclick = () => handlePay(btn.dataset.pay);
+    }, () => {
+      document.querySelectorAll('[data-cancel]').forEach(btn => {
+        btn.onclick = async () => {
+          if (!confirm('确定取消该订单？')) return;
+          try { await api('/api/orders/cancel', 'POST', { trade_no: btn.dataset.cancel }); loadOrders(); }
+          catch (e) { alert(e.message); }
+        };
+      });
+      document.querySelectorAll('[data-pay]').forEach(btn => {
+        btn.onclick = () => handlePay(btn.dataset.pay);
+      });
     });
   } catch (e) { $('orderList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
@@ -355,11 +411,11 @@ async function loadInvite() {
     const det = await api('/api/invite/details');
     const dlist = det.list || [];
     if (!dlist.length) { $('commissionList').innerHTML = '<p class="empty">暂无佣金明细</p>'; return; }
-    $('commissionList').innerHTML = dlist.map(d => `
+    renderPaged('commissionList', dlist, d => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${escapeHtml(d.trade_no)}</span><span class="item-meta">${fmtTime(d.created_at)}</span></div>
         <div class="item-body">订单 ¥${((d.order_amount || 0) / 100).toFixed(2)} · 获得 ¥${((d.get_amount || 0) / 100).toFixed(2)}</div>
-      </div>`).join('');
+      </div>`);
   } catch (e) {
     $('inviteSummary').innerHTML = '';
     $('commissionList').innerHTML = `<p class="error">${e.message}</p>`;
@@ -407,11 +463,11 @@ async function loadNotices() {
     const data = await api('/api/notices');
     const list = (data.list || []).filter(n => n.show !== false);
     if (!list.length) { $('noticeList').innerHTML = '<p class="empty">暂无公告</p>'; return; }
-    $('noticeList').innerHTML = list.map(n => `
+    renderPaged('noticeList', list, n => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${escapeHtml(n.title)}</span><span class="item-meta">${fmtTime(n.updated_at || n.created_at)}</span></div>
         <div class="item-body">${escapeHtml(n.content)}</div>
-      </div>`).join('');
+      </div>`);
   } catch (e) { $('noticeList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
 
@@ -428,13 +484,15 @@ async function loadTickets() {
     }
     const levelText = ['低', '中', '高'];
     const statusText = ['处理中', '已关闭'];
-    $('ticketList').innerHTML = list.map(t => `
+    renderPaged('ticketList', list, t => `
       <div class="list-item" data-ticket="${t.id}" style="cursor:pointer">
         <div class="item-head"><span class="item-title">${escapeHtml(t.subject)}</span><span class="item-meta">${statusText[t.status] || '处理中'} · 优先级${levelText[t.level] || t.level}</span></div>
         <div class="item-meta" style="margin-top:6px">${fmtTime(t.updated_at)}</div>
-      </div>`).join('');
-    document.querySelectorAll('[data-ticket]').forEach(el => {
-      el.onclick = () => openTicket(Number(el.dataset.ticket));
+      </div>`,
+    () => {
+      document.querySelectorAll('[data-ticket]').forEach(el => {
+        el.onclick = () => openTicket(Number(el.dataset.ticket));
+      });
     });
   } catch (e) { $('ticketList').innerHTML = `<p class="error">${e.message}</p>`; }
 }

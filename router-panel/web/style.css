@@ -28,13 +28,13 @@ body {
 }
 .brand { font-weight: 700; font-size: 18px; }
 .brand span { color: var(--muted); font-weight: 400; font-size: 14px; }
-.container { max-width: 860px; margin: 20px auto; padding: 0 16px; }
+.container { max-width: 920px; margin: 20px auto; padding: 0 16px; }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px;
-  margin-bottom: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
   box-shadow: 0 1px 2px rgba(28, 27, 31, 0.06);
 }
 .card-head { display: flex; justify-content: space-between; align-items: center; }
@@ -127,3 +127,36 @@ textarea { resize: vertical; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 14px; }
 label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 label.check input { width: auto; margin-top: 0; }
+
+/* ---- 分类导航 ---- */
+.cat-tabs {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 4px 0 20px; padding: 4px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.cat-tab {
+  flex: 1 1 auto; border: 0; background: transparent;
+  padding: 10px 14px; border-radius: 10px;
+  font-size: 14px; color: var(--muted); white-space: nowrap;
+}
+.cat-tab:hover { background: var(--secondary); }
+.cat-tab.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+/* ---- 分页器 ---- */
+.pager {
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px; margin-top: 14px; flex-wrap: wrap;
+}
+.pager:empty { display: none; }
+.pager button {
+  background: var(--secondary); color: var(--text);
+  padding: 7px 14px; font-size: 13px; border-radius: 9px;
+}
+.pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pager .pager-info { font-size: 13px; color: var(--muted); }
+.pager .pager-page {
+  min-width: 30px; height: 30px; padding: 0; border-radius: 8px;
+  background: transparent; color: var(--muted);
+}
+.pager .pager-page.active { background: var(--primary-container); color: var(--primary-2); font-weight: 600; }
