@@ -50,8 +50,8 @@ need_root() {
   return 0
 }
 
-# 内置 GitHub 加速源（按优先级）；GITHUB_PROXY 可强制指定前缀。
-PROXY_FALLBACK="${PROXY_FALLBACK:-https://gh-proxy.com https://gh-proxy.net}"
+# 内置 GitHub 加速源；GITHUB_PROXY 可强制指定前缀，PROXY_FALLBACK 可覆盖。
+PROXY_FALLBACK="${PROXY_FALLBACK:-https://gh-proxy.com}"
 
 # 用指定前缀拼接 GitHub 地址
 proxy_url_with() {
@@ -129,8 +129,8 @@ XBONE 路由器面板 管理脚本
   PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
   SKIP_CORE=1            跳过 mihomo 内核自动安装
   MIHOMO_VERSION=v1.19.34  指定内核版本
-  GITHUB_PROXY=https://gh-proxy.com  强制指定单一加速前缀（默认自动换源）
-  PROXY_FALLBACK="https://gh-proxy.com https://gh-proxy.net"  自定义加速候选
+  GITHUB_PROXY=https://gh-proxy.com  强制指定单一加速前缀（默认走内置加速源）
+  PROXY_FALLBACK="https://gh-proxy.com"  自定义加速候选
 EOF
 }
 
@@ -267,7 +267,6 @@ start_service() {
   procd_set_param stderr 1
   procd_close_instance
 }
-stop_service() { procd_kill_instance ${SERVICE_NAME}; }
 EOF
     chmod +x /etc/init.d/${SERVICE_NAME}
     /etc/init.d/${SERVICE_NAME} enable
