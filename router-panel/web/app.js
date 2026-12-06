@@ -96,6 +96,49 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// ---- 用量卡（对齐客户端 SubscriptionUsageCard） ----
+function renderUsage(s) {
+  const used = Number(s.u || 0) + Number(s.d || 0);
+  const total = Number(s.transfer_enable || 0);
+  const pct = total > 0 ? Math.min(100, used / total) : 0;
+  $('usagePct').textContent = `${(pct * 100).toFixed(0)}% 已用`;
+  $('usageFill').style.width = (pct * 100).toFixed(1) + '%';
+  $('usageUsed').textContent = fmtBytes(used);
+  $('usageTotal').textContent = total > 0 ? ' / ' + fmtBytes(total) : ' / 0 B';
+  $('usageExpire').textContent = fmtTime(s.expired_at);
+}
+
+// ---- 模式 Chip（对齐客户端 XBoardOutboundMode） ----
+function renderModeChips(mode, tun) {
+  document.querySelectorAll('#modeChips .mode-chip[data-mode]').forEach((b) => {
+    b.classList.toggle('selected', b.dataset.mode === mode);
+  });
+  $('tunChip').classList.toggle('selected', !!tun);
+  const tunStatus = tun ? ' | TUN 已启用' : '';
+  $('modeDesc').textContent = mode === 'global'
+    ? `全局代理：所有流量走节点${tunStatus}`
+    : mode === 'direct'
+      ? `直连模式：不经过代理${tunStatus}`
+      : `根据规则自动选择直连或代理${tunStatus}`;
+}
+
+async function patchConfig(patch) {
+  await api('/api/config', 'POST', patch);
+  await loadSettings();
+}
+
+// ---- 当前节点横条（对齐客户端 NodeSelectorBar） ----
+function updateNodeBar(groups, nodes) {
+  const g = groups.find((x) => x.now) || groups[0];
+  if (!g) { $('nodeBarName').textContent = '暂无可切换节点'; $('nodeBarLat').textContent = ''; return; }
+  const name = g.now || g.all[0] || '';
+  const n = nodes[name] || {};
+  const d = n.delay || 0;
+  $('nodeBarName').textContent = name || '暂无可切换节点';
+  $('nodeBarLat').textContent = d > 0 ? `${d} ms` : '';
+  $('nodeBarLat').className = 'node-lat ' + delayClass(d);
+}
+
 function showView(which) {
   $('panelView').classList.toggle('hidden', which !== 'panel');
   $('loginView').classList.toggle('hidden', which !== 'login');
@@ -117,6 +160,7 @@ async function loadMe() {
     <div class="item"><div class="k">到期时间</div><div class="v">${fmtTime(s.expired_at)}</div></div>
     <div class="item"><div class="k">已用流量</div><div class="v">${fmtBytes(used)} / ${fmtBytes(s.transfer_enable)}</div></div>`;
   $('subUrl').value = s.subscribe_url || '';
+  renderUsage(s);
 }
 
 async function loadSubscription() {
@@ -198,6 +242,7 @@ function renderProxies(proxies, nodes) {
         <div class="proxy-grid">${cards}</div>
       </div>`;
   }).join('');
+  updateNodeBar(groups, nodes);
 
   document.querySelectorAll('.proxy-card').forEach(card => {
     card.onclick = async () => {
@@ -625,12 +670,14 @@ async function loadKnowledge() {
 
 async function loadSupport() {
   const btn = $('supportBtn');
+  const topBtn = $('topSupportBtn');
   try {
     const data = await api('/api/support');
-    if (!data.available) { btn.classList.add('hidden'); return; }
+    if (!data.available) { btn.classList.add('hidden'); topBtn.classList.add('hidden'); return; }
     state.supportURL = data.url || '';
     btn.classList.remove('hidden');
-  } catch { btn.classList.add('hidden'); }
+    topBtn.classList.remove('hidden');
+  } catch { btn.classList.add('hidden'); topBtn.classList.add('hidden'); }
 }
 
 $('supportBtn').onclick = () => {
@@ -700,6 +747,28 @@ $('logoutBtn').onclick = () => {
 $('refreshSub').onclick = loadSubscription;
 $('refreshTraffic').onclick = loadTraffic;
 
+// 代理模式 Chip 切换（规则 / 全局 / 直连）
+document.querySelectorAll('#modeChips .mode-chip[data-mode]').forEach((b) => {
+  b.onclick = async () => {
+    try { await patchConfig({ mode: b.dataset.mode }); } catch (e) { alert(e.message); }
+  };
+});
+// TUN 开关
+$('tunChip').onclick = async () => {
+  const on = !$('tunChip').classList.contains('selected');
+  try { await patchConfig({ enable_tun: on }); } catch (e) { alert(e.message); }
+};
+// 节点横条 → 滚动到节点列表
+$('nodeSwitch').onclick = () => $('proxies').scrollIntoView({ behavior: 'smooth' });
+// 用量卡刷新
+$('usageRefresh').onclick = () => { loadMe(); loadSubscription(); loadCore(); };
+// 顶栏入口
+$('topShopBtn').onclick = () => switchTab('shop');
+$('topSupportBtn').onclick = () => {
+  if (state.supportURL) window.open(state.supportURL, '_blank');
+  else loadSupport();
+};
+
 $('genInviteBtn').onclick = async () => {
   try { await api('/api/invite', 'POST'); loadInvite(); }
   catch (e) { alert(e.message); }
@@ -741,6 +810,7 @@ async function loadSettings() {
     $('cfgAllowLan').checked = !!s.allow_lan;
     $('cfgEnableTun').checked = !!s.enable_tun;
     $('cfgDnsEnabled').checked = !!s.dns_enabled;
+    renderModeChips(s.mode, s.enable_tun);
   } catch { /* 配置读取失败不阻塞其他页面 */ }
 }
 
