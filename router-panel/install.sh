@@ -494,13 +494,14 @@ case "$ACTION" in
   logs)      do_logs ;;
   core)      need_root; do_install_core ;;
   "")
+    # 交互菜单需要在终端中操作；管道运行（stdin 非终端）时提示先下载到本地
     if ! [ -t 0 ]; then
-      # 管道运行（如 curl ... | sh）：免交互，默认直接安装
-      echo ">> 管道运行，直接执行安装"
-      need_root || exit 1
-      do_install
-    else
-      menu
+      echo "当前为管道运行，交互菜单需要在终端中打开。"
+      echo "请先下载到本地再运行："
+      echo "  curl -fsSL ${BASE}/install.sh -o /tmp/xbone-panel.sh && sh /tmp/xbone-panel.sh"
+      echo "或带参数直接执行：sh install.sh install|uninstall|status|logs|core"
+      exit 1
     fi
+    menu
     ;;
 esac
