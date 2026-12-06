@@ -635,6 +635,16 @@ func main() {
 			writeErr(w, http.StatusInternalServerError, "配置保存失败")
 			return
 		}
+		// 重新渲染内核配置并热重载，使 TUN / DNS / 模式等改动即时生效。
+		if store.LastContent() != "" {
+			if err := store.SaveContent(store.LastContent()); err != nil {
+				log.Printf("重渲染内核配置失败: %v", err)
+			} else if coreCtl.Alive() {
+				if err := coreCtl.Reload(store.ConfigFile()); err != nil {
+					log.Printf("内核重载失败: %v", err)
+				}
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": cfg.SettingsView()})
 	})
 

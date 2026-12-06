@@ -16,8 +16,27 @@ func Render(subscriptionYaml string, cfg config.Config) ([]byte, error) {
 			return nil, err
 		}
 	}
+	// 模板兜底字段强制生效：这些是内核常驻/接管必需项，订阅里缺省时补上，
+	// 订阅已有的同名字段仍以订阅为准（merge 不覆盖）。
 	merge(base, buildTemplate(cfg))
+	ensureRequired(base, cfg)
 	return yaml.Marshal(base)
+}
+
+// ensureRequired 兜底写入内核接管所必需、且订阅常缺失的基础项。
+func ensureRequired(base map[string]any, cfg config.Config) {
+	if _, ok := base["external-controller"]; !ok {
+		base["external-controller"] = cfg.MihomoController
+	}
+	if _, ok := base["external-secret"]; !ok {
+		base["external-secret"] = cfg.MihomoSecret
+	}
+	if _, ok := base["mode"]; !ok {
+		base["mode"] = cfg.Mode
+	}
+	if _, ok := base["allow-lan"]; !ok {
+		base["allow-lan"] = cfg.AllowLan
+	}
 }
 
 // merge 把 src（模板）中缺失的键补进 dst（订阅配置）；两侧都是 map 时递归合并，dst 优先。
@@ -45,17 +64,22 @@ func buildTemplate(cfg config.Config) map[string]any {
 		"external-controller": cfg.MihomoController,
 		"external-secret":     cfg.MihomoSecret,
 		"dns": map[string]any{
-			"enable":        cfg.DnsEnabled,
-			"enhanced-mode": "fake-ip",
-			"fake-ip-range": cfg.FakeIPRange,
-			"nameserver":    cfg.DnsNameservers,
+			"enable":          cfg.DnsEnabled,
+			"enhanced-mode":   "fake-ip",
+			"fake-ip-range":   cfg.FakeIPRange,
+			"default-nameserver": []string{"223.5.5.5", "119.29.29.29"},
+			"nameserver":      cfg.DnsNameservers,
 		},
 	}
 	if cfg.EnableTun {
 		tpl["tun"] = map[string]any{
-			"enable":    true,
-			"stack":     "mixed",
-			"dns-hijack": "any:53",
+			"enable":                true,
+			"stack":                 "mixed",
+			"device":                "tun0",
+			"mtu":                   9000,
+			"dns-hijack":            []string{"any:53"},
+			"auto-route":            true,
+			"auto-detect-interface": true,
 		}
 	}
 	return tpl
