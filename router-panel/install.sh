@@ -485,7 +485,7 @@ menu() {
     echo "  0) 退出"
     echo "------------------------------------------"
     printf "请选择 [0-6]: "
-    read opt || { echo ""; break; }
+    read opt < /dev/tty || { echo ""; break; }
     case "$opt" in
       1) echo ""; do_install ;;
       2) echo ""; do_uninstall 0 ;;
@@ -497,7 +497,7 @@ menu() {
       *) echo "❌ 无效选择，请输入 0-6" ;;
     esac
     echo ""
-    printf "按回车返回菜单..."; read _ || true
+    printf "按回车返回菜单..."; read _ < /dev/tty || true
   done
 }
 
@@ -525,11 +525,11 @@ case "$ACTION" in
   logs)      do_logs ;;
   core)      need_root; do_install_core ;;
   "")
-    # 终端手动运行进入交互菜单；管道运行（curl | sh，stdin 非终端）无法交互，默认直接完整安装。
-    if [ -t 0 ]; then
+    # 能访问终端（/dev/tty）就进入交互菜单；纯后台/无终端环境才直接完整安装。
+    if [ -c /dev/tty ]; then
       menu
     else
-      echo ">> 管道运行，自动执行完整安装（如需菜单请下载到本地: sh /tmp/xbone-panel.sh）"
+      echo ">> 无终端环境，自动执行完整安装"
       need_root; do_install
     fi
     ;;
