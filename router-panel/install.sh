@@ -120,6 +120,7 @@ XBONE 路由器面板 管理脚本
 用法：
   sh install.sh                  进入交互菜单
   sh install.sh install          安装面板
+  sh install.sh update           更新面板（保留配置/内核/Geo，失败自动回滚）
   sh install.sh uninstall         卸载面板（保留配置目录）
   sh install.sh uninstall --purge 彻底卸载（连配置目录一起删除）
   sh install.sh status           查看运行状态
@@ -322,6 +323,86 @@ EOF
   echo "   配置文件: ${CONFIG_FILE}"
 }
 
+# ---------- 更新 ----------
+
+# 下载最新面板二进制替换现有版本；保留配置目录、内核与 Geo 库，不覆盖已有设置。
+do_update() {
+  need_root || return 1
+  detect_arch || return 1
+  asset="xbone-panel-linux-${goarch}"
+
+  if [ ! -x "$INSTALL_BIN" ]; then
+    echo ">> 未检测到已安装面板，转为全新安装"
+    do_install
+    return $?
+  fi
+
+  echo ">> 架构 $arch -> $asset"
+  tmp="$(mktemp)"
+  trap 'rm -f "$tmp"' EXIT
+  download_file "${BASE}/${asset}" "$tmp" || { echo "❌ 面板下载失败，现有版本未改动"; return 1; }
+
+  # 校验文件大小：GitHub 错误页面通常只有几十 KB，正常面板二进制 > 500KB。
+  size="$(wc -c < "$tmp" | tr -d ' ')"
+  if [ "${size:-0}" -lt 500000 ]; then
+    echo "❌ 下载文件异常（仅 ${size} 字节，疑似错误页面），已放弃更新"
+    rm -f "$tmp"
+    return 1
+  fi
+
+  echo ">> 停止面板服务"
+  if is_systemd; then
+    systemctl stop ${SERVICE_NAME}.service 2>/dev/null || true
+  elif is_openwrt; then
+    /etc/init.d/${SERVICE_NAME} stop 2>/dev/null || true
+  fi
+  pkill -f "$INSTALL_BIN" 2>/dev/null || true
+  sleep 1
+
+  # 备份旧版本，启动失败时自动回滚。
+  bak="${INSTALL_BIN}.bak"
+  cp "$INSTALL_BIN" "$bak" 2>/dev/null || true
+
+  echo ">> 替换二进制（新版本 ${size} 字节）"
+  cp "$tmp" "$INSTALL_BIN"
+  chmod 0755 "$INSTALL_BIN"
+  rm -f "$tmp"
+
+  echo ">> 启动面板服务"
+  if is_systemd; then
+    systemctl enable --now ${SERVICE_NAME}.service 2>/dev/null || systemctl start ${SERVICE_NAME}.service 2>/dev/null || true
+  elif is_openwrt; then
+    /etc/init.d/${SERVICE_NAME} restart 2>/dev/null || true
+  else
+    echo ">> 未识别 init 系统，请手动重启: ${INSTALL_BIN} -config ${CONFIG_FILE}"
+  fi
+
+  # 等待进程拉起，未起来则回滚旧版本。
+  sleep 3
+  if proc_running; then
+    port="$(read_port)"
+    ipaddr="$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2; exit}')"
+    [ -z "${ipaddr:-}" ] && ipaddr="路由器IP"
+    ipaddr="${ipaddr%/*}"
+    echo ""
+    echo "✅ 更新完成，面板已重启"
+    echo "   访问地址: http://${ipaddr}:${port}"
+    echo "   配置目录: ${CONFIG_DIR}（已保留，未改动）"
+    echo "   旧版本备份: ${bak}"
+  else
+    echo "⚠️  新版本未能启动，正在回滚到旧版本..."
+    cp "$bak" "$INSTALL_BIN"
+    chmod 0755 "$INSTALL_BIN"
+    if is_systemd; then
+      systemctl start ${SERVICE_NAME}.service 2>/dev/null || true
+    elif is_openwrt; then
+      /etc/init.d/${SERVICE_NAME} restart 2>/dev/null || true
+    fi
+    echo "❌ 回滚完成，请查看日志排查: sh $0 logs"
+    return 1
+  fi
+}
+
 # ---------- 卸载 ----------
 
 do_uninstall() {
@@ -481,24 +562,26 @@ menu() {
     echo "      XBONE 路由器面板 管理菜单"
     echo "=========================================="
     echo "  1) 安装面板"
-    echo "  2) 卸载面板（保留配置）"
-    echo "  3) 彻底卸载（删除配置目录）"
-    echo "  4) 查看运行状态"
-    echo "  5) 查看日志"
-    echo "  6) 安装/修复内核"
+    echo "  2) 更新面板"
+    echo "  3) 卸载面板（保留配置）"
+    echo "  4) 彻底卸载（删除配置目录）"
+    echo "  5) 查看运行状态"
+    echo "  6) 查看日志"
+    echo "  7) 安装/修复内核"
     echo "  0) 退出"
     echo "------------------------------------------"
-    printf "请选择 [0-6]: "
+    printf "请选择 [0-7]: "
     read opt < /dev/tty || { echo ""; break; }
     case "$opt" in
       1) echo ""; do_install ;;
-      2) echo ""; do_uninstall 0 ;;
-      3) echo ""; do_uninstall 1 ;;
-      4) echo ""; do_status ;;
-      5) echo ""; do_logs ;;
-      6) echo ""; do_install_core ;;
+      2) echo ""; do_update ;;
+      3) echo ""; do_uninstall 0 ;;
+      4) echo ""; do_uninstall 1 ;;
+      5) echo ""; do_status ;;
+      6) echo ""; do_logs ;;
+      7) echo ""; do_install_core ;;
       0) echo "再见"; exit 0 ;;
-      *) echo "❌ 无效选择，请输入 0-6" ;;
+      *) echo "❌ 无效选择，请输入 0-7" ;;
     esac
     echo ""
     printf "按回车返回菜单..."; read _ < /dev/tty || true
@@ -512,6 +595,7 @@ PURGE=0
 for arg in "$@"; do
   case "$arg" in
     install)   ACTION="install" ;;
+    update)    ACTION="update" ;;
     uninstall) ACTION="uninstall" ;;
     status)    ACTION="status" ;;
     logs)      ACTION="logs" ;;
@@ -524,6 +608,7 @@ done
 
 case "$ACTION" in
   install)   need_root; do_install ;;
+  update)    need_root; do_update ;;
   uninstall) need_root; do_uninstall "$PURGE" ;;
   status)    do_status ;;
   logs)      do_logs ;;
