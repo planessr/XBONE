@@ -90,6 +90,10 @@ func (c *Client) Login(email, password string) (string, error) {
 	if err := json.Unmarshal(env.Data, &login); err != nil {
 		return "", fmt.Errorf("登录响应解析失败: %w", err)
 	}
+	// 后端后续接口认的鉴权凭证优先是 auth_data（可能已带 Bearer 前缀），缺省回退 token。
+	if login.AuthData != "" {
+		return login.AuthData, nil
+	}
 	if login.Token == "" {
 		return "", fmt.Errorf("登录失败：账号或密码错误")
 	}
@@ -677,7 +681,11 @@ func (c *Client) doJSON(method, path, token string, body any, out any) error {
 		req.Header.Set("User-Agent", c.ua)
 	}
 	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+		auth := token
+		if !strings.HasPrefix(auth, "Bearer ") {
+			auth = "Bearer " + auth
+		}
+		req.Header.Set("Authorization", auth)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")

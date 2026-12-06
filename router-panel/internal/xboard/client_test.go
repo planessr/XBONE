@@ -68,3 +68,61 @@ func TestDoJSON_BusinessFailReturnsMessage(t *testing.T) {
 		t.Errorf("错误信息应为后端提示，实际: %s", got)
 	}
 }
+
+func TestLogin_PrefersAuthData(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","message":"操作成功","data":{"token":"caf088","auth_data":"Bearer Uvk63"},"error":null}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL, "FlClash")
+	cred, err := c.Login("a@qq.com", "pw")
+	if err != nil {
+		t.Fatalf("登录失败: %v", err)
+	}
+	if cred != "Bearer Uvk63" {
+		t.Errorf("应优先返回 auth_data，实际: %q", cred)
+	}
+}
+
+func TestLogin_FallbackTokenWhenNoAuthData(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":{"token":"tok123"}}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL, "FlClash")
+	cred, err := c.Login("a@qq.com", "pw")
+	if err != nil {
+		t.Fatalf("登录失败: %v", err)
+	}
+	if cred != "tok123" {
+		t.Errorf("缺 auth_data 时应回退 token，实际: %q", cred)
+	}
+}
+
+func TestDoJSON_AuthHeaderToleratesBearerPrefix(t *testing.T) {
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":null}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL, "")
+
+	// 凭证已带 Bearer 前缀，不应重复拼接
+	_ = c.doJSON(http.MethodGet, "/x", "Bearer abc", nil, nil)
+	if gotAuth != "Bearer abc" {
+		t.Errorf("已带前缀时不应重复拼接 Bearer，实际: %q", gotAuth)
+	}
+
+	// 裸凭证应补上 Bearer 前缀
+	_ = c.doJSON(http.MethodGet, "/x", "abc", nil, nil)
+	if gotAuth != "Bearer abc" {
+		t.Errorf("裸凭证应补 Bearer，实际: %q", gotAuth)
+	}
+}
