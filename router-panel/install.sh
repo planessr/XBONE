@@ -28,6 +28,8 @@ CONFIG_FILE="${CONFIG_DIR}/panel.json"
 CORE_LOG="${CONFIG_DIR}/core.log"
 PORT="${PORT:-8088}"
 PANEL_PASSWORD="${PANEL_PASSWORD:-}"
+# GitHub 下载加速前缀，留空为官方直连；例如 GITHUB_PROXY=https://gh-proxy.com
+GITHUB_PROXY="${GITHUB_PROXY:-}"
 
 # ---------- 基础判断 ----------
 
@@ -45,6 +47,18 @@ need_root() {
     return 1
   fi
   return 0
+}
+
+# 可选走 GitHub 加速前缀；GITHUB_PROXY 为空时原样返回直连地址。
+proxy_url() {
+  url="$1"
+  case "$GITHUB_PROXY" in
+    "") printf '%s' "$url" ;;
+    *)
+      p="${GITHUB_PROXY%/}"
+      printf '%s/%s' "$p" "$url"
+      ;;
+  esac
 }
 
 # 从配置读取监听端口，读不到则回退默认
@@ -75,6 +89,7 @@ XBONE 路由器面板 管理脚本
   PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
   SKIP_CORE=1            跳过 mihomo 内核自动安装
   MIHOMO_VERSION=v1.19.34  指定内核版本
+  GITHUB_PROXY=https://gh-proxy.com  开启 GitHub 下载加速前缀
 EOF
 }
 
@@ -108,7 +123,7 @@ install_core() {
     return 0
   fi
   core_asset="mihomo-linux-${goarch}-${MIHOMO_VERSION}.gz"
-  core_url="https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${core_asset}"
+  core_url="$(proxy_url "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${core_asset}")"
   echo ">> 下载内核 ${core_asset}"
   gz="$(mktemp).gz"
   if command -v curl >/dev/null 2>&1; then
@@ -146,11 +161,12 @@ do_install() {
   # 2. 下载对应二进制
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
-  echo ">> 下载 ${BASE}/${asset}"
+  dl_url="$(proxy_url "${BASE}/${asset}")"
+  echo ">> 下载 ${dl_url}"
   if command -v curl >/dev/null 2>&1; then
-    curl -fSL --retry 3 -o "$tmp" "${BASE}/${asset}"
+    curl -fSL --retry 3 -o "$tmp" "$dl_url"
   elif command -v wget >/dev/null 2>&1; then
-    wget -O "$tmp" "${BASE}/${asset}"
+    wget -O "$tmp" "$dl_url"
   else
     echo "❌ 需要 curl 或 wget。"; return 1
   fi
