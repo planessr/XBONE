@@ -50,6 +50,36 @@ func TestTicketDetailUnmarshal_MessagesField(t *testing.T) {
 	}
 }
 
+func TestTrafficLog_FlexFloat64AcceptsStringAndNumber(t *testing.T) {
+	// 后端可能把倍率返回成字符串或纯数字，两种都应解析成功。
+	cases := []struct {
+		raw  string
+		want float64
+	}{
+		{`"1.5"`, 1.5},
+		{`2`, 2},
+		{`" "`, 0},
+	}
+	for _, c := range cases {
+		var e TrafficLogEntry
+		raw := []byte(`{"u":1,"d":2,"record_at":1,"server_rate":` + c.raw + `}`)
+		if err := json.Unmarshal(raw, &e); err != nil {
+			t.Fatalf("解析 %s 失败: %v", c.raw, err)
+		}
+		if e.ServerRate == nil || float64(*e.ServerRate) != c.want {
+			t.Errorf("server_rate 期望 %v，实际 %v", c.want, e.ServerRate)
+		}
+	}
+	// null 时指针字段保持 nil，不应报错。
+	var e TrafficLogEntry
+	if err := json.Unmarshal([]byte(`{"u":1,"d":2,"record_at":1,"server_rate":null}`), &e); err != nil {
+		t.Fatalf("null 解析失败: %v", err)
+	}
+	if e.ServerRate != nil {
+		t.Errorf("null 时期望 nil，实际 %v", e.ServerRate)
+	}
+}
+
 func TestDoJSON_BusinessFailReturnsMessage(t *testing.T) {
 	// HTTP 200 但 status=fail，应抛出后端 message 而不是静默成功。
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

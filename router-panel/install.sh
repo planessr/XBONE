@@ -138,6 +138,7 @@ do_install_core() {
   need_root || return 1
   detect_arch || return 1
   install_core
+  install_geo
 }
 
 # ---------- 安装 ----------
@@ -185,6 +186,27 @@ install_core() {
   fi
 }
 
+# 下载 GeoIP / GeoSite 数据库到配置目录；已存在且非空则跳过。
+# 内核 GEOIP 规则强依赖 geoip.metadb，缺失时会联网下载，直连 GitHub 容易超时 fatal。
+install_geo() {
+  mkdir -p "$CONFIG_DIR"
+  geo_base="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest"
+  if [ ! -s "${CONFIG_DIR}/geoip.metadb" ]; then
+    echo ">> 下载 GeoIP 数据库 geoip.metadb"
+    download_file "${geo_base}/geoip.metadb" "${CONFIG_DIR}/geoip.metadb" || \
+      echo "⚠️  geoip.metadb 下载失败，内核启动时可能再次尝试联网下载"
+  else
+    echo ">> GeoIP 数据库已存在: ${CONFIG_DIR}/geoip.metadb"
+  fi
+  if [ ! -s "${CONFIG_DIR}/geosite.dat" ]; then
+    echo ">> 下载 GeoSite 数据库 geosite.dat"
+    download_file "${geo_base}/geosite.dat" "${CONFIG_DIR}/geosite.dat" || \
+      echo "⚠️  geosite.dat 下载失败，规则匹配可能不完整"
+  else
+    echo ">> GeoSite 数据库已存在: ${CONFIG_DIR}/geosite.dat"
+  fi
+}
+
 do_install() {
   need_root || return 1
 
@@ -204,8 +226,9 @@ do_install() {
   chmod 0755 "$INSTALL_BIN"
   echo ">> 已安装到 $INSTALL_BIN"
 
-  # 3.5 下载安装 mihomo 内核
+  # 3.5 下载安装 mihomo 内核与 Geo 数据库
   install_core
+  install_geo
 
   # 4. 生成配置（已有配置则保留）
   mkdir -p "$CONFIG_DIR"

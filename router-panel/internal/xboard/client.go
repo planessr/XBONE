@@ -6,9 +6,45 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
+
+// FlexFloat64 兼容后端把同一数字字段返回成纯数字或字符串（如 "1.0"）两种形态。
+type FlexFloat64 float64
+
+// UnmarshalJSON 同时接受数字、数字字符串；空串或 null 记为 0。
+func (f *FlexFloat64) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		*f = 0
+		return nil
+	}
+	if data[0] != '"' {
+		var n float64
+		if err := json.Unmarshal(data, &n); err != nil {
+			return err
+		}
+		*f = FlexFloat64(n)
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(data, &str); err != nil {
+		return err
+	}
+	str = strings.TrimSpace(str)
+	if str == "" {
+		*f = 0
+		return nil
+	}
+	n, err := strconv.ParseFloat(str, 64)
+	if err != nil {
+		return err
+	}
+	*f = FlexFloat64(n)
+	return nil
+}
 
 // Client 对接 XBoard 面板后端的 HTTP 客户端。
 type Client struct {
@@ -120,7 +156,7 @@ type TrafficLogEntry struct {
 	U        int64  `json:"u"`
 	D        int64  `json:"d"`
 	RecordAt int64  `json:"record_at"`
-	ServerRate *float64 `json:"server_rate"`
+	ServerRate *FlexFloat64 `json:"server_rate"`
 }
 
 // Notice 公告条目。

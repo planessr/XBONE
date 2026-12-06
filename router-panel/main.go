@@ -36,6 +36,7 @@ func main() {
 	client := xboard.NewClient(cfg.PanelURL, cfg.SubscriptionUA)
 	coreCtl := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
 	store := core.NewStore(*cfg)
+	store.LoadPersisted()
 	coreMgr := core.NewManager(*cfg)
 	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
@@ -268,7 +269,7 @@ func main() {
 	})
 
 	mux.HandleFunc("/api/core/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"content": store.LastContent(), "file": store.ConfigFile()})
+		writeJSON(w, http.StatusOK, map[string]string{"content": store.ConfigContent(), "file": store.ConfigFile()})
 	})
 
 	// ---- 业务数据（流量明细 / 公告 / 工单 / 知识库）----
@@ -636,8 +637,8 @@ func main() {
 			return
 		}
 		// 重新渲染内核配置并热重载，使 TUN / DNS / 模式等改动即时生效。
-		if store.LastContent() != "" {
-			if err := store.SaveContent(store.LastContent()); err != nil {
+		if store.LastRaw() != "" {
+			if err := store.SaveContent(store.LastRaw()); err != nil {
 				log.Printf("重渲染内核配置失败: %v", err)
 			} else if coreCtl.Alive() {
 				if err := coreCtl.Reload(store.ConfigFile()); err != nil {
@@ -652,6 +653,12 @@ func main() {
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
 
+	// 启动即拉起内核一次；之后由保活循环在异常退出时自动拉起。
+	if coreMgr.ConfigExists() {
+		if err := coreMgr.Start(); err != nil {
+			log.Printf("内核首次启动失败: %v", err)
+		}
+	}
 	// 定时刷新订阅并热重载内核
 	go subscriptionRefreshLoop(*cfg, client, store, coreCtl)
 	// 内核进程保活：异常退出后自动拉起

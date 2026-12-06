@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/planessr/xbone-router-panel/internal/config"
@@ -12,10 +13,10 @@ import (
 
 // Store 管理订阅配置落盘与最近一次登录态，供定时刷新与内核重载使用。
 type Store struct {
-	cfg     config.Config
-	mu      sync.Mutex
-	lastToken string
-	lastContent string
+	cfg         config.Config
+	mu          sync.Mutex
+	lastToken   string
+	lastRaw     string // 最近一次原始订阅内容（未合并模板），用于重渲染内核配置
 }
 
 // NewStore 创建配置存储。
@@ -40,7 +41,28 @@ func (s *Store) Token() string {
 // ConfigFile 返回内核配置文件路径。
 func (s *Store) ConfigFile() string { return s.cfg.CoreConfigFile }
 
-// SaveContent 把订阅配置与基础模板合并后写入内核配置文件。
+// rawFile 返回原始订阅内容的持久化文件路径。
+func (s *Store) rawFile() string {
+	return filepath.Join(filepath.Dir(s.cfg.CoreConfigFile), "raw-subscription.yaml")
+}
+
+// LoadPersisted 启动时从磁盘回填原始订阅内容；raw 文件缺失时兜底读现有内核配置。
+// 这样面板进程重启后，保存 TUN / DNS 等设置仍能用持久化内容重渲染出完整配置。
+func (s *Store) LoadPersisted() {
+	if b, err := os.ReadFile(s.rawFile()); err == nil && strings.TrimSpace(string(b)) != "" {
+		s.mu.Lock()
+		s.lastRaw = string(b)
+		s.mu.Unlock()
+		return
+	}
+	if b, err := os.ReadFile(s.cfg.CoreConfigFile); err == nil && strings.TrimSpace(string(b)) != "" {
+		s.mu.Lock()
+		s.lastRaw = string(b)
+		s.mu.Unlock()
+	}
+}
+
+// SaveContent 把订阅配置与基础模板合并后写入内核配置文件，同时把原始订阅落盘持久化。
 func (s *Store) SaveContent(subscriptionYaml string) error {
 	rendered, err := Render(subscriptionYaml, s.cfg)
 	if err != nil {
@@ -53,17 +75,30 @@ func (s *Store) SaveContent(subscriptionYaml string) error {
 	if err := os.WriteFile(s.cfg.CoreConfigFile, rendered, 0o600); err != nil {
 		return err
 	}
+	// 原始订阅单独落盘，供进程重启后重渲染使用。
+	if strings.TrimSpace(subscriptionYaml) != "" {
+		_ = os.WriteFile(s.rawFile(), []byte(subscriptionYaml), 0o600)
+	}
 	s.mu.Lock()
-	s.lastContent = string(rendered)
+	s.lastRaw = subscriptionYaml
 	s.mu.Unlock()
 	return nil
 }
 
-// LastContent 返回最近一次落盘的配置内容。
-func (s *Store) LastContent() string {
+// LastRaw 返回最近一次持久化的原始订阅内容。
+func (s *Store) LastRaw() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.lastContent
+	return s.lastRaw
+}
+
+// ConfigContent 读取当前落盘的最终内核配置文件内容（供前端展示）。
+func (s *Store) ConfigContent() string {
+	b, err := os.ReadFile(s.cfg.CoreConfigFile)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // Refresh 用最近登录态重新拉取订阅、解密并落盘。
