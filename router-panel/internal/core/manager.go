@@ -1,10 +1,13 @@
 package core
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,6 +25,7 @@ type Manager struct {
 	cfg     config.Config
 	mu      sync.Mutex
 	cmd     *exec.Cmd
+	extPID  int // 系统中已存在的外部 mihomo 进程 PID（残留或被别处拉起），直接接管不重复启动
 	started bool
 	logFile *os.File
 	lastErr string
@@ -64,6 +68,15 @@ func (m *Manager) Start() error {
 	}
 	if _, err := os.Stat(m.cfg.CoreConfigFile); err != nil {
 		m.lastErr = "内核配置文件不存在: " + m.cfg.CoreConfigFile
+	}
+
+	// 系统中已有外部 mihomo 进程（上次残留或被别处拉起）时直接接管，
+	// 不再重复拉起新内核，避免两个进程抢 7890/9090 端口。
+	if pid := findCorePID(); pid != 0 {
+		m.extPID = pid
+		m.started = true
+		m.lastErr = ""
+		return nil
 	}
 
 	cmd := exec.Command(m.cfg.CoreBinary, "-d", m.cfg.CoreConfigDir, "-f", m.cfg.CoreConfigFile)
@@ -109,6 +122,12 @@ func (m *Manager) Stop() error {
 			return err
 		}
 	}
+	if m.extPID != 0 {
+		if p, err := os.FindProcess(m.extPID); err == nil {
+			_ = p.Kill()
+		}
+		m.extPID = 0
+	}
 	if m.logFile != nil {
 		_ = m.logFile.Close()
 		m.logFile = nil
@@ -121,7 +140,7 @@ func (m *Manager) Stop() error {
 func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.alreadyRunning()
+	return m.alreadyRunning() || pidAlive(m.extPID)
 }
 
 // LastError 返回最近一次内核启动/退出的错误信息。
@@ -146,6 +165,37 @@ func (m *Manager) BinaryExists() bool {
 func (m *Manager) alreadyRunning() bool {
 	return m.started && m.cmd != nil && m.cmd.Process != nil &&
 		(m.cmd.ProcessState == nil || !m.cmd.ProcessState.Exited())
+}
+
+// findCorePID 扫描 /proc，返回系统中正在运行的 mihomo 进程 PID；没有则返回 0。
+func findCorePID() int {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return 0
+	}
+	for _, e := range entries {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid))
+		if err != nil {
+			continue
+		}
+		if strings.TrimSpace(string(b)) == "mihomo" {
+			return pid
+		}
+	}
+	return 0
+}
+
+// pidAlive 判断指定 PID 的进程是否仍存在。
+func pidAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	_, err := os.Stat(fmt.Sprintf("/proc/%d", pid))
+	return err == nil
 }
 
 // watch 等待进程退出，退出后标记为未运行，并由后台协程按间隔自动重启。

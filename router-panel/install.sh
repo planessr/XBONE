@@ -298,6 +298,10 @@ start_service() {
   procd_set_param stderr 1
   procd_close_instance
 }
+stop_service() {
+  # 停止面板时一并收尾内核子进程，避免残留 mihomo 占用 7890/9090。
+  killall mihomo 2>/dev/null || true
+}
 EOF
     chmod +x /etc/init.d/${SERVICE_NAME}
     /etc/init.d/${SERVICE_NAME} enable
