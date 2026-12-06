@@ -198,10 +198,15 @@ func main() {
 			return
 		}
 		_ = store.SaveContent(res.Content)
-		// 订阅配置落盘后，控制器在线则热重载内核，使新节点/规则立即生效。
+		// 订阅配置落盘后：控制器在线则热重载内核；进程在跑但控制器未就绪则重启重载。
 		if coreCtl.Alive() {
 			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
 				log.Printf("订阅重载内核失败: %v", err)
+			}
+		} else if coreMgr.Running() && coreMgr.CanRestart() {
+			log.Printf("订阅落盘后控制器未就绪，重启内核以加载最新配置")
+			if err := coreMgr.Restart(); err != nil {
+				log.Printf("内核重启失败: %v", err)
 			}
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -657,6 +662,11 @@ func main() {
 				if err := coreCtl.Reload(store.ConfigFile()); err != nil {
 					log.Printf("内核重载失败: %v", err)
 				}
+			} else if coreMgr.Running() && coreMgr.CanRestart() {
+				log.Printf("设置保存后控制器未就绪，重启内核以加载最新配置")
+				if err := coreMgr.Restart(); err != nil {
+					log.Printf("内核重启失败: %v", err)
+				}
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": cfg.SettingsView()})
@@ -666,16 +676,18 @@ func main() {
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
 
-	// 启动即拉起内核一次；之后由保活循环在异常退出时自动拉起。
-	if coreMgr.ConfigExists() {
+	// 启动即拉起内核一次；之后由保活循环在异常退出或配置未生效时自动拉起/重启。
+	if coreMgr.ConfigReady() {
 		if err := coreMgr.Start(); err != nil {
 			log.Printf("内核首次启动失败: %v", err)
 		}
+	} else {
+		log.Printf("内核配置尚未就绪，待订阅落盘后由保活循环拉起")
 	}
 	// 定时刷新订阅并热重载内核
-	go subscriptionRefreshLoop(*cfg, client, store, coreCtl)
-	// 内核进程保活：异常退出后自动拉起
-	go coreKeepAliveLoop(coreMgr)
+	go subscriptionRefreshLoop(*cfg, client, store, coreCtl, coreMgr)
+	// 内核进程保活：异常退出后自动拉起；进程在跑但控制器未就绪则重启重载。
+	go coreKeepAliveLoop(coreMgr, coreCtl)
 
 	handler := authMiddleware(cfg, sessions, mux)
 	log.Printf("XBONE 路由器面板已启动: http://%s", cfg.Listen)
@@ -704,7 +716,7 @@ func authMiddleware(cfg *config.Config, sessions *auth.Manager, next http.Handle
 }
 
 // subscriptionRefreshLoop 周期性拉取最新订阅、落盘并通知内核重载。
-func subscriptionRefreshLoop(cfg config.Config, client *xboard.Client, store *core.Store, coreCtl *mihomo.Controller) {
+func subscriptionRefreshLoop(cfg config.Config, client *xboard.Client, store *core.Store, coreCtl *mihomo.Controller, mgr *core.Manager) {
 	interval := time.Duration(cfg.RefreshMinutes) * time.Minute
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -720,18 +732,32 @@ func subscriptionRefreshLoop(cfg config.Config, client *xboard.Client, store *co
 			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
 				log.Printf("内核重载失败: %v", err)
 			}
+		} else if mgr.Running() && mgr.CanRestart() {
+			log.Printf("定时刷新后控制器未就绪，重启内核以加载最新配置")
+			if err := mgr.Restart(); err != nil {
+				log.Printf("内核重启失败: %v", err)
+			}
 		}
 	}
 }
 
-// coreKeepAliveLoop 周期性检查内核进程，未运行则自动拉起。
-func coreKeepAliveLoop(mgr *core.Manager) {
+// coreKeepAliveLoop 周期性检查内核：未运行则拉起；进程在跑但控制器未就绪
+// （内核加载了旧/空配置、未打开 9090 控制口）则在冷却期过后重启重载。
+func coreKeepAliveLoop(mgr *core.Manager, ctl *mihomo.Controller) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for range ticker.C {
 		if !mgr.Running() {
 			if err := mgr.Start(); err != nil {
 				log.Printf("内核保活启动失败: %v", err)
+			}
+			continue
+		}
+		// 进程存活但控制口探不通：内核吃了残缺/旧配置，重启以最新 config.yaml 重载。
+		if !ctl.Alive() && mgr.CanRestart() {
+			log.Printf("内核进程存活但控制器未就绪，重启内核以重载最新配置")
+			if err := mgr.Restart(); err != nil {
+				log.Printf("内核重启失败: %v", err)
 			}
 		}
 	}

@@ -29,6 +29,7 @@ type Manager struct {
 	started bool
 	logFile *os.File
 	lastErr string
+	lastRestart time.Time // 最近一次主动重启时间，用于重启冷却，避免频繁拉起
 }
 
 // NewManager 创建内核进程管理器。
@@ -66,8 +67,11 @@ func (m *Manager) Start() error {
 		m.lastErr = "内核二进制不存在: " + m.cfg.CoreBinary
 		return os.ErrNotExist
 	}
-	if _, err := os.Stat(m.cfg.CoreConfigFile); err != nil {
-		m.lastErr = "内核配置文件不存在: " + m.cfg.CoreConfigFile
+	// 配置必须存在且非空才拉起；空/残缺配置会让内核吃初始默认配置，
+	// 不打开 external-controller 控制口，后续还不会自动重载。
+	if !m.ConfigReady() {
+		m.lastErr = "内核配置尚未就绪（等待订阅落盘生成完整配置）"
+		return os.ErrNotExist
 	}
 
 	// 系统中已有外部 mihomo 进程（上次残留或被别处拉起）时直接接管，
@@ -136,6 +140,24 @@ func (m *Manager) Stop() error {
 	return nil
 }
 
+// CanRestart 是否允许主动重启内核（30 秒冷却，避免反复拉起）。
+func (m *Manager) CanRestart() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return time.Since(m.lastRestart) > 30*time.Second
+}
+
+// Restart 停止当前内核进程后按最新配置重新拉起。
+// 用于进程在跑但控制器未就绪（加载了旧/空配置）的兜底场景。
+func (m *Manager) Restart() error {
+	_ = m.Stop()
+	time.Sleep(1 * time.Second)
+	m.mu.Lock()
+	m.lastRestart = time.Now()
+	m.mu.Unlock()
+	return m.Start()
+}
+
 // Running 内核进程是否在运行。
 func (m *Manager) Running() bool {
 	m.mu.Lock()
@@ -154,6 +176,12 @@ func (m *Manager) LastError() string {
 func (m *Manager) ConfigExists() bool {
 	_, err := os.Stat(m.cfg.CoreConfigFile)
 	return err == nil
+}
+
+// ConfigReady 内核配置是否已落盘且非空（空文件等同于未就绪）。
+func (m *Manager) ConfigReady() bool {
+	info, err := os.Stat(m.cfg.CoreConfigFile)
+	return err == nil && info.Size() > 0
 }
 
 // BinaryExists 内核二进制是否存在。
