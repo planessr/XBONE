@@ -300,20 +300,6 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"list": list})
 	})
 
-	mux.HandleFunc("/api/tickets", func(w http.ResponseWriter, r *http.Request) {
-		token := r.Header.Get("X-Token")
-		if token == "" {
-			writeErr(w, http.StatusUnauthorized, "未登录")
-			return
-		}
-		list, err := client.Tickets(token)
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"list": list})
-	})
-
 	mux.HandleFunc("/api/knowledge", func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Token")
 		if token == "" {
