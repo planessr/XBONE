@@ -209,7 +209,10 @@ class Build {
       }
     });
     final exitCode = await process.exitCode;
-    if (exitCode != 0 && name != null) throw "$name error";
+    if (exitCode != 0) {
+      final label = name ?? executable.first;
+      throw "$label error (exit $exitCode): ${executable.join(' ')}";
+    }
   }
 
   static Future<String> calcSha256(String filePath) async {
@@ -460,6 +463,7 @@ class BuildCommand extends Command {
 
   _getMacosDependencies() async {
     await Build.exec(
+      name: "install appdmg",
       Build.getExecutable("npm install -g appdmg"),
     );
   }

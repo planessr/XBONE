@@ -201,6 +201,12 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
+      # appdmg 及其原生依赖（fs-xattr / macos-alias）是老包，固定 node 22 LTS，
+      # 避免 runner 自带 node 24 触发 node-gyp 源码编译并拉取头文件失败。
+      - name: Setup Node.js (appdmg DMG packager)
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
       - name: Flutter Pub Get
         run: flutter pub get
       - name: Cache CocoaPods
