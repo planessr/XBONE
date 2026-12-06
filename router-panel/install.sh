@@ -21,6 +21,8 @@ BASE="https://github.com/${REPO}/releases/download/latest"
 BIN_NAME="xbone-panel"
 SERVICE_NAME="xbone-panel"
 INSTALL_BIN="/usr/local/bin/${BIN_NAME}"
+CORE_BIN="/usr/local/bin/mihomo"
+MIHOMO_VERSION="${MIHOMO_VERSION:-v1.19.34}"
 CONFIG_DIR="/etc/xbone-panel"
 CONFIG_FILE="${CONFIG_DIR}/panel.json"
 CORE_LOG="${CONFIG_DIR}/core.log"
@@ -66,19 +68,26 @@ XBONE 路由器面板 管理脚本
   sh install.sh uninstall --purge 彻底卸载（连配置目录一起删除）
   sh install.sh status           查看运行状态
   sh install.sh logs            查看日志
+  sh install.sh core            安装/修复 mihomo 内核
   sh install.sh -h               显示本帮助
 
 安装可选环境变量：
   PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
+  SKIP_CORE=1            跳过 mihomo 内核自动安装
+  MIHOMO_VERSION=v1.19.34  指定内核版本
 EOF
+}
+
+do_install_core() {
+  need_root || return 1
+  detect_arch || return 1
+  install_core
 }
 
 # ---------- 安装 ----------
 
-do_install() {
-  need_root || return 1
-
-  # 1. 架构探测
+# 探测架构，结果写入 goarch
+detect_arch() {
   arch="$(uname -m)"
   case "$arch" in
     x86_64|amd64)  goarch="amd64" ;;
@@ -86,6 +95,51 @@ do_install() {
     armv7l|armv7)  goarch="armv7" ;;
     *) echo "❌ 不支持的架构: $arch"; return 1 ;;
   esac
+}
+
+# 下载并安装 mihomo 内核；goarch 由 detect_arch 探测。SKIP_CORE=1 可跳过。
+install_core() {
+  if [ "${SKIP_CORE:-0}" = "1" ]; then
+    echo ">> 跳过内核安装（SKIP_CORE=1）"
+    return 0
+  fi
+  if [ -x "$CORE_BIN" ]; then
+    echo ">> 内核已存在: $CORE_BIN（如需更换请先删除）"
+    return 0
+  fi
+  core_asset="mihomo-linux-${goarch}-${MIHOMO_VERSION}.gz"
+  core_url="https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${core_asset}"
+  echo ">> 下载内核 ${core_asset}"
+  gz="$(mktemp).gz"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fSL --retry 3 -o "$gz" "$core_url" || { echo "❌ 内核下载失败，请检查网络后重试"; rm -f "$gz"; return 1; }
+  elif command -v wget >/dev/null 2>&1; then
+    wget -O "$gz" "$core_url" || { echo "❌ 内核下载失败，请检查网络后重试"; rm -f "$gz"; return 1; }
+  else
+    echo "❌ 需要 curl 或 wget。"; rm -f "$gz"; return 1
+  fi
+  mkdir -p "$(dirname "$CORE_BIN")"
+  if command -v gzip >/dev/null 2>&1; then
+    gzip -dc "$gz" > "$CORE_BIN"
+  elif command -v gunzip >/dev/null 2>&1; then
+    gunzip -c "$gz" > "$CORE_BIN"
+  else
+    echo "❌ 缺少 gzip 解压工具。"; rm -f "$gz" "$CORE_BIN"; return 1
+  fi
+  rm -f "$gz"
+  chmod 0755 "$CORE_BIN"
+  if "$CORE_BIN" -v >/dev/null 2>&1; then
+    echo ">> 内核已安装: $CORE_BIN"
+  else
+    echo "⚠️  内核二进制校验未通过，请确认架构 ${goarch} 与路由器匹配"
+  fi
+}
+
+do_install() {
+  need_root || return 1
+
+  # 1. 架构探测
+  detect_arch || return 1
   asset="xbone-panel-linux-${goarch}"
   echo ">> 架构 $arch -> $asset"
 
@@ -106,6 +160,9 @@ do_install() {
   cp "$tmp" "$INSTALL_BIN"
   chmod 0755 "$INSTALL_BIN"
   echo ">> 已安装到 $INSTALL_BIN"
+
+  # 3.5 下载安装 mihomo 内核
+  install_core
 
   # 4. 生成配置（已有配置则保留）
   mkdir -p "$CONFIG_DIR"
@@ -289,6 +346,20 @@ do_status() {
   fi
   echo ""
 
+  # 内核
+  echo "[内核 mihomo]"
+  if [ -x "$CORE_BIN" ]; then
+    echo "  ✅ 内核二进制: $CORE_BIN"
+  else
+    echo "  ❌ 内核二进制未安装: $CORE_BIN"
+  fi
+  if ps w 2>/dev/null | grep -v grep | grep -q "$CORE_BIN"; then
+    echo "  ✅ 内核进程正在运行"
+  else
+    echo "  ❌ 内核进程未运行"
+  fi
+  echo ""
+
   # 健康自检
   echo "[健康自检]"
   body=""
@@ -337,9 +408,10 @@ menu() {
     echo "  3) 彻底卸载（删除配置目录）"
     echo "  4) 查看运行状态"
     echo "  5) 查看日志"
+    echo "  6) 安装/修复内核"
     echo "  0) 退出"
     echo "------------------------------------------"
-    printf "请选择 [0-5]: "
+    printf "请选择 [0-6]: "
     read opt || { echo ""; break; }
     case "$opt" in
       1) echo ""; do_install ;;
@@ -347,8 +419,9 @@ menu() {
       3) echo ""; do_uninstall 1 ;;
       4) echo ""; do_status ;;
       5) echo ""; do_logs ;;
+      6) echo ""; do_install_core ;;
       0) echo "再见"; exit 0 ;;
-      *) echo "❌ 无效选择，请输入 0-5" ;;
+      *) echo "❌ 无效选择，请输入 0-6" ;;
     esac
     echo ""
     printf "按回车返回菜单..."; read _ || true
@@ -365,6 +438,7 @@ for arg in "$@"; do
     uninstall) ACTION="uninstall" ;;
     status)    ACTION="status" ;;
     logs)      ACTION="logs" ;;
+    core)      ACTION="core" ;;
     --purge)   PURGE=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "未知选项: $arg"; usage; exit 1 ;;
@@ -376,6 +450,7 @@ case "$ACTION" in
   uninstall) need_root; do_uninstall "$PURGE" ;;
   status)    do_status ;;
   logs)      do_logs ;;
+  core)      need_root; do_install_core ;;
   "")
     # 无参数：进入菜单；管道运行（stdin 非终端）时提示先下载
     if ! [ -t 0 ]; then

@@ -34,11 +34,17 @@ type Version struct {
 
 // Proxy 单个代理/分组。
 type Proxy struct {
-	Name   string   `json:"name"`
-	Type   string   `json:"type"`
-	Now    string   `json:"now"`
-	All    []string `json:"all"`
-	UDPMode bool    `json:"udp"`
+	Name    string   `json:"name"`
+	Type    string   `json:"type"`
+	Now     string   `json:"now"`
+	All     []string `json:"all"`
+	UDPMode bool     `json:"udp"`
+}
+
+// NodeInfo 普通节点的类型与最近延迟（毫秒）。
+type NodeInfo struct {
+	Type  string `json:"type"`
+	Delay int    `json:"delay"`
 }
 
 // Version 查询内核版本。
@@ -50,24 +56,33 @@ func (c *Controller) Version() (*Version, error) {
 	return &v, nil
 }
 
-// Proxies 拉取全部分组与节点。
-func (c *Controller) Proxies() ([]Proxy, error) {
+// Proxies 拉取全部分组与节点，返回分组列表与节点详情映射。
+func (c *Controller) Proxies() ([]Proxy, map[string]NodeInfo, error) {
 	var resp struct {
 		Proxies map[string]struct {
-			Type    string   `json:"type"`
-			Now     string   `json:"now"`
+			Type    string `json:"type"`
+			Now     string `json:"now"`
 			All     []string `json:"all"`
-			UDPMode bool     `json:"udp"`
+			UDPMode bool `json:"udp"`
+			History []struct {
+				Delay int `json:"delay"`
+			} `json:"history"`
 		} `json:"proxies"`
 	}
 	if err := c.do(http.MethodGet, "/proxies", nil, &resp); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]Proxy, 0, len(resp.Proxies))
+	nodes := make(map[string]NodeInfo, len(resp.Proxies))
 	for name, p := range resp.Proxies {
+		delay := 0
+		if n := len(p.History); n > 0 {
+			delay = p.History[n-1].Delay
+		}
+		nodes[name] = NodeInfo{Type: p.Type, Delay: delay}
 		out = append(out, Proxy{Name: name, Type: p.Type, Now: p.Now, All: p.All, UDPMode: p.UDPMode})
 	}
-	return out, nil
+	return out, nodes, nil
 }
 
 // Delay 测试节点延迟（毫秒）。

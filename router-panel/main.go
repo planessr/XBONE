@@ -215,12 +215,12 @@ func main() {
 	})
 
 	mux.HandleFunc("/api/core/proxies", func(w http.ResponseWriter, r *http.Request) {
-		proxies, err := coreCtl.Proxies()
+		proxies, nodes, err := coreCtl.Proxies()
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"proxies": proxies})
+		writeJSON(w, http.StatusOK, map[string]any{"proxies": proxies, "nodes": nodes})
 	})
 
 	mux.HandleFunc("/api/core/proxies/delay", func(w http.ResponseWriter, r *http.Request) {

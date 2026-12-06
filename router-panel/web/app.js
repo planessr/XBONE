@@ -151,43 +151,77 @@ async function loadCore() {
   try {
     await api('/api/core/version');
     const proxies = await api('/api/core/proxies');
-    renderProxies(proxies.proxies || []);
+    renderProxies(proxies.proxies || [], proxies.nodes || {});
   } catch (e) {
     if (!alive) $('proxies').innerHTML = `<p class="error">${e.message}</p>`;
   }
 }
 
-function renderProxies(proxies) {
-  const groups = proxies.filter(p => p.all && p.all.length > 0);
-  if (!groups.length) { $('proxies').innerHTML = '<p>暂无可切换分组</p>'; return; }
-  $('proxies').innerHTML = groups.map(g => `
-    <div class="proxy-group">
-      <div class="g-head"><strong>${g.name}</strong><span class="muted">当前：${g.now || '-'}</span></div>
-      <div class="proxy-list">
-        ${g.all.map(name => `
-          <button class="proxy-chip ${name === g.now ? 'active' : ''}" data-group="${g.name}" data-name="${name}">
-            ${name}<span class="delay" data-delay="${name}"></span>
-          </button>`).join('')}
-      </div>
-    </div>`).join('');
+function delayClass(d) {
+  if (!d || d <= 0) return 'idle';
+  if (d <= 100) return 'good';
+  if (d <= 200) return 'warn';
+  return 'bad';
+}
 
-  document.querySelectorAll('.proxy-chip').forEach(chip => {
-    chip.onclick = async () => {
-      const group = chip.dataset.group, name = chip.dataset.name;
+function renderProxies(proxies, nodes) {
+  const groups = proxies.filter(p => p.all && p.all.length > 0);
+  if (!groups.length) {
+    $('proxies').innerHTML = '<p class="muted">暂无可切换分组，请先安装并启动内核</p>';
+    return;
+  }
+  $('proxies').innerHTML = groups.map(g => {
+    const cards = g.all.map(name => {
+      const n = nodes[name] || {};
+      const delay = n.delay || 0;
+      const selected = name === g.now;
+      const cls = ['proxy-card', selected ? 'selected' : '', delayClass(delay)].join(' ');
+      const delayHtml = delay > 0
+        ? `<span class="p-delay ${delayClass(delay)}">${delay} ms</span>`
+        : `<span class="p-delay idle" title="点击测延迟">⚡</span>`;
+      return `
+        <div class="${cls}" data-group="${escapeHtml(g.name)}" data-name="${escapeHtml(name)}">
+          ${selected ? '<span class="p-check">✓</span>' : ''}
+          <div class="p-name">${escapeHtml(name)}</div>
+          <div class="p-meta">
+            <span class="p-type">${escapeHtml(n.type || g.type || '')}</span>
+            ${delayHtml}
+          </div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="proxy-group">
+        <div class="g-head">
+          <div class="g-title"><strong>${escapeHtml(g.name)}</strong><span class="g-type">${escapeHtml(g.type || '')}</span></div>
+          <span class="g-now muted">当前：${escapeHtml(g.now || '-')}</span>
+        </div>
+        <div class="proxy-grid">${cards}</div>
+      </div>`;
+  }).join('');
+
+  document.querySelectorAll('.proxy-card').forEach(card => {
+    card.onclick = async () => {
+      const group = card.dataset.group, name = card.dataset.name;
       try {
         await api('/api/core/proxies/switch', 'POST', { group, name });
         loadCore();
       } catch (e) { alert(e.message); }
     };
-    chip.querySelector('.delay').onclick = async (ev) => {
+    const delayEl = card.querySelector('.p-delay');
+    if (delayEl) delayEl.onclick = async (ev) => {
       ev.stopPropagation();
-      const name = chip.dataset.name;
-      const el = chip.querySelector('.delay');
-      el.textContent = ' 测试中…';
+      const name = card.dataset.name;
+      delayEl.className = 'p-delay testing';
+      delayEl.textContent = '…';
       try {
         const r = await api('/api/core/proxies/delay', 'POST', { name });
-        el.textContent = ` ${r.delay}ms`;
-      } catch (e) { el.textContent = ' 超时'; }
+        const d = r.delay || 0;
+        delayEl.className = 'p-delay ' + delayClass(d);
+        delayEl.textContent = d > 0 ? `${d} ms` : '超时';
+      } catch (e) {
+        delayEl.className = 'p-delay bad';
+        delayEl.textContent = '超时';
+      }
     };
   });
 }
