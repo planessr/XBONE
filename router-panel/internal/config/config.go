@@ -36,6 +36,7 @@ type Config struct {
 	Mode        string   `json:"mode"`
 	LogLevel    string   `json:"log_level"`
 	EnableTun   bool     `json:"enable_tun"`
+	TunStack    string   `json:"tun_stack"`
 	DnsEnabled  bool     `json:"dns_enabled"`
 	DnsNameservers []string `json:"dns_nameservers"`
 	FakeIPRange string   `json:"fake_ip_range"`
@@ -66,6 +67,7 @@ func Default() Config {
 		Mode:            "rule",
 		LogLevel:        "info",
 		EnableTun:       false,
+		TunStack:        "system",
 		DnsEnabled:      true,
 		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
 		FakeIPRange:     "198.18.0.1/16",
@@ -98,6 +100,9 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.RefreshMinutes <= 0 {
 		cfg.RefreshMinutes = 60
+	}
+	if cfg.TunStack == "" {
+		cfg.TunStack = "system"
 	}
 	return cfg, nil
 }

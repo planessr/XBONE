@@ -77,7 +77,7 @@ func buildTemplate(cfg config.Config) map[string]any {
 	if cfg.EnableTun {
 		tpl["tun"] = map[string]any{
 			"enable":                true,
-			"stack":                 "mixed",
+			"stack":                 cfg.TunStack,
 			"device":                "tun0",
 			"mtu":                   9000,
 			"dns-hijack":            []string{"any:53"},
