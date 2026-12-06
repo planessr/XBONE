@@ -26,7 +26,7 @@ rules:
 		t.Errorf("订阅的 mixed-port 被模板覆盖:\n%s", str)
 	}
 	// 模板补缺：控制器、DNS、模式
-	for _, want := range []string{"external-controller: 127.0.0.1:9090", "mode: rule", "enhanced-mode: fake-ip"} {
+	for _, want := range []string{"external-controller: 127.0.0.1:9090", "mode: rule", "enhanced-mode: fake-ip", "proxy-server-nameserver"} {
 		if !contains(str, want) {
 			t.Errorf("缺少模板项 %q:\n%s", want, str)
 		}

@@ -69,6 +69,9 @@ func buildTemplate(cfg config.Config) map[string]any {
 			"fake-ip-range":   cfg.FakeIPRange,
 			"default-nameserver": []string{"223.5.5.5", "119.29.29.29"},
 			"nameserver":      cfg.DnsNameservers,
+			// 节点 server 域名专用解析：走可靠明文 DNS，避免订阅 DoH 在路由器出口
+			// 不通时域名型节点解析不到地址（IP 型节点不经过 DNS 故不受影响）。
+			"proxy-server-nameserver": cfg.DnsNameservers,
 		},
 	}
 	if cfg.EnableTun {
