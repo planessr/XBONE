@@ -11,7 +11,7 @@
     "xboard_subscription_key",
     "xboard_default_encrypt_key"
   ],
-  "subscription_ua": "FlClash",
+  "subscription_ua": "clash-verge",
   "mihomo_controller": "127.0.0.1:9090",
   "mihomo_secret": "",
   "core_binary": "/usr/local/bin/mihomo",

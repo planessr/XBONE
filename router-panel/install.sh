@@ -244,7 +244,7 @@ do_install() {
   "session_ttl_minutes": 1440,
   "panel_url": "https://gly.xbone.fyi",
   "decrypt_key": "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",
-  "subscription_ua": "FlClash",
+  "subscription_ua": "clash-verge",
   "mihomo_controller": "127.0.0.1:9090",
   "mihomo_secret": "",
   "core_binary": "/usr/local/bin/mihomo",

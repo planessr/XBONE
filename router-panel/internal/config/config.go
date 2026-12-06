@@ -6,6 +6,10 @@ import (
 	"strings"
 )
 
+// 标准订阅 UA：与桌面/手机客户端保持一致的 Clash Meta 标识，避免订阅后端按小众 UA
+// 兜底返回另一份客户端格式，导致节点字段/线路与其他客户端不一致。
+const DefaultSubscriptionUA = "clash-verge"
+
 // Config 路由器网页后台配置。配置文件为 JSON，缺省字段走默认值。
 type Config struct {
 	Listen          string   `json:"listen"`
@@ -49,7 +53,7 @@ func Default() Config {
 		PanelURL:        "https://gly.xbone.fyi",
 		DecryptKey:      "oTVO8JCfmnzCBnLGdX4zXtpLRTJVaVFO",
 		FallbackKeys:    []string{"xboard_default_key_2024", "xboard_encrypt_key_2024", "xboard_subscription_key", "xboard_default_encrypt_key"},
-		SubscriptionUA:  "FlClash",
+		SubscriptionUA:  DefaultSubscriptionUA,
 		MihomoController: "127.0.0.1:9090",
 		MihomoSecret:    "",
 		CoreBinary:      "/usr/local/bin/mihomo",
@@ -81,6 +85,10 @@ func Load(path string) (Config, error) {
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return cfg, err
+	}
+	// 迁移旧版订阅 UA：空值或旧默认 FlClash 统一回退到标准 Clash Meta 标识。
+	if cfg.SubscriptionUA == "" || cfg.SubscriptionUA == "FlClash" {
+		cfg.SubscriptionUA = DefaultSubscriptionUA
 	}
 	if len(cfg.FallbackKeys) == 0 {
 		cfg.FallbackKeys = Default().FallbackKeys

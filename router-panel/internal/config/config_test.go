@@ -1,6 +1,32 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestLoadUAMigration(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "panel.json")
+
+	// 旧版落盘的 FlClash UA 应被迁移为标准标识。
+	os.WriteFile(path, []byte(`{"subscription_ua":"FlClash"}`), 0644)
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SubscriptionUA != DefaultSubscriptionUA {
+		t.Errorf("旧 FlClash UA 未迁移: %s", c.SubscriptionUA)
+	}
+
+	// 空 UA 也回退到默认值。
+	os.WriteFile(path, []byte(`{"subscription_ua":""}`), 0644)
+	c, _ = Load(path)
+	if c.SubscriptionUA != DefaultSubscriptionUA {
+		t.Errorf("空 UA 未回退: %s", c.SubscriptionUA)
+	}
+}
 
 func TestApplySettings(t *testing.T) {
 	c := Default()
