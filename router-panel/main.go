@@ -198,6 +198,12 @@ func main() {
 			return
 		}
 		_ = store.SaveContent(res.Content)
+		// 订阅配置落盘后，控制器在线则热重载内核，使新节点/规则立即生效。
+		if coreCtl.Alive() {
+			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
+				log.Printf("订阅重载内核失败: %v", err)
+			}
+		}
 		writeJSON(w, http.StatusOK, res)
 	})
 

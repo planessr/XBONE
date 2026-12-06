@@ -171,6 +171,13 @@ async function loadSubscription() {
   $('subPreview').textContent = data.content || '无内容';
 }
 
+// 进主页后后台自动获取一次订阅；失败不阻断界面，留待手动获取重试。
+function autoFetchSubscription() {
+  loadSubscription().catch((e) => {
+    console.warn('自动获取订阅失败:', e.message);
+  });
+}
+
 async function loadCore() {
   const status = $('coreStatus');
   let procRunning = false, alive = false;
@@ -731,8 +738,12 @@ $('loginForm').onsubmit = async (e) => {
   try {
     const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
     localStorage.setItem(TOKEN_KEY, data.token);
-    await loadMe(); await loadSubscription(); await loadCore(); loadBusiness();
+    // 登录认证完成即进入主页，不在登录阶段拉取订阅；订阅进主页后后台自动获取一次。
     showView('home');
+    loadMe().catch(() => {});
+    loadCore();
+    loadBusiness();
+    autoFetchSubscription();
   } catch (err) {
     $('loginError').textContent = err.message;
     $('loginError').classList.remove('hidden');
@@ -744,7 +755,15 @@ $('logoutBtn').onclick = () => {
   showView('login');
 };
 
-$('refreshSub').onclick = loadSubscription;
+// 手动获取订阅：拉取并落盘后，刷新账号用量与内核节点；失败给出提示。
+$('refreshSub').onclick = async () => {
+  try {
+    await loadSubscription();
+    await Promise.allSettled([loadMe(), loadCore()]);
+  } catch (e) {
+    alert('获取订阅失败：' + e.message);
+  }
+};
 $('refreshTraffic').onclick = loadTraffic;
 
 // 代理模式 Chip 切换（规则 / 全局 / 直连）
@@ -761,7 +780,7 @@ $('tunChip').onclick = async () => {
 // 节点横条 → 滚动到节点列表
 $('nodeSwitch').onclick = () => $('proxies').scrollIntoView({ behavior: 'smooth' });
 // 用量卡刷新
-$('usageRefresh').onclick = () => { loadMe(); loadSubscription(); loadCore(); };
+$('usageRefresh').onclick = () => { loadMe().catch(() => {}); loadCore(); loadSubscription().catch(() => {}); };
 // 顶栏入口
 $('topShopBtn').onclick = () => switchTab('shop');
 $('topSupportBtn').onclick = () => {
@@ -854,16 +873,17 @@ $('reloadCore').onclick = async () => {
 };
 
 async function enterApp() {
-  if (token()) {
-    try {
-      await loadMe(); await loadSubscription(); await loadCore(); loadBusiness();
-      showView('home');
-    } catch {
-      showView('login');
-    }
-  } else {
+  if (!token()) { showView('login'); return; }
+  try {
+    await loadMe(); // 账号/套餐信息；失败视为登录态失效，回登录页
+  } catch {
     showView('login');
+    return;
   }
+  showView('home');
+  loadCore();
+  loadBusiness();
+  autoFetchSubscription(); // 进主页后后台自动获取一次订阅，失败不阻断
 }
 
 // 启动：先确认是否需要面板口令
