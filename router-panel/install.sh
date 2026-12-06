@@ -28,7 +28,8 @@ CONFIG_FILE="${CONFIG_DIR}/panel.json"
 CORE_LOG="${CONFIG_DIR}/core.log"
 PORT="${PORT:-8088}"
 PANEL_PASSWORD="${PANEL_PASSWORD:-}"
-# GitHub 下载加速前缀，留空为官方直连；例如 GITHUB_PROXY=https://gh-proxy.com
+# GitHub 下载加速：默认先走内置加速源、失败自动换源、最后回退官方直连。
+# GITHUB_PROXY 可强制指定单一前缀；PROXY_FALLBACK 可覆盖内置候选列表。
 GITHUB_PROXY="${GITHUB_PROXY:-}"
 
 # ---------- 基础判断 ----------
@@ -49,16 +50,55 @@ need_root() {
   return 0
 }
 
-# 可选走 GitHub 加速前缀；GITHUB_PROXY 为空时原样返回直连地址。
+# 内置 GitHub 加速源（按优先级）；GITHUB_PROXY 可强制指定前缀。
+PROXY_FALLBACK="${PROXY_FALLBACK:-https://gh-proxy.com https://gh-proxy.net}"
+
+# 用指定前缀拼接 GitHub 地址
+proxy_url_with() {
+  prefix="$1"; url="$2"
+  p="${prefix%/}"
+  printf '%s/%s' "$p" "$url"
+}
+
+# 兼容旧调用：仅按 GITHUB_PROXY 拼前缀
 proxy_url() {
   url="$1"
   case "$GITHUB_PROXY" in
     "") printf '%s' "$url" ;;
-    *)
-      p="${GITHUB_PROXY%/}"
-      printf '%s/%s' "$p" "$url"
-      ;;
+    *) proxy_url_with "$GITHUB_PROXY" "$url" ;;
   esac
+}
+
+# 输出下载候选地址：强制代理 -> 内置代理源 -> 官方直连（每行一个）
+candidate_urls() {
+  url="$1"
+  if [ -n "$GITHUB_PROXY" ]; then
+    proxy_url_with "$GITHUB_PROXY" "$url"; echo
+    return
+  fi
+  for p in $PROXY_FALLBACK; do
+    proxy_url_with "$p" "$url"; echo
+  done
+  printf '%s\n' "$url"
+}
+
+# 下载文件到 $2，依次尝试候选源；成功返回 0。
+download_file() {
+  url="$1"; out="$2"
+  first=1
+  for u in $(candidate_urls "$url"); do
+    if [ "$first" -eq 1 ]; then first=0; else echo ">> 切换下载源重试"; fi
+    echo ">> 下载: $u"
+    if command -v curl >/dev/null 2>&1; then
+      if curl -fSL --connect-timeout 8 --retry 1 -o "$out" "$u"; then return 0; fi
+    elif command -v wget >/dev/null 2>&1; then
+      if wget --timeout=8 -O "$out" "$u"; then return 0; fi
+    else
+      echo "❌ 需要 curl 或 wget。"; return 1
+    fi
+  done
+  echo "❌ 所有下载源均失败，请检查网络后重试"
+  return 1
 }
 
 # 从配置读取监听端口，读不到则回退默认
@@ -89,7 +129,8 @@ XBONE 路由器面板 管理脚本
   PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
   SKIP_CORE=1            跳过 mihomo 内核自动安装
   MIHOMO_VERSION=v1.19.34  指定内核版本
-  GITHUB_PROXY=https://gh-proxy.com  开启 GitHub 下载加速前缀
+  GITHUB_PROXY=https://gh-proxy.com  强制指定单一加速前缀（默认自动换源）
+  PROXY_FALLBACK="https://gh-proxy.com https://gh-proxy.net"  自定义加速候选
 EOF
 }
 
@@ -123,16 +164,10 @@ install_core() {
     return 0
   fi
   core_asset="mihomo-linux-${goarch}-${MIHOMO_VERSION}.gz"
-  core_url="$(proxy_url "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${core_asset}")"
+  core_raw="https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/${core_asset}"
   echo ">> 下载内核 ${core_asset}"
   gz="$(mktemp).gz"
-  if command -v curl >/dev/null 2>&1; then
-    curl -fSL --retry 3 -o "$gz" "$core_url" || { echo "❌ 内核下载失败，请检查网络后重试"; rm -f "$gz"; return 1; }
-  elif command -v wget >/dev/null 2>&1; then
-    wget -O "$gz" "$core_url" || { echo "❌ 内核下载失败，请检查网络后重试"; rm -f "$gz"; return 1; }
-  else
-    echo "❌ 需要 curl 或 wget。"; rm -f "$gz"; return 1
-  fi
+  download_file "$core_raw" "$gz" || { echo "❌ 内核下载失败，请检查网络后重试"; rm -f "$gz"; return 1; }
   mkdir -p "$(dirname "$CORE_BIN")"
   if command -v gzip >/dev/null 2>&1; then
     gzip -dc "$gz" > "$CORE_BIN"
@@ -161,15 +196,7 @@ do_install() {
   # 2. 下载对应二进制
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
-  dl_url="$(proxy_url "${BASE}/${asset}")"
-  echo ">> 下载 ${dl_url}"
-  if command -v curl >/dev/null 2>&1; then
-    curl -fSL --retry 3 -o "$tmp" "$dl_url"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -O "$tmp" "$dl_url"
-  else
-    echo "❌ 需要 curl 或 wget。"; return 1
-  fi
+  download_file "${BASE}/${asset}" "$tmp" || return 1
 
   # 3. 安装二进制
   mkdir -p "$(dirname "$INSTALL_BIN")"
