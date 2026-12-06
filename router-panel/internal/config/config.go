@@ -58,7 +58,7 @@ func Default() Config {
 		CoreGeoDir:      "/etc/xbone-panel",
 		RefreshMinutes:  60,
 		MixedPort:       7890,
-		AllowLan:        false,
+		AllowLan:        true,
 		Mode:            "rule",
 		LogLevel:        "info",
 		EnableTun:       false,

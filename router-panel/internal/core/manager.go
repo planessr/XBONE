@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/planessr/xbone-router-panel/internal/config"
 )
@@ -147,7 +148,7 @@ func (m *Manager) alreadyRunning() bool {
 		(m.cmd.ProcessState == nil || !m.cmd.ProcessState.Exited())
 }
 
-// watch 等待进程退出，退出后标记为未运行，由保活循环决定是否重启。
+// watch 等待进程退出，退出后标记为未运行，并由后台协程按间隔自动重启。
 func (m *Manager) watch() {
 	err := m.cmd.Wait()
 	m.mu.Lock()
@@ -160,4 +161,10 @@ func (m *Manager) watch() {
 		m.logFile = nil
 	}
 	m.mu.Unlock()
+
+	// 内核异常退出后 5 秒自动拉起；Start 内部会做已运行检查，避免重复进程。
+	go func() {
+		time.Sleep(5 * time.Second)
+		_ = m.Start()
+	}()
 }
