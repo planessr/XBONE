@@ -185,8 +185,69 @@ button { cursor: pointer; border: 0; border-radius: var(--radius); padding: 11px
 .node-lat.bad { color: var(--error); }
 .node-lat.idle { color: var(--text-2); }
 .node-switch {
-  background: var(--primary); color: var(--on-primary);
-  min-width: 56px; height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+  background: var(--surface-higher); color: var(--text);
+  min-width: 56px; height: 30px; padding: 0 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+}
+
+/* ===== 主开关 + 重启（对齐客户端启动/停止代理按钮） ===== */
+.power-card { display: flex; gap: 10px; margin-bottom: 16px; }
+.power-btn {
+  flex: 1; height: 56px; border-radius: var(--radius-card);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 16px; font-weight: 700; transition: filter .15s;
+}
+.power-btn:active { filter: brightness(.92); }
+.power-btn:disabled { opacity: .6; cursor: default; }
+.power-btn.off { background: #4a4248; color: #f3eff2; }
+.power-btn.on { background: var(--green); color: #0e2417; }
+.power-content { display: flex; align-items: center; gap: 10px; }
+.power-text { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.power-runtime { font-size: 12px; font-weight: 500; opacity: .85; margin-top: 2px; }
+.restart-btn {
+  width: 56px; height: 56px; border-radius: var(--radius-card); flex: none;
+  background: var(--surface-low); color: var(--text-2);
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--outline);
+}
+.restart-btn:hover { color: var(--primary); }
+.restart-btn.spinning svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== 悬浮节点选择面板 ===== */
+.sheet-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  display: flex; align-items: flex-end; justify-content: center; z-index: 60;
+}
+.sheet {
+  width: 100%; max-width: 960px; max-height: 82vh; overflow: hidden;
+  background: var(--surface); border-radius: 20px 20px 0 0;
+  display: flex; flex-direction: column; padding: 18px 18px 24px;
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.sheet-head strong { font-size: 17px; }
+.sheet-close {
+  width: 32px; height: 32px; border-radius: 10px; background: var(--surface-hi);
+  color: var(--text-2); display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.sheet-tabs { display: flex; gap: 18px; overflow-x: auto; margin-bottom: 14px; border-bottom: 1px solid var(--outline); }
+.sheet-tab {
+  padding: 8px 2px; font-size: 14px; color: var(--text-2); white-space: nowrap;
+  background: transparent; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0;
+}
+.sheet-tab.active { color: var(--text); font-weight: 700; border-bottom-color: var(--primary); }
+.sheet-nodes { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.sheet-node {
+  position: relative; border: 1px solid var(--outline); border-radius: var(--radius);
+  padding: 14px; background: var(--surface-low); cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.sheet-node:hover { border-color: var(--primary-strong); }
+.sheet-node.selected { border-color: var(--primary); background: var(--secondary-container); }
+.sheet-node.auto { cursor: default; opacity: .85; }
+.sheet-empty { padding: 30px 0; text-align: center; }
+@media (min-width: 720px) {
+  .sheet-mask { align-items: center; }
+  .sheet { border-radius: 20px; }
 }
 
 /* ===== 连接/重载按钮（XBoardConnectButton 内联） ===== */

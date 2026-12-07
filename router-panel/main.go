@@ -286,6 +286,34 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/core/start", func(w http.ResponseWriter, r *http.Request) {
+		if err := coreMgr.Start(); err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/core/stop", func(w http.ResponseWriter, r *http.Request) {
+		if err := coreMgr.Stop(); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/core/restart", func(w http.ResponseWriter, r *http.Request) {
+		if !coreMgr.CanRestart() {
+			writeErr(w, http.StatusTooManyRequests, "重启过于频繁，请稍后再试")
+			return
+		}
+		if err := coreMgr.Restart(); err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
 	mux.HandleFunc("/api/core/config", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"content": store.ConfigContent(), "file": store.ConfigFile()})
 	})
@@ -676,17 +704,13 @@ func main() {
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
 
-	// 启动即拉起内核一次；之后由保活循环在异常退出或配置未生效时自动拉起/重启。
-	if coreMgr.ConfigReady() {
-		if err := coreMgr.Start(); err != nil {
-			log.Printf("内核首次启动失败: %v", err)
-		}
-	} else {
-		log.Printf("内核配置尚未就绪，待订阅落盘后由保活循环拉起")
+	// 默认不自动拉起内核：面板启动后处于关闭状态，由用户在网页点「启动代理」拉起。
+	if !coreMgr.ConfigReady() {
+		log.Printf("内核配置尚未就绪，待订阅落盘后可手动启动")
 	}
 	// 定时刷新订阅并热重载内核
 	go subscriptionRefreshLoop(*cfg, client, store, coreCtl, coreMgr)
-	// 内核进程保活：异常退出后自动拉起；进程在跑但控制器未就绪则重启重载。
+	// 内核进程保活：仅在用户启动过后，异常退出才自动拉起。
 	go coreKeepAliveLoop(coreMgr, coreCtl)
 
 	handler := authMiddleware(cfg, sessions, mux)
@@ -747,6 +771,10 @@ func coreKeepAliveLoop(mgr *core.Manager, ctl *mihomo.Controller) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for range ticker.C {
+		// 用户尚未启动或已主动关闭：不自动拉起，保持关闭状态。
+		if !mgr.Wanted() {
+			continue
+		}
 		if !mgr.Running() {
 			if err := mgr.Start(); err != nil {
 				log.Printf("内核保活启动失败: %v", err)

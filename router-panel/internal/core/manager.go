@@ -30,6 +30,8 @@ type Manager struct {
 	logFile *os.File
 	lastErr string
 	lastRestart time.Time // 最近一次主动重启时间，用于重启冷却，避免频繁拉起
+	manualStop  bool     // 用户主动关闭内核后，禁止 watch 协程自动拉起
+	wanted      bool     // 用户期望内核运行；false 时保活循环不自动拉起（默认关闭）
 }
 
 // NewManager 创建内核进程管理器。
@@ -58,6 +60,8 @@ func (m *Manager) rotateLog() {
 func (m *Manager) Start() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.manualStop = false
+	m.wanted = true
 	if m.alreadyRunning() {
 		return nil
 	}
@@ -121,6 +125,8 @@ func (m *Manager) Start() error {
 func (m *Manager) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.manualStop = true
+	m.wanted = false
 	if m.cmd != nil && m.cmd.Process != nil {
 		if err := m.cmd.Process.Kill(); err != nil {
 			return err
@@ -163,6 +169,14 @@ func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.alreadyRunning() || pidAlive(m.extPID)
+}
+
+// Wanted 用户是否期望内核运行（启动后为 true，主动关闭后为 false）。
+// 保活循环仅在 Wanted 为 true 时自动拉起；默认关闭时不主动启动。
+func (m *Manager) Wanted() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.wanted
 }
 
 // LastError 返回最近一次内核启动/退出的错误信息。
@@ -231,6 +245,7 @@ func (m *Manager) watch() {
 	err := m.cmd.Wait()
 	m.mu.Lock()
 	m.started = false
+	manual := m.manualStop
 	if err != nil {
 		m.lastErr = "内核进程退出: " + err.Error()
 	}
@@ -240,7 +255,10 @@ func (m *Manager) watch() {
 	}
 	m.mu.Unlock()
 
-	// 内核异常退出后 5 秒自动拉起；Start 内部会做已运行检查，避免重复进程。
+	// 用户主动关闭（Stop）后不再自动拉起；异常退出才 5 秒自动重启。
+	if manual {
+		return
+	}
 	go func() {
 		time.Sleep(5 * time.Second)
 		_ = m.Start()

@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'xbone_token';
 const PANEL_KEY = 'xbone_panel_token';
-const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '' };
+const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '', proxies: [], nodes: {}, activeGroup: '', coreRunning: false, coreAlive: false };
 
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
@@ -127,9 +127,18 @@ async function patchConfig(patch) {
   await loadSettings();
 }
 
+// ---- 分组判定与当前节点 ----
+// select 为手动可选组；url-test / fallback / load-balance 为自动测速组，手动点选会被内核自动覆盖。
+function isManualGroup(g) { return g.type === 'select'; }
+
+function currentGroup(groups) {
+  const manual = groups.filter(isManualGroup);
+  return manual.find(g => g.now) || groups.find(g => g.now) || manual[0] || groups[0];
+}
+
 // ---- 当前节点横条（对齐客户端 NodeSelectorBar） ----
 function updateNodeBar(groups, nodes) {
-  const g = groups.find((x) => x.now) || groups[0];
+  const g = currentGroup(groups);
   if (!g) { $('nodeBarName').textContent = '暂无可切换节点'; $('nodeBarLat').textContent = ''; return; }
   const name = g.now || g.all[0] || '';
   const n = nodes[name] || {};
@@ -137,6 +146,19 @@ function updateNodeBar(groups, nodes) {
   $('nodeBarName').textContent = name || '暂无可切换节点';
   $('nodeBarLat').textContent = d > 0 ? `${d} ms` : '';
   $('nodeBarLat').className = 'node-lat ' + delayClass(d);
+}
+
+// ---- 主开关：运行中红色停止 / 未运行绿色启动 ----
+function renderPower() {
+  const btn = $('powerBtn');
+  const label = $('powerLabel');
+  const running = state.coreRunning && state.coreAlive;
+  btn.classList.toggle('on', running);
+  btn.classList.toggle('off', !running);
+  label.textContent = running ? '停止代理' : '启动代理';
+  $('powerIconPlay').classList.toggle('hidden', running);
+  $('powerIconPause').classList.toggle('hidden', !running);
+  btn.disabled = false;
 }
 
 function showView(which) {
@@ -190,6 +212,9 @@ async function loadCore() {
     else { errEl.classList.add('hidden'); }
   } catch { /* 状态接口不可用时按未连接处理 */ }
 
+  state.coreRunning = procRunning;
+  state.coreAlive = alive;
+
   const proc = procRunning ? '进程运行中' : '进程未启动';
   if (alive) {
     status.textContent = `已连接 · ${proc}`;
@@ -202,10 +227,17 @@ async function loadCore() {
   try {
     await api('/api/core/version');
     const proxies = await api('/api/core/proxies');
-    renderProxies(proxies.proxies || [], proxies.nodes || {});
-  } catch (e) {
-    if (!alive) $('proxies').innerHTML = `<p class="error">${e.message}</p>`;
-  }
+    state.proxies = proxies.proxies || [];
+    state.nodes = proxies.nodes || {};
+    const groups = state.proxies.filter(p => p.all && p.all.length > 0);
+    updateNodeBar(groups, state.nodes);
+    if (!state.activeGroup || !groups.some(g => g.name === state.activeGroup)) {
+      state.activeGroup = currentGroup(groups).name;
+    }
+    renderSheet();
+  } catch { /* 控制器未连接时弹层保留上次内容 */ }
+  renderPower();
+  syncTimer();
 }
 
 function delayClass(d) {
@@ -215,67 +247,104 @@ function delayClass(d) {
   return 'bad';
 }
 
-function renderProxies(proxies, nodes) {
-  const groups = proxies.filter(p => p.all && p.all.length > 0);
+function sheetGroups() { return state.proxies.filter(p => p.all && p.all.length > 0); }
+
+// 渲染悬浮选择面板：分组 tab + 节点卡片网格（对齐客户端代理页）
+function renderSheet() {
+  const tabsEl = $('sheetTabs');
+  const nodesEl = $('sheetNodes');
+  const groups = sheetGroups();
   if (!groups.length) {
-    $('proxies').innerHTML = '<p class="muted">暂无可切换分组，请先安装并启动内核</p>';
+    tabsEl.innerHTML = '';
+    nodesEl.innerHTML = '<p class="muted sheet-empty">暂无可切换分组，请先启动内核并获取订阅</p>';
     return;
   }
-  $('proxies').innerHTML = groups.map(g => {
-    const cards = g.all.map(name => {
-      const n = nodes[name] || {};
-      const delay = n.delay || 0;
-      const selected = name === g.now;
-      const cls = ['proxy-card', selected ? 'selected' : '', delayClass(delay)].join(' ');
-      const delayHtml = delay > 0
-        ? `<span class="p-delay ${delayClass(delay)}">${delay} ms</span>`
-        : `<span class="p-delay idle" title="点击测延迟">⚡</span>`;
-      return `
-        <div class="${cls}" data-group="${escapeHtml(g.name)}" data-name="${escapeHtml(name)}">
-          ${selected ? '<span class="p-check">✓</span>' : ''}
-          <div class="p-name">${escapeHtml(name)}</div>
-          <div class="p-meta">
-            <span class="p-type">${escapeHtml(n.type || g.type || '')}</span>
-            ${delayHtml}
-          </div>
-        </div>`;
-    }).join('');
+  if (!state.activeGroup || !groups.some(g => g.name === state.activeGroup)) {
+    state.activeGroup = currentGroup(groups).name;
+  }
+  tabsEl.innerHTML = groups.map(g => `
+    <button class="sheet-tab ${g.name === state.activeGroup ? 'active' : ''}" data-group="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button>
+  `).join('');
+  tabsEl.querySelectorAll('.sheet-tab').forEach(b => {
+    b.onclick = () => { state.activeGroup = b.dataset.group; renderSheet(); };
+  });
+
+  const g = groups.find(x => x.name === state.activeGroup) || groups[0];
+  const manual = isManualGroup(g);
+  nodesEl.innerHTML = g.all.map(name => {
+    const n = state.nodes[name] || {};
+    const delay = n.delay || 0;
+    const selected = name === g.now;
+    const cls = ['sheet-node', selected ? 'selected' : '', delayClass(delay), manual ? '' : 'auto'].join(' ');
+    const delayHtml = delay > 0
+      ? `<span class="p-delay ${delayClass(delay)}">${delay} ms</span>`
+      : manual
+        ? `<span class="p-delay idle" title="点击测延迟">⚡</span>`
+        : `<span class="p-delay idle">自动</span>`;
+    const sub = manual
+      ? escapeHtml(n.type || g.type || '')
+      : `${escapeHtml(g.type)}(${escapeHtml(g.now || '-')})`;
     return `
-      <div class="proxy-group">
-        <div class="g-head">
-          <div class="g-title"><strong>${escapeHtml(g.name)}</strong><span class="g-type">${escapeHtml(g.type || '')}</span></div>
-          <span class="g-now muted">当前：${escapeHtml(g.now || '-')}</span>
-        </div>
-        <div class="proxy-grid">${cards}</div>
+      <div class="${cls}" data-group="${escapeHtml(g.name)}" data-name="${escapeHtml(name)}">
+        ${selected ? '<span class="p-check">✓</span>' : ''}
+        <div class="p-name">${escapeHtml(name)}</div>
+        <div class="p-meta"><span class="p-type">${sub}</span>${delayHtml}</div>
       </div>`;
   }).join('');
-  updateNodeBar(groups, nodes);
 
-  document.querySelectorAll('.proxy-card').forEach(card => {
+  nodesEl.querySelectorAll('.sheet-node').forEach(card => {
     card.onclick = async () => {
-      const group = card.dataset.group, name = card.dataset.name;
+      if (!manual) return; // 自动测速组不接受手动点选，避免选了又被内核覆盖
       try {
-        await api('/api/core/proxies/switch', 'POST', { group, name });
-        loadCore();
+        await api('/api/core/proxies/switch', 'POST', { group: card.dataset.group, name: card.dataset.name });
+        await loadCore();
       } catch (e) { alert(e.message); }
     };
     const delayEl = card.querySelector('.p-delay');
-    if (delayEl) delayEl.onclick = async (ev) => {
+    if (delayEl && manual) delayEl.onclick = async (ev) => {
       ev.stopPropagation();
-      const name = card.dataset.name;
       delayEl.className = 'p-delay testing';
       delayEl.textContent = '…';
       try {
-        const r = await api('/api/core/proxies/delay', 'POST', { name });
+        const r = await api('/api/core/proxies/delay', 'POST', { name: card.dataset.name });
         const d = r.delay || 0;
         delayEl.className = 'p-delay ' + delayClass(d);
         delayEl.textContent = d > 0 ? `${d} ms` : '超时';
-      } catch (e) {
+        if (state.nodes[card.dataset.name]) state.nodes[card.dataset.name].delay = d;
+      } catch {
         delayEl.className = 'p-delay bad';
         delayEl.textContent = '超时';
       }
     };
   });
+}
+
+function openSheet() { $('sheetMask').classList.remove('hidden'); renderSheet(); }
+function closeSheet() { $('sheetMask').classList.add('hidden'); }
+
+// ---- 运行时间计时（页面内计时） ----
+let runStart = 0, runTimer = null;
+function syncTimer() {
+  const running = state.coreRunning && state.coreAlive;
+  if (running) {
+    if (!runStart) runStart = Date.now();
+    if (!runTimer) runTimer = setInterval(updateRuntime, 1000);
+    updateRuntime();
+  } else {
+    runStart = 0;
+    if (runTimer) { clearInterval(runTimer); runTimer = null; }
+    const label = $('powerRuntime');
+    if (label) label.textContent = '';
+  }
+}
+function updateRuntime() {
+  const label = $('powerRuntime');
+  if (!label) return;
+  const s = Math.floor((Date.now() - runStart) / 1000);
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  label.textContent = `运行时间: ${hh}:${mm}:${ss}`;
 }
 
 async function loadTraffic() {
@@ -777,8 +846,30 @@ $('tunChip').onclick = async () => {
   const on = !$('tunChip').classList.contains('selected');
   try { await patchConfig({ enable_tun: on }); } catch (e) { alert(e.message); }
 };
-// 节点横条 → 滚动到节点列表
-$('nodeSwitch').onclick = () => $('proxies').scrollIntoView({ behavior: 'smooth' });
+// 主开关：运行中点击停止，未运行点击启动
+$('powerBtn').onclick = async () => {
+  const btn = $('powerBtn');
+  const running = state.coreRunning && state.coreAlive;
+  btn.disabled = true;
+  try {
+    await api(running ? '/api/core/stop' : '/api/core/start', 'POST');
+    await loadCore();
+  } catch (e) { alert(e.message); btn.disabled = false; }
+};
+// 重启内核（小图标按钮）
+$('restartCore').onclick = async () => {
+  const btn = $('restartCore');
+  btn.classList.add('spinning');
+  try {
+    await api('/api/core/restart', 'POST');
+    setTimeout(loadCore, 1500);
+  } catch (e) { alert(e.message); }
+  btn.classList.remove('spinning');
+};
+// 节点横条「切换」→ 打开悬浮选择面板
+$('nodeSwitch').onclick = openSheet;
+$('sheetClose').onclick = closeSheet;
+$('sheetMask').onclick = (e) => { if (e.target === $('sheetMask')) closeSheet(); };
 // 用量卡刷新
 $('usageRefresh').onclick = () => { loadMe().catch(() => {}); loadCore(); loadSubscription().catch(() => {}); };
 // 顶栏入口
