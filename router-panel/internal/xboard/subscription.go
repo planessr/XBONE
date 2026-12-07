@@ -17,6 +17,7 @@ type SubscriptionResult struct {
 	Encrypted        bool   `json:"encrypted"`
 	KeyUsed          string `json:"key_used,omitempty"`
 	OriginalURL      string `json:"original_url"`
+	Warning          string `json:"warning,omitempty"`
 }
 
 // FetchSubscription 拉取订阅链接内容并按客户端同款流程解密；解不开则按明文兜底。
@@ -25,7 +26,10 @@ func FetchSubscription(baseURL, ua, subURL, decryptKey string, fallbackKeys []st
 		return nil, fmt.Errorf("订阅链接为空")
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
-	req, _ := http.NewRequest(http.MethodGet, subURL, nil)
+	req, err := http.NewRequest(http.MethodGet, subURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("订阅链接无效: %w", err)
+	}
 	req.Header.Set("Accept", "*/*")
 	if ua != "" {
 		req.Header.Set("User-Agent", ua)
@@ -37,6 +41,14 @@ func FetchSubscription(baseURL, ua, subURL, decryptKey string, fallbackKeys []st
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		// 附带响应体片段，便于区分 403（账号封禁/过期/流量用尽/设备超限）、404（套餐不存在）等。
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > 200 {
+			snippet = snippet[:200]
+		}
+		if snippet != "" {
+			return nil, fmt.Errorf("订阅 HTTP %d: %s", resp.StatusCode, snippet)
+		}
 		return nil, fmt.Errorf("订阅 HTTP %d", resp.StatusCode)
 	}
 	userInfo := resp.Header.Get("subscription-userinfo")

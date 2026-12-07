@@ -3,6 +3,21 @@ const TOKEN_KEY = 'xbone_token';
 const PANEL_KEY = 'xbone_panel_token';
 const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '', proxies: [], nodes: {}, activeGroup: '', coreRunning: false, coreAlive: false };
 
+// 切换账号 / 退出时清空内存态，避免上一账号的节点、余额、套餐、列表残留到新账号界面。
+function resetState() {
+  state.walletBalance = 0;
+  state.plans = [];
+  state.availableCommission = 0;
+  state.couponCode = '';
+  state.proxies = [];
+  state.nodes = {};
+  state.activeGroup = '';
+  state.coreRunning = false;
+  state.coreAlive = false;
+  for (const k in pagerData) delete pagerData[k];
+  for (const k in pagerState) delete pagerState[k];
+}
+
 function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function panelToken() { return localStorage.getItem(PANEL_KEY) || ''; }
 
@@ -856,6 +871,7 @@ $('loginForm').onsubmit = async (e) => {
   try {
     const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
     localStorage.setItem(TOKEN_KEY, data.token);
+    resetState();
     // 登录认证完成即进入主页，不在登录阶段拉取订阅；订阅进主页后后台自动获取一次。
     showView('home');
     loadMe().catch(() => {});
@@ -870,6 +886,7 @@ $('loginForm').onsubmit = async (e) => {
 
 $('logoutBtn').onclick = () => {
   localStorage.removeItem(TOKEN_KEY);
+  resetState();
   showView('login');
 };
 
@@ -922,11 +939,12 @@ refreshBtn.onclick = async () => {
   refreshBtn.classList.add('spinning');
   refreshBtn.disabled = true;
   try {
-    await api('/api/subscription');
+    const res = await api('/api/subscription');
     await Promise.allSettled([loadMe(), loadCore()]);
     refreshBtn.classList.remove('spinning');
     refreshBtn.classList.add('ok');
     refreshBtn.textContent = '✓';
+    if (res && res.warning) alert(res.warning);
   } catch (e) {
     refreshBtn.classList.remove('spinning');
     refreshBtn.classList.add('err');

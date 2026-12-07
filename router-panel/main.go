@@ -185,29 +185,43 @@ func main() {
 		}
 		_, sub, err := client.Me(token)
 		if err != nil {
+			log.Printf("订阅: 拉取账号信息失败: %v", err)
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		if sub == nil || sub.SubscribeURL == "" {
-			writeErr(w, http.StatusNotFound, "暂无订阅链接")
+			log.Printf("订阅: 账号未返回订阅链接（套餐可能未生效或已过期）")
+			writeErr(w, http.StatusNotFound, "暂无订阅链接：当前账号可能未购买套餐或套餐已失效")
 			return
 		}
 		res, err := xboard.FetchSubscription(cfg.PanelURL, cfg.SubscriptionUA, sub.SubscribeURL, cfg.DecryptKey, cfg.FallbackKeys)
 		if err != nil {
+			log.Printf("订阅: 拉取订阅内容失败: %v", err)
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
-		_ = store.SaveContent(res.Content)
+		// 落盘错误必须透出：解析/写盘失败时保留旧配置，并把真实原因返回前端，避免“看起来成功、实际仍跑旧配置”。
+		if err := store.SaveContent(res.Content); err != nil {
+			log.Printf("订阅: 配置落盘失败（旧配置保留）: %v", err)
+			writeErr(w, http.StatusBadGateway, "订阅配置解析或保存失败: "+err.Error())
+			return
+		}
 		// 订阅配置落盘后：控制器在线则热重载内核；进程在跑但控制器未就绪则重启重载。
+		warning := ""
 		if coreCtl.Alive() {
 			if err := coreCtl.Reload(store.ConfigFile()); err != nil {
 				log.Printf("订阅重载内核失败: %v", err)
+				warning = "配置已更新，但内核热重载未成功，请手动重启代理"
 			}
 		} else if coreMgr.Running() && coreMgr.CanRestart() {
 			log.Printf("订阅落盘后控制器未就绪，重启内核以加载最新配置")
 			if err := coreMgr.Restart(); err != nil {
 				log.Printf("内核重启失败: %v", err)
+				warning = "配置已更新，但内核重启未成功，请手动重启代理"
 			}
+		}
+		if warning != "" {
+			res.Warning = warning
 		}
 		writeJSON(w, http.StatusOK, res)
 	})
