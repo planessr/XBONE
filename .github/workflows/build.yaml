@@ -15,6 +15,13 @@ jobs:
   android:
     name: Android (arm64)
     runs-on: ubuntu-latest
+    # 签名口令必须挂在 job 级 env：只有 job 级 env 才会继承给 dart/flutter 调起的 Gradle 进程。
+    # （步骤级 env 只对那一步生效，Gradle 读不到，isRelease 会判定为 false，退回 debug 签名。）
+    env:
+      XBONE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/keystore.jks
+      XBONE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      XBONE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      XBONE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,13 +61,7 @@ jobs:
       - name: Restore Android release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          XBONE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/keystore.jks
-          XBONE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          XBONE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          XBONE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
@@ -94,6 +95,16 @@ jobs:
         env:
           ANDROID_NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: dart setup.dart android --arch arm64 --env stable
+
+      # 把证书指纹打进日志，方便确认这次到底走的是正式签名还是 debug 签名
+      - name: Verify APK signature
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=$(ls dist/*.apk | head -1)
+          echo "APK: $APK"
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)" || true
 
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
