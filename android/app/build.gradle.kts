@@ -24,10 +24,14 @@ val localProperties = Properties().apply {
     }
 }
 
-val mStoreFile: File = file("keystore.jks")
+val mStoreFile: File = file(System.getenv("XBONE_KEYSTORE_FILE") ?: "keystore.jks")
+// 口令优先读 local.properties（本地构建），读不到再读环境变量（CI 从 Secrets 注入）。
 val mStorePassword: String? = localProperties.getProperty("storePassword")
+    ?: System.getenv("XBONE_KEYSTORE_PASSWORD")
 val mKeyAlias: String? = localProperties.getProperty("keyAlias")
+    ?: System.getenv("XBONE_KEY_ALIAS")
 val mKeyPassword: String? = localProperties.getProperty("keyPassword")
+    ?: System.getenv("XBONE_KEY_PASSWORD")
 val isRelease = mStoreFile.exists()
         && mStorePassword != null
         && mKeyAlias != null
@@ -75,8 +79,13 @@ android {
             isShrinkResources = false
             isDebuggable = false
 
-            // 强制使用 debug 签名，不使用 release 签名
-            signingConfig = signingConfigs.getByName("debug")
+            // 有正式密钥库（android/app/keystore.jks + local.properties 里的三项口令）时用 release 签名，
+            // 保证每次 CI 出的包签名一致、能覆盖升级；没有时退回 debug 签名，避免本地/他人构建直接失败。
+            signingConfig = if (isRelease) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

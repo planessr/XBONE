@@ -48,6 +48,29 @@ jobs:
       - name: Flutter Pub Get
         run: flutter pub get
 
+      # 正式签名：密钥库与口令放仓库 Secrets，构建时还原到 android/app/keystore.jks，
+      # 口令走环境变量（gradle 里 local.properties 读不到就回退到这些环境变量）。
+      # Secrets 没配时这里直接跳过，构建退回 debug 签名，不阻断流水线。
+      - name: Restore Android release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          XBONE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/keystore.jks
+          XBONE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          XBONE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          XBONE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "⚠️ 未配置 ANDROID_KEYSTORE_BASE64，本次仍用 debug 签名"
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$XBONE_KEYSTORE_FILE"
+          ls -l "$XBONE_KEYSTORE_FILE"
+          echo "✅ 已还原 release 密钥库（别名 $ANDROID_KEY_ALIAS）"
+
       # 生成的 .g.dart / .freezed.dart 已提交到仓库，CI 不再执行 build_runner
       # （旧版 analyzer 与 Dart 3.14 不兼容，会在代码生成阶段崩溃）
 
