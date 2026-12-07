@@ -193,21 +193,12 @@ async function loadMe() {
     <div class="item"><div class="k">余额</div><div class="v">¥${state.walletBalance.toFixed(2)}</div></div>
     <div class="item"><div class="k">到期时间</div><div class="v">${fmtTime(s.expired_at)}</div></div>
     <div class="item"><div class="k">已用流量</div><div class="v">${fmtBytes(used)} / ${fmtBytes(s.transfer_enable)}</div></div>`;
-  $('subUrl').value = s.subscribe_url || '';
   renderUsage(s);
 }
 
-async function loadSubscription() {
-  const data = await api('/api/subscription');
-  $('subInfo').innerHTML = `
-    <div class="item"><div class="k">加密订阅</div><div class="v">${data.encrypted ? '是' : '否'}</div></div>
-    <div class="item"><div class="k">套餐信息头</div><div class="v">${data.user_info || '-'}</div></div>`;
-  $('subPreview').textContent = data.content || '无内容';
-}
-
-// 进主页后后台自动获取一次订阅；失败不阻断界面，留待手动获取重试。
+// 进主页后后台自动拉取一次订阅并落盘；失败不阻断界面。
 function autoFetchSubscription() {
-  loadSubscription().catch((e) => {
+  api('/api/subscription').catch((e) => {
     console.warn('自动获取订阅失败:', e.message);
   });
 }
@@ -446,9 +437,28 @@ const PERIODS = [
 
 function currentPlan() { return state.plans[Number($('planSelect').value)] || null; }
 
+// 渲染套餐说明：流量额度、限速、设备数、标签与介绍
+function renderPlanInfo(p) {
+  const box = $('planInfo');
+  if (!box) return;
+  if (!p) { box.innerHTML = '<p class="empty">暂无可选套餐说明</p>'; return; }
+  const tags = (p.tags || []).map(t => `<span class="plan-tag">${escapeHtml(t)}</span>`).join('');
+  const speed = Number(p.speed_limit || 0) > 0 ? `${Number(p.speed_limit)} Mbps` : '不限速';
+  const devices = Number(p.device_limit || 0) > 0 ? `${p.device_limit} 台` : '不限';
+  box.innerHTML = `
+    <div class="info-grid">
+      <div class="item"><div class="k">流量额度</div><div class="v">${fmtBytes(Number(p.transfer_enable || 0))}</div></div>
+      <div class="item"><div class="k">限速</div><div class="v">${speed}</div></div>
+      <div class="item"><div class="k">设备数</div><div class="v">${devices}</div></div>
+    </div>
+    ${tags ? `<div class="plan-tags">${tags}</div>` : ''}
+    ${p.content ? `<div class="plan-desc">${escapeHtml(p.content)}</div>` : ''}`;
+}
+
 function fillPeriods() {
   const p = currentPlan();
   const sel = $('planPeriod');
+  renderPlanInfo(p);
   if (!p) { sel.innerHTML = ''; $('planPrice').textContent = ''; return; }
   const opts = PERIODS.filter(pe => Number(p[pe.field] || 0) > 0);
   sel.innerHTML = opts.map(pe => `<option value="${pe.key}">${pe.label} · ¥${(Number(p[pe.field]) / 100).toFixed(2)}</option>`).join('');
@@ -659,7 +669,7 @@ async function loadNotices() {
     renderPaged('noticeList', list, n => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${escapeHtml(n.title)}</span><span class="item-meta">${fmtTime(n.updated_at || n.created_at)}</span></div>
-        <div class="item-body">${escapeHtml(n.content)}</div>
+        <div class="notice-body">${n.content || ''}</div>
       </div>`);
   } catch (e) { $('noticeList').innerHTML = `<p class="error">${e.message}</p>`; }
 }
@@ -783,20 +793,14 @@ async function loadKnowledge() {
 }
 
 async function loadSupport() {
-  const btn = $('supportBtn');
   const topBtn = $('topSupportBtn');
   try {
     const data = await api('/api/support');
-    if (!data.available) { btn.classList.add('hidden'); topBtn.classList.add('hidden'); return; }
+    if (!data.available) { topBtn.classList.add('hidden'); return; }
     state.supportURL = data.url || '';
-    btn.classList.remove('hidden');
     topBtn.classList.remove('hidden');
-  } catch { btn.classList.add('hidden'); topBtn.classList.add('hidden'); }
+  } catch { topBtn.classList.add('hidden'); }
 }
-
-$('supportBtn').onclick = () => {
-  if (state.supportURL) window.open(state.supportURL, '_blank');
-};
 
 function loadBusiness() {
   loadHealth(); loadTraffic(); loadPlans(); loadOrders(); loadNotices(); loadTickets(); loadKnowledge(); loadSupport(); loadInvite(); loadSettings();
@@ -862,15 +866,6 @@ $('logoutBtn').onclick = () => {
   showView('login');
 };
 
-// 手动获取订阅：拉取并落盘后，刷新账号用量与内核节点；失败给出提示。
-$('refreshSub').onclick = async () => {
-  try {
-    await loadSubscription();
-    await Promise.allSettled([loadMe(), loadCore()]);
-  } catch (e) {
-    alert('获取订阅失败：' + e.message);
-  }
-};
 $('refreshTraffic').onclick = loadTraffic;
 
 // 代理模式 Chip 切换（规则 / 全局 / 直连）
@@ -908,10 +903,36 @@ $('restartCore').onclick = async () => {
 $('nodeSwitch').onclick = openSheet;
 $('sheetClose').onclick = closeSheet;
 $('sheetMask').onclick = (e) => { if (e.target === $('sheetMask')) closeSheet(); };
-// 用量卡刷新
-$('usageRefresh').onclick = () => { loadMe().catch(() => {}); loadCore(); loadSubscription().catch(() => {}); };
+// 用量卡刷新：拉取最新订阅，按钮动效 转圈 → 成功对勾 / 失败叉号，随后复位
+const refreshBtn = $('usageRefresh');
+let refreshTimer = null;
+function resetRefreshBtn() {
+  refreshBtn.classList.remove('spinning', 'ok', 'err');
+  refreshBtn.textContent = '↻';
+}
+refreshBtn.onclick = async () => {
+  if (refreshBtn.classList.contains('spinning')) return;
+  refreshBtn.classList.add('spinning');
+  refreshBtn.disabled = true;
+  try {
+    await api('/api/subscription');
+    await Promise.allSettled([loadMe(), loadCore()]);
+    refreshBtn.classList.remove('spinning');
+    refreshBtn.classList.add('ok');
+    refreshBtn.textContent = '✓';
+  } catch (e) {
+    refreshBtn.classList.remove('spinning');
+    refreshBtn.classList.add('err');
+    refreshBtn.textContent = '✕';
+    alert('获取订阅失败：' + e.message);
+  } finally {
+    refreshBtn.disabled = false;
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(resetRefreshBtn, 1600);
+  }
+};
 // 顶栏入口
-$('topShopBtn').onclick = () => switchTab('shop');
+$('topMeBtn').onclick = () => switchTab('me');
 $('topSupportBtn').onclick = () => {
   if (state.supportURL) window.open(state.supportURL, '_blank');
   else loadSupport();
@@ -990,10 +1011,6 @@ $('settingsForm').onsubmit = async (e) => {
   }
 };
 
-$('copySub').onclick = () => {
-  $('subUrl').select();
-  navigator.clipboard.writeText($('subUrl').value);
-};
 $('reloadCore').onclick = async () => {
   try {
     await api('/api/core/reload', 'POST');
