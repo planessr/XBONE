@@ -35,7 +35,7 @@ func main() {
 
 	client := xboard.NewClient(cfg.PanelURL, cfg.SubscriptionUA)
 	coreCtl := mihomo.NewController(cfg.MihomoController, cfg.MihomoSecret)
-	store := core.NewStore(*cfg)
+	store := core.NewStore(cfg)
 	store.LoadPersisted()
 	// 启动即按当前设置重渲染一次内核配置，确保 TUN / DNS / 端口等模板字段落盘，
 	// 不依赖网页保存或定时刷新触发。

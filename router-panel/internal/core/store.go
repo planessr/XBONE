@@ -13,14 +13,15 @@ import (
 
 // Store 管理订阅配置落盘与最近一次登录态，供定时刷新与内核重载使用。
 type Store struct {
-	cfg         config.Config
+	cfg         *config.Config
 	mu          sync.Mutex
 	lastToken   string
 	lastRaw     string // 最近一次原始订阅内容（未合并模板），用于重渲染内核配置
 }
 
-// NewStore 创建配置存储。
-func NewStore(cfg config.Config) *Store {
+// NewStore 创建配置存储。持有配置指针，与主流程共享同一份配置，
+// 避免保存设置后重渲染仍读到旧副本。
+func NewStore(cfg *config.Config) *Store {
 	return &Store{cfg: cfg}
 }
 
@@ -64,7 +65,7 @@ func (s *Store) LoadPersisted() {
 
 // SaveContent 把订阅配置与基础模板合并后写入内核配置文件，同时把原始订阅落盘持久化。
 func (s *Store) SaveContent(subscriptionYaml string) error {
-	rendered, err := Render(subscriptionYaml, s.cfg)
+	rendered, err := Render(subscriptionYaml, *s.cfg)
 	if err != nil {
 		return err
 	}

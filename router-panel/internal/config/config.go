@@ -67,7 +67,7 @@ func Default() Config {
 		Mode:            "rule",
 		LogLevel:        "info",
 		EnableTun:       false,
-		TunStack:        "system",
+		TunStack:        "mixed",
 		DnsEnabled:      true,
 		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
 		FakeIPRange:     "198.18.0.1/16",
@@ -102,7 +102,7 @@ func Load(path string) (Config, error) {
 		cfg.RefreshMinutes = 60
 	}
 	if cfg.TunStack == "" {
-		cfg.TunStack = "system"
+		cfg.TunStack = "mixed"
 	}
 	return cfg, nil
 }

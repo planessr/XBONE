@@ -36,9 +36,9 @@ rules:
 	if !contains(str, "节点A") || !contains(str, "DOMAIN-SUFFIX") {
 		t.Errorf("订阅内容丢失:\n%s", str)
 	}
-	// TUN 栈默认 system（性能优先）
-	if !contains(str, "stack: system") {
-		t.Errorf("TUN 栈未使用 system:\n%s", str)
+	// TUN 栈默认 mixed（兼容性优先）
+	if !contains(str, "stack: mixed") {
+		t.Errorf("TUN 栈未使用 mixed:\n%s", str)
 	}
 }
 
