@@ -97,6 +97,7 @@ button { cursor: pointer; border: 0; border-radius: var(--radius); padding: 11px
   height: 48px; border-radius: 24px;
 }
 .primary:hover { filter: brightness(1.06); }
+.primary:disabled { opacity: .65; cursor: progress; filter: none; }
 .secondary { background: var(--surface-hi); color: var(--text-2); border: 1px solid var(--outline); }
 .secondary:hover { color: var(--text); border-color: var(--primary-strong); }
 

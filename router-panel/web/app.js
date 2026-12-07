@@ -76,16 +76,25 @@ document.querySelectorAll('.cat-tab').forEach(b => {
   b.onclick = () => switchTab(b.dataset.tab);
 });
 
-async function api(path, method = 'GET', body = null) {
+async function api(path, method = 'GET', body = null, timeoutMs = 0) {
   const opts = { method, headers: { 'Accept': 'application/json' } };
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   if (token()) opts.headers['X-Token'] = token();
   if (panelToken()) opts.headers['X-Panel-Token'] = panelToken();
+  let timer = null;
+  if (timeoutMs > 0) {
+    const ctrl = new AbortController();
+    opts.signal = ctrl.signal;
+    timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  }
   let resp;
   try {
     resp = await fetch(path, opts);
-  } catch {
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒无响应）`);
     throw new Error('网络连接失败，请检查路由器网络与后端地址');
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
@@ -862,9 +871,15 @@ $('panelForm').onsubmit = async (e) => {
 
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
+  const btn = $('loginBtn');
+  if (btn.disabled) return;
   $('loginError').classList.add('hidden');
+  // 点下登录即进入“登录中”状态，避免重复提交与后端无响应时的干等
+  btn.disabled = true;
+  btn.classList.add('is-loading');
+  btn.textContent = '登录中…';
   try {
-    const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value });
+    const data = await api('/api/login', 'POST', { email: $('email').value, password: $('password').value }, 20000);
     localStorage.setItem(TOKEN_KEY, data.token);
     resetState();
     // 登录认证完成即进入主页，不在登录阶段拉取订阅；订阅进主页后后台自动获取一次。
@@ -876,6 +891,13 @@ $('loginForm').onsubmit = async (e) => {
   } catch (err) {
     $('loginError').textContent = err.message;
     $('loginError').classList.remove('hidden');
+  } finally {
+    // 成功时视图已切到主页，恢复按钮供下次登录使用
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.remove('is-loading');
+      btn.textContent = '登录';
+    }
   }
 };
 
