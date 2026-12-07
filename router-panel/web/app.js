@@ -452,17 +452,12 @@ const PERIODS = [
 
 function currentPlan() { return state.plans[Number($('planSelect').value)] || null; }
 
-// 套餐说明：套餐表 transfer_enable 单位为 GB（授予用户时才换算成字节）；
-// speed_limit/device_limit 为 null 或 0 表示不限；content 为 HTML，按源码渲染。
+// 套餐说明：只展示流量额度、限速、设备数；套餐正文 HTML 不再渲染。
+// 套餐表 transfer_enable 单位为 GB（授予用户时才换算成字节）；speed_limit/device_limit 为 null 或 0 表示不限。
 function renderPlanInfo(p) {
   const box = $('planInfo');
   if (!box) return;
   if (!p) { box.innerHTML = '<p class="empty">暂无可选套餐说明</p>'; return; }
-  // tags 兼容数组与逗号分隔字符串
-  let tagArr = [];
-  if (Array.isArray(p.tags)) tagArr = p.tags;
-  else if (typeof p.tags === 'string' && p.tags.trim()) tagArr = p.tags.split(',');
-  const tags = tagArr.map(t => `<span class="plan-tag">${escapeHtml(String(t).trim())}</span>`).join('');
   const gb = Number(p.transfer_enable || 0);
   const traffic = gb > 0 ? `${Number(gb.toFixed(2))} GB` : '不限量';
   const speed = Number(p.speed_limit || 0) > 0 ? `${Number(p.speed_limit)} Mbps` : '不限速';
@@ -472,9 +467,7 @@ function renderPlanInfo(p) {
       <div class="item"><div class="k">流量额度</div><div class="v">${traffic}</div></div>
       <div class="item"><div class="k">限速</div><div class="v">${speed}</div></div>
       <div class="item"><div class="k">设备数</div><div class="v">${devices}</div></div>
-    </div>
-    ${tags ? `<div class="plan-tags">${tags}</div>` : ''}
-    ${p.content ? `<div class="plan-desc">${p.content}</div>` : ''}`;
+    </div>`;
 }
 
 function fillPeriods() {
@@ -711,7 +704,7 @@ async function loadTickets() {
     const statusText = ['处理中', '已关闭'];
     renderPaged('ticketList', list, t => `
       <div class="list-item" data-ticket="${t.id}" style="cursor:pointer">
-        <div class="item-head"><span class="item-title">${escapeHtml(t.subject)}</span><span class="item-meta">${statusText[t.status] || '处理中'} · 优先级${levelText[t.level] || t.level}</span></div>
+        <div class="item-head"><span class="item-title">${escapeHtml(t.subject)}</span><span class="item-meta">${statusText[Number(t.status)] || '处理中'} · 优先级${levelText[Number(t.level)] || t.level}</span></div>
         <div class="item-meta" style="margin-top:6px">${fmtTime(t.updated_at)}</div>
       </div>`,
     () => {
@@ -730,19 +723,21 @@ async function openTicket(id) {
     const msgs = d.messages || d.message || [];
     const levelText = ['低', '中', '高'];
     const statusText = ['处理中', '已关闭'];
+    const closed = Number(d.status) === 1;
+    const level = Number(d.level);
     $('ticketDetail').classList.remove('hidden');
     $('ticketDetail').innerHTML = `
       <div class="list-item">
         <div class="detail-head">
           <strong>${escapeHtml(d.subject || '工单 #' + id)}</strong>
-          <span class="item-meta">${statusText[d.status] || '处理中'} · 优先级${levelText[d.level] || d.level}</span>
+          <span class="item-meta">${statusText[Number(d.status)] || '处理中'} · 优先级${levelText[level] || d.level}</span>
         </div>
         ${msgs.map(m => `
-          <div class="msg ${m.is_me ? 'me' : 'other'}">
-            <div class="msg-meta">${m.is_me ? '我' : '客服'} · ${fmtTime(m.created_at)}</div>
+          <div class="msg ${(m.is_me === true || m.is_me === '1' || m.is_me === 'true') ? 'me' : 'other'}">
+            <div class="msg-meta">${(m.is_me === true || m.is_me === '1' || m.is_me === 'true') ? '我' : '客服'} · ${fmtTime(m.created_at)}</div>
             ${escapeHtml(m.message)}
           </div>`).join('')}
-        ${d.status === 1 ? '<p class="empty">工单已关闭</p>' : `
+        ${closed ? '<p class="empty">工单已关闭</p>' : `
           <div class="reply-row">
             <input id="replyInput" placeholder="输入回复内容" />
             <button id="replyBtn" class="secondary">回复</button>

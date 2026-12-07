@@ -63,6 +63,8 @@ func buildTemplate(cfg config.Config) map[string]any {
 		"log-level":           cfg.LogLevel,
 		"external-controller": cfg.MihomoController,
 		"external-secret":     cfg.MihomoSecret,
+		// TCP 并发拨号所有可用地址，取最快握手完成连接，降低首包建立延迟。
+		"tcp-concurrent":      true,
 		"dns": map[string]any{
 			"enable":          cfg.DnsEnabled,
 			"enhanced-mode":   "fake-ip",
