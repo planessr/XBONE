@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -79,8 +80,10 @@ func (c *Controller) Proxies() ([]Proxy, map[string]NodeInfo, error) {
 		if n := len(p.History); n > 0 {
 			delay = p.History[n-1].Delay
 		}
-		nodes[name] = NodeInfo{Type: p.Type, Delay: delay}
-		out = append(out, Proxy{Name: name, Type: p.Type, Now: p.Now, All: p.All, UDPMode: p.UDPMode})
+		// 类型统一转小写，便于前端按 selector / url-test / fallback 等判断策略。
+		typ := strings.ToLower(p.Type)
+		nodes[name] = NodeInfo{Type: typ, Delay: delay}
+		out = append(out, Proxy{Name: name, Type: typ, Now: p.Now, All: p.All, UDPMode: p.UDPMode})
 	}
 	return out, nodes, nil
 }

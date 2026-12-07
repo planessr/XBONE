@@ -128,8 +128,8 @@ async function patchConfig(patch) {
 }
 
 // ---- 分组判定与当前节点 ----
-// select 为手动可选组；url-test / fallback / load-balance 为自动测速组，手动点选会被内核自动覆盖。
-function isManualGroup(g) { return g.type === 'select'; }
+// selector 为手动可选组；url-test / fallback / load-balance 为自动测速组，手动点选会被内核自动覆盖。
+function isManualGroup(g) { return String(g.type || '').toLowerCase() === 'selector'; }
 
 function currentGroup(groups) {
   const manual = groups.filter(isManualGroup);
@@ -138,14 +138,26 @@ function currentGroup(groups) {
 
 // ---- 当前节点横条（对齐客户端 NodeSelectorBar） ----
 function updateNodeBar(groups, nodes) {
+  const lat = $('nodeBarLat');
+  if (!state.coreAlive) {
+    $('nodeBarName').textContent = '代理未启动';
+    lat.textContent = '';
+    lat.className = 'node-lat idle';
+    return;
+  }
   const g = currentGroup(groups);
-  if (!g) { $('nodeBarName').textContent = '暂无可切换节点'; $('nodeBarLat').textContent = ''; return; }
+  if (!g) {
+    $('nodeBarName').textContent = '暂无可切换节点';
+    lat.textContent = '--';
+    lat.className = 'node-lat idle';
+    return;
+  }
   const name = g.now || g.all[0] || '';
   const n = nodes[name] || {};
   const d = n.delay || 0;
   $('nodeBarName').textContent = name || '暂无可切换节点';
-  $('nodeBarLat').textContent = d > 0 ? `${d} ms` : '';
-  $('nodeBarLat').className = 'node-lat ' + delayClass(d);
+  lat.textContent = d > 0 ? `${d} ms` : '--';
+  lat.className = 'node-lat ' + delayClass(d);
 }
 
 // ---- 主开关：运行中红色停止 / 未运行绿色启动 ----
@@ -249,13 +261,34 @@ function delayClass(d) {
 
 function sheetGroups() { return state.proxies.filter(p => p.all && p.all.length > 0); }
 
+// 探测单个节点延迟，回写 state 并刷新卡片
+async function testNodeDelay(name, delayEl) {
+  if (delayEl) { delayEl.className = 'p-delay testing'; delayEl.textContent = '…'; }
+  try {
+    const r = await api('/api/core/proxies/delay', 'POST', { name });
+    const d = r.delay || 0;
+    if (state.nodes[name]) state.nodes[name].delay = d;
+    else state.nodes[name] = { delay: d };
+    if (delayEl) {
+      delayEl.className = 'p-delay ' + delayClass(d);
+      delayEl.textContent = d > 0 ? `${d} ms` : '超时';
+    }
+    return d;
+  } catch {
+    if (delayEl) { delayEl.className = 'p-delay bad'; delayEl.textContent = '超时'; }
+    return 0;
+  }
+}
+
 // 渲染悬浮选择面板：分组 tab + 节点卡片网格（对齐客户端代理页）
 function renderSheet() {
   const tabsEl = $('sheetTabs');
   const nodesEl = $('sheetNodes');
+  const hintEl = $('sheetGroupHint');
   const groups = sheetGroups();
   if (!groups.length) {
     tabsEl.innerHTML = '';
+    if (hintEl) hintEl.textContent = '';
     nodesEl.innerHTML = '<p class="muted sheet-empty">暂无可切换分组，请先启动内核并获取订阅</p>';
     return;
   }
@@ -271,6 +304,8 @@ function renderSheet() {
 
   const g = groups.find(x => x.name === state.activeGroup) || groups[0];
   const manual = isManualGroup(g);
+  if (hintEl) hintEl.textContent = manual ? '手动选择组：点选节点后锁定' : '自动测速组：由内核自动挑选';
+
   nodesEl.innerHTML = g.all.map(name => {
     const n = state.nodes[name] || {};
     const delay = n.delay || 0;
@@ -278,9 +313,7 @@ function renderSheet() {
     const cls = ['sheet-node', selected ? 'selected' : '', delayClass(delay), manual ? '' : 'auto'].join(' ');
     const delayHtml = delay > 0
       ? `<span class="p-delay ${delayClass(delay)}">${delay} ms</span>`
-      : manual
-        ? `<span class="p-delay idle" title="点击测延迟">⚡</span>`
-        : `<span class="p-delay idle">自动</span>`;
+      : `<span class="p-delay idle" title="点击测延迟">⚡</span>`;
     const sub = manual
       ? escapeHtml(n.type || g.type || '')
       : `${escapeHtml(g.type)}(${escapeHtml(g.now || '-')})`;
@@ -301,22 +334,27 @@ function renderSheet() {
       } catch (e) { alert(e.message); }
     };
     const delayEl = card.querySelector('.p-delay');
-    if (delayEl && manual) delayEl.onclick = async (ev) => {
+    if (delayEl) delayEl.onclick = async (ev) => {
       ev.stopPropagation();
-      delayEl.className = 'p-delay testing';
-      delayEl.textContent = '…';
-      try {
-        const r = await api('/api/core/proxies/delay', 'POST', { name: card.dataset.name });
-        const d = r.delay || 0;
-        delayEl.className = 'p-delay ' + delayClass(d);
-        delayEl.textContent = d > 0 ? `${d} ms` : '超时';
-        if (state.nodes[card.dataset.name]) state.nodes[card.dataset.name].delay = d;
-      } catch {
-        delayEl.className = 'p-delay bad';
-        delayEl.textContent = '超时';
-      }
+      await testNodeDelay(card.dataset.name, delayEl);
+      updateNodeBar(sheetGroups(), state.nodes);
     };
   });
+
+  const testAll = $('sheetTestAll');
+  if (testAll) {
+    testAll.onclick = async () => {
+      testAll.disabled = true;
+      testAll.textContent = '测速中…';
+      const cards = [...nodesEl.querySelectorAll('.sheet-node')];
+      for (const card of cards) {
+        await testNodeDelay(card.dataset.name, card.querySelector('.p-delay'));
+      }
+      testAll.disabled = false;
+      testAll.textContent = '一键测速';
+      updateNodeBar(sheetGroups(), state.nodes);
+    };
+  }
 }
 
 function openSheet() { $('sheetMask').classList.remove('hidden'); renderSheet(); }
