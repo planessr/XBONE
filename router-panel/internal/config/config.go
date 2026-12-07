@@ -37,6 +37,7 @@ type Config struct {
 	LogLevel    string   `json:"log_level"`
 	EnableTun   bool     `json:"enable_tun"`
 	TunStack    string   `json:"tun_stack"`
+	EnableBBR   bool     `json:"enable_bbr"`
 	DnsEnabled  bool     `json:"dns_enabled"`
 	DnsNameservers []string `json:"dns_nameservers"`
 	FakeIPRange string   `json:"fake_ip_range"`
@@ -68,6 +69,7 @@ func Default() Config {
 		LogLevel:        "info",
 		EnableTun:       false,
 		TunStack:        "mixed",
+		EnableBBR:       false,
 		DnsEnabled:      true,
 		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
 		FakeIPRange:     "198.18.0.1/16",
@@ -130,6 +132,7 @@ func (c Config) SettingsView() map[string]any {
 		"mode":               c.Mode,
 		"log_level":          c.LogLevel,
 		"enable_tun":         c.EnableTun,
+		"enable_bbr":         c.EnableBBR,
 		"dns_enabled":        c.DnsEnabled,
 		"dns_nameservers":    c.DnsNameservers,
 		"fake_ip_range":      c.FakeIPRange,
@@ -157,6 +160,9 @@ func (c *Config) ApplySettings(in map[string]any) {
 	}
 	if v, ok := in["enable_tun"].(bool); ok {
 		c.EnableTun = v
+	}
+	if v, ok := in["enable_bbr"].(bool); ok {
+		c.EnableBBR = v
 	}
 	if v, ok := in["dns_enabled"].(bool); ok {
 		c.DnsEnabled = v

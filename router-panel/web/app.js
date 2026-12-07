@@ -123,18 +123,18 @@ function renderUsage(s) {
   $('usageExpire').textContent = fmtTime(s.expired_at);
 }
 
-// ---- 模式 Chip（对齐客户端 XBoardOutboundMode） ----
-function renderModeChips(mode, tun) {
+// ---- 模式 Chip（智能分流 / 全局代理）+ TUN、BBR 独立开关 ----
+function renderModeChips(mode, tun, bbr) {
   document.querySelectorAll('#modeChips .mode-chip[data-mode]').forEach((b) => {
     b.classList.toggle('selected', b.dataset.mode === mode);
   });
   $('tunChip').classList.toggle('selected', !!tun);
+  $('bbrChip').classList.toggle('selected', !!bbr);
   const tunStatus = tun ? ' | TUN 已启用' : '';
+  const bbrStatus = bbr ? ' | BBR 已开启' : '';
   $('modeDesc').textContent = mode === 'global'
-    ? `全局代理：所有流量走节点${tunStatus}`
-    : mode === 'direct'
-      ? `直连模式：不经过代理${tunStatus}`
-      : `根据规则自动选择直连或代理${tunStatus}`;
+    ? `全局代理：所有流量走节点${tunStatus}${bbrStatus}`
+    : `智能分流：根据规则自动选择直连或代理${tunStatus}${bbrStatus}`;
 }
 
 async function patchConfig(patch) {
@@ -887,7 +887,7 @@ $('logoutBtn').onclick = () => {
 
 $('refreshTraffic').onclick = loadTraffic;
 
-// 代理模式 Chip 切换（规则 / 全局 / 直连）
+// 代理模式 Chip 切换（智能分流 / 全局代理）
 document.querySelectorAll('#modeChips .mode-chip[data-mode]').forEach((b) => {
   b.onclick = async () => {
     try { await patchConfig({ mode: b.dataset.mode }); } catch (e) { alert(e.message); }
@@ -897,6 +897,11 @@ document.querySelectorAll('#modeChips .mode-chip[data-mode]').forEach((b) => {
 $('tunChip').onclick = async () => {
   const on = !$('tunChip').classList.contains('selected');
   try { await patchConfig({ enable_tun: on }); } catch (e) { alert(e.message); }
+};
+// BBR 加速开关（内核拥塞控制算法）
+$('bbrChip').onclick = async () => {
+  const on = !$('bbrChip').classList.contains('selected');
+  try { await patchConfig({ enable_bbr: on }); } catch (e) { alert(e.message); }
 };
 // 主开关：运行中点击停止，未运行点击启动
 $('powerBtn').onclick = async () => {
@@ -999,7 +1004,7 @@ async function loadSettings() {
     $('cfgAllowLan').checked = !!s.allow_lan;
     $('cfgEnableTun').checked = !!s.enable_tun;
     $('cfgDnsEnabled').checked = !!s.dns_enabled;
-    renderModeChips(s.mode, s.enable_tun);
+    renderModeChips(s.mode, s.enable_tun, s.enable_bbr);
   } catch { /* 配置读取失败不阻塞其他页面 */ }
 }
 
@@ -1019,6 +1024,7 @@ $('settingsForm').onsubmit = async (e) => {
     session_ttl_minutes: num($('cfgSessionTTL').value),
     allow_lan: $('cfgAllowLan').checked,
     enable_tun: $('cfgEnableTun').checked,
+    enable_bbr: !!$('bbrChip').classList.contains('selected'),
     dns_enabled: $('cfgDnsEnabled').checked,
   };
   try {

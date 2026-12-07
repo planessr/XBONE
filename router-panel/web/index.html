@@ -130,9 +130,9 @@
             代理模式
           </div>
           <div class="mode-chips" id="modeChips">
-            <button class="mode-chip" data-mode="rule">规则</button>
-            <button class="mode-chip" data-mode="global">全局</button>
-            <button class="mode-chip" data-mode="direct">直连</button>
+            <button class="mode-chip" data-mode="rule">智能分流</button>
+            <button class="mode-chip" data-mode="global">全局代理</button>
+            <button class="mode-chip tun" id="bbrChip" data-bbr="1">BBR 加速</button>
             <button class="mode-chip tun" id="tunChip" data-tun="1">TUN</button>
           </div>
           <div class="mode-desc" id="modeDesc">根据规则自动选择直连或代理</div>
@@ -278,9 +278,8 @@
               </label>
               <label>运行模式
                 <select id="cfgMode">
-                  <option value="rule">rule</option>
-                  <option value="global">global</option>
-                  <option value="direct">direct</option>
+                  <option value="rule">智能分流</option>
+                  <option value="global">全局代理</option>
                 </select>
               </label>
               <label>日志级别

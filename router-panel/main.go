@@ -17,6 +17,7 @@ import (
 	"github.com/planessr/xbone-router-panel/internal/config"
 	"github.com/planessr/xbone-router-panel/internal/core"
 	"github.com/planessr/xbone-router-panel/internal/mihomo"
+	"github.com/planessr/xbone-router-panel/internal/sysctl"
 	"github.com/planessr/xbone-router-panel/internal/xboard"
 )
 
@@ -45,6 +46,10 @@ func main() {
 		}
 	}
 	coreMgr := core.NewManager(*cfg)
+	// 启动时按持久化设置应用 BBR 拥塞控制；失败仅记日志，不阻断面板。
+	if err := sysctl.ApplyBBR(cfg.EnableBBR); err != nil {
+		log.Printf("BBR 初始化: %v", err)
+	}
 	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
 	mux := http.NewServeMux()
@@ -690,11 +695,18 @@ func main() {
 			writeErr(w, http.StatusBadRequest, "参数无效")
 			return
 		}
+		prevBBR := cfg.EnableBBR
 		cfg.ApplySettings(in)
 		if err := cfg.Save(*cfgPath); err != nil {
 			log.Printf("配置写回失败: %v", err)
 			writeErr(w, http.StatusInternalServerError, "配置保存失败")
 			return
+		}
+		// BBR 开关变化时实时应用到内核拥塞控制；失败仅记日志，不影响其它设置保存。
+		if cfg.EnableBBR != prevBBR {
+			if err := sysctl.ApplyBBR(cfg.EnableBBR); err != nil {
+				log.Printf("BBR 切换失败: %v", err)
+			}
 		}
 		// 重新渲染内核配置并热重载，使 TUN / DNS / 模式等改动即时生效。
 		if store.LastRaw() != "" {
