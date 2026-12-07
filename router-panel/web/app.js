@@ -437,22 +437,29 @@ const PERIODS = [
 
 function currentPlan() { return state.plans[Number($('planSelect').value)] || null; }
 
-// 渲染套餐说明：流量额度、限速、设备数、标签与介绍
+// 套餐说明：套餐表 transfer_enable 单位为 GB（授予用户时才换算成字节）；
+// speed_limit/device_limit 为 null 或 0 表示不限；content 为 HTML，按源码渲染。
 function renderPlanInfo(p) {
   const box = $('planInfo');
   if (!box) return;
   if (!p) { box.innerHTML = '<p class="empty">暂无可选套餐说明</p>'; return; }
-  const tags = (p.tags || []).map(t => `<span class="plan-tag">${escapeHtml(t)}</span>`).join('');
+  // tags 兼容数组与逗号分隔字符串
+  let tagArr = [];
+  if (Array.isArray(p.tags)) tagArr = p.tags;
+  else if (typeof p.tags === 'string' && p.tags.trim()) tagArr = p.tags.split(',');
+  const tags = tagArr.map(t => `<span class="plan-tag">${escapeHtml(String(t).trim())}</span>`).join('');
+  const gb = Number(p.transfer_enable || 0);
+  const traffic = gb > 0 ? `${Number(gb.toFixed(2))} GB` : '不限量';
   const speed = Number(p.speed_limit || 0) > 0 ? `${Number(p.speed_limit)} Mbps` : '不限速';
   const devices = Number(p.device_limit || 0) > 0 ? `${p.device_limit} 台` : '不限';
   box.innerHTML = `
     <div class="info-grid">
-      <div class="item"><div class="k">流量额度</div><div class="v">${fmtBytes(Number(p.transfer_enable || 0))}</div></div>
+      <div class="item"><div class="k">流量额度</div><div class="v">${traffic}</div></div>
       <div class="item"><div class="k">限速</div><div class="v">${speed}</div></div>
       <div class="item"><div class="k">设备数</div><div class="v">${devices}</div></div>
     </div>
     ${tags ? `<div class="plan-tags">${tags}</div>` : ''}
-    ${p.content ? `<div class="plan-desc">${escapeHtml(p.content)}</div>` : ''}`;
+    ${p.content ? `<div class="plan-desc">${p.content}</div>` : ''}`;
 }
 
 function fillPeriods() {
@@ -601,7 +608,7 @@ async function loadInvite() {
     const stat = info.stat || [];
     const codes = info.codes || [];
     const code = (codes.find(c => c.status) || codes[0] || {}).code || '';
-    $('inviteLink').value = code ? location.origin + '/?code=' + code : '';
+    $('inviteLink').value = code ? 'https://wk.xbone.fyi/?code=' + code : '';
     const yuan = v => (Number(v || 0) / 100).toFixed(2);
     state.availableCommission = Number(stat[4] || 0) / 100;
     $('inviteSummary').innerHTML = `
