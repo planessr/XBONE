@@ -46,20 +46,6 @@ class UpdateCheckNotifier extends StateNotifier<UpdateCheckState> {
         releaseNotes: updateInfo["releaseNotes"]?.toString(),
         forceUpdate: updateInfo["forceUpdate"] as bool? ?? false,
       );
-      // 用 GitHub 提交记录补充版本号（短哈希）与本次说明；拉取失败则保留后端返回值。
-      try {
-        final gh = await _updateService.fetchGitHubReleaseNotes();
-        if (!mounted) return;
-        if (gh != null) {
-          state = state.copyWith(
-            latestVersion: gh.latest.shortSha,
-            releaseNotes: gh.latest.message,
-            history: gh.history,
-          );
-        }
-      } catch (e) {
-        _logger.error('拉取 GitHub 更新说明失败', e);
-      }
       if (state.hasUpdate) {
         _logger.info('发现新版本: ${state.latestVersion}');
         if (state.releaseNotes != null && state.releaseNotes!.isNotEmpty) {

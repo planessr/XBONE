@@ -3,20 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:fl_clash/common/common.dart';
 import '../models/update_check_state.dart';
-import '../models/update_entry.dart';
-
 class UpdateDialog extends ConsumerWidget {
   final UpdateCheckState state;
   const UpdateDialog({super.key, required this.state});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final latestEntry = UpdateEntry(
-      sha: state.latestVersion ?? '',
-      message: state.releaseNotes ?? '',
-      isLatest: true,
-    );
-
     return AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -25,14 +16,14 @@ class UpdateDialog extends ConsumerWidget {
         children: [
           Icon(
             state.forceUpdate ? Icons.warning : Icons.system_update,
-            color: state.forceUpdate
-                ? Colors.red
+            color: state.forceUpdate 
+                ? Colors.red 
                 : Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              state.forceUpdate
+              state.forceUpdate 
                   ? appLocalizations.updateCheckForceUpdate(state.latestVersion ?? '')
                   : appLocalizations.updateCheckNewVersionFound(state.latestVersion ?? ''),
               style: TextStyle(
@@ -60,45 +51,39 @@ class UpdateDialog extends ConsumerWidget {
                   color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    appLocalizations.updateCheckCurrentVersion(state.currentVersion ?? ''),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                Text(
+                  appLocalizations.updateCheckCurrentVersion(state.currentVersion ?? ''),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            '本次更新',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 8),
-          _buildEntryCard(context, latestEntry, isLatest: true),
-          if (state.history.isNotEmpty) ...[
+          if (state.releaseNotes != null && state.releaseNotes!.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              '历史更新 ${state.history.length}',
+              appLocalizations.updateCheckReleaseNotes,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                  ),
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
+            Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxHeight: 120),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                ),
+              ),
+              padding: const EdgeInsets.all(12),
               child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: state.history
-                      .map((entry) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: _buildEntryCard(context, entry, isLatest: false),
-                          ))
-                      .toList(),
+                child: Text(
+                  state.releaseNotes!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    height: 1.4,
+                  ),
                 ),
               ),
             ),
@@ -121,10 +106,8 @@ class UpdateDialog extends ConsumerWidget {
             }
           },
           icon: const Icon(Icons.download, size: 18),
-          label: Text(state.forceUpdate
-              ? appLocalizations.updateCheckMustUpdate
-              : appLocalizations.updateCheckUpdateNow),
-          style: state.forceUpdate
+          label: Text(state.forceUpdate ? appLocalizations.updateCheckMustUpdate : appLocalizations.updateCheckUpdateNow),
+          style: state.forceUpdate 
               ? ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
@@ -134,61 +117,6 @@ class UpdateDialog extends ConsumerWidget {
       ],
     );
   }
-
-  Widget _buildEntryCard(
-    BuildContext context,
-    UpdateEntry entry, {
-    required bool isLatest,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final accent = isLatest ? scheme.primary : scheme.onSurface.withValues(alpha: 0.7);
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: (isLatest ? scheme.primary : scheme.outline).withValues(alpha: 0.35),
-        ),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                '构建 ${entry.shortSha}',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: accent,
-                    ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: (isLatest ? scheme.primary : scheme.outline).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  isLatest ? '最新版本' : '历史版本',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accent),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (entry.message.isNotEmpty)
-            Text(
-              '· ${entry.message}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
-            ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _launchUrl(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
