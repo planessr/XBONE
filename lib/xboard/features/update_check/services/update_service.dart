@@ -6,9 +6,14 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:fl_clash/common/common.dart';
+import '../models/update_entry.dart';
 
 // 初始化文件级日志器
 final _logger = FileLogger('update_service.dart');
+
+// GitHub 仓库：版本号取提交短哈希，更新说明取提交信息
+const _githubOwner = 'planessr';
+const _githubRepo = 'XBONE';
 
 class UpdateService {
   /// Get the best update server URL from configuration
@@ -109,6 +114,32 @@ class UpdateService {
       "forceUpdate": responseData["force_update"] == true,
     };
   }
+  /// 从 GitHub 提交记录取版本与更新说明：
+  /// 最新一条 = 当前版本（短哈希 + 本次提交说明），其余 = 历史更新。
+  /// 每条只挂自己那次提交的 message，不做累积，避免历史卡片重复最新版本的内容。
+  Future<({UpdateEntry latest, List<UpdateEntry> history})?> fetchGitHubReleaseNotes() async {
+    final dio = Dio();
+    dio.options.connectTimeout = const Duration(seconds: 10);
+    dio.options.receiveTimeout = const Duration(seconds: 10);
+    dio.options.validateStatus = (status) => status != null && status < 600;
+
+    final resp = await dio.get(
+      'https://api.github.com/repos/$_githubOwner/$_githubRepo/commits?per_page=6',
+      options: Options(headers: {'Accept': 'application/json'}),
+    );
+    if (resp.statusCode != 200) return null;
+
+    final list = (resp.data as List).cast<Map<String, dynamic>>();
+    if (list.isEmpty) return null;
+
+    final latest = UpdateEntry.fromJson(list.first, isLatest: true);
+    final history = list
+        .skip(1)
+        .map((item) => UpdateEntry.fromJson(item, isLatest: false))
+        .toList();
+    return (latest: latest, history: history);
+  }
+
   Future<String> getCurrentVersion() async {
     final packageInfo = await PackageInfo.fromPlatform();
     return packageInfo.version;
