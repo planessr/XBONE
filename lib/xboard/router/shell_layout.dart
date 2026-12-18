@@ -70,12 +70,19 @@ class AdaptiveShellLayout extends ConsumerWidget {
       );
     }
 
+    // 移动端底栏只有 3 个入口：首页 / 商店 / 我的（节点从首页节点条进入）
+    const barToBranch = [0, 2, 4];
+    final barIndex = barToBranch.indexOf(currentIndex);
+
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: child,
       bottomNavigationBar: MobileNavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: (index) => _onDestinationSelected(context, index),
+        selectedIndex: barIndex,
+        onDestinationSelected: (index) => _onDestinationSelected(
+          context,
+          barToBranch[index.clamp(0, barToBranch.length - 1)],
+        ),
       ),
     );
   }

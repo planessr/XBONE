@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 class XbColors {
   static const bg = Color(0xFF080D20);
   static const bgTop = Color(0xFF0B1130);
-  static const card = Color(0xFF11172E);
-  static const cardSoft = Color(0xFF141B36);
+  static const card = Color(0xFF1A1F36);
+  static const cardSoft = Color(0xFF1E2440);
   static const line = Color(0xFF222A47);
   static const text = Color(0xFFE8ECF8);
   static const textSub = Color(0xFF8E9AB8);
   static const textDim = Color(0xFF6C7896);
-  static const brand = Color(0xFF4F5BFF);
-  static const brandSoft = Color(0xFF636FF6);
+  static const brand = Color(0xFF5148CC);
+  static const brandSoft = Color(0xFF596DEB);
   static const purple = Color(0xFF7C3AED);
   static const ok = Color(0xFF37D67A);
   static const warn = Color(0xFFDC9011);
@@ -20,13 +20,13 @@ class XbColors {
   static const teal = Color(0xFF2DD4BF);
 
   static const brandGradient = LinearGradient(
-    colors: [Color(0xFF2B60EB), Color(0xFF783CED)],
+    colors: [Color(0xFF596DEB), Color(0xFF4A3FC8)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   static const cardGradient = LinearGradient(
-    colors: [Color(0xFF1B2350), Color(0xFF2A2058)],
+    colors: [Color(0xFF1F2A55), Color(0xFF2A2660)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

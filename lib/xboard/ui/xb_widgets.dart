@@ -262,7 +262,6 @@ class XbBottomBar extends StatelessWidget {
 
   static const _items = [
     (Icons.home_rounded, '首页'),
-    (Icons.public_rounded, '节点'),
     (Icons.shopping_bag_rounded, '商店'),
     (Icons.person_rounded, '我的'),
   ];

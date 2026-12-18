@@ -6,20 +6,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
+
+/// 启动代理横条（按定稿）：整条为按钮
+/// 未启动：蓝紫渐变，标题「启动代理」+ 副标题「自动选择延迟最低的节点」
+/// 启动后：整条转绿，标题「停止代理」+ 副标题「运行时长 00:12:34 · 已加密传输」
 class XBoardConnectButton extends ConsumerStatefulWidget {
-  final bool isFloating; // 是否为浮动按钮模式
+  final bool isFloating; // 兼容旧参数，横条模式忽略
   const XBoardConnectButton({
     super.key,
     this.isFloating = false,
   });
   @override
-  ConsumerState<XBoardConnectButton> createState() => _XBoardConnectButtonState();
+  ConsumerState<XBoardConnectButton> createState() =>
+      _XBoardConnectButtonState();
 }
+
 class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _animation;
   bool isStart = false;
+
   @override
   void initState() {
     super.initState();
@@ -27,11 +33,7 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
     _controller = AnimationController(
       vsync: this,
       value: isStart ? 1 : 0,
-      duration: const Duration(milliseconds: 200),
-    );
-    _animation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutBack,
+      duration: const Duration(milliseconds: 220),
     );
     ref.listenManual(
       runTimeProvider.select((state) => state != null),
@@ -44,11 +46,13 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
       fireImmediately: true,
     );
   }
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
+
   handleSwitchStart() {
     isStart = !isStart;
     updateController();
@@ -60,6 +64,7 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
       duration: commonDuration,
     );
   }
+
   updateController() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (isStart) {
@@ -69,178 +74,129 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
       }
     });
   }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(startButtonSelectorStateProvider);
-    if (!state.isInit || !state.hasProfile) {
-      return _buildDisabledBall();
-    }
-    if (widget.isFloating) {
-      return _buildFloatingButton(context);
-    } else {
-      return _buildInlineButton(context);
-    }
-  }
-  Widget _buildFloatingButton(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // 暗黑模式使用浅色背景配黑色文字
-    final startColor = isDark ? Colors.green.shade200 : Colors.green.shade600;
-    final stopColor = isDark ? Colors.blue.shade200 : colorScheme.primary;
-    
-    return Theme(
-      data: Theme.of(context).copyWith(
-        floatingActionButtonTheme: FloatingActionButtonThemeData(
-          backgroundColor: isStart ? startColor : stopColor,
-          foregroundColor: isDark ? Colors.black : Colors.white,
-          sizeConstraints: const BoxConstraints(
-            minWidth: 56,
-            maxWidth: 200,
-          ),
-        ),
-      ),
-      child: AnimatedBuilder(
-        animation: _controller.view,
-        builder: (_, child) {
-          final textWidth = globalState.measure
-                  .computeTextSize(
-                    Text(
-                      utils.getTimeDifference(
-                        DateTime.now(),
-                      ),
-                      style: context.textTheme.titleMedium?.toSoftBold,
-                    ),
-                  )
-                  .width +
-              16;
-          return FloatingActionButton.extended(
-            clipBehavior: Clip.antiAlias,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            heroTag: "xboard_connect_button",
-            onPressed: () {
-              handleSwitchStart();
-            },
-            icon: AnimatedIcon(
-              icon: AnimatedIcons.play_pause,
-              progress: _animation,
-            ),
-            label: SizedBox(
-              width: textWidth * _animation.value,
-              child: child!,
-            ),
-          );
-        },
-        child: Consumer(
-          builder: (_, ref, __) {
-            final runTime = ref.watch(runTimeProvider);
-            final text = utils.getTimeText(runTime);
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            return Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.visible,
-              style: Theme.of(context).textTheme.titleMedium?.toSoftBold.copyWith(
-                color: isDark ? Colors.black : Colors.white,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-  Widget _buildDisabledBall() {
-    return Center(
-      child: Container(
-        width: 168,
-        height: 168,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: XbColors.cardSoft,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.power_settings_new_rounded,
-                size: 38, color: XbColors.textDim),
-            SizedBox(height: 10),
-            Text('未连接',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: XbColors.textSub)),
-            SizedBox(height: 5),
-            Text('暂无订阅，请先登录',
-                style: TextStyle(fontSize: 10.5, color: XbColors.textDim)),
-          ],
-        ),
-      ),
-    );
+    final enabled = state.isInit && state.hasProfile;
+    return _buildBar(enabled: enabled);
   }
 
-  Widget _buildInlineButton(BuildContext context) {
-    return Center(
-      child: GestureDetector(
-        onTap: handleSwitchStart,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          width: 168,
-          height: 168,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: isStart
-                ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF37D67A), Color(0xFF0E9F6E)],
-                  )
-                : XbColors.brandGradient,
-            boxShadow: [
-              BoxShadow(
-                color: (isStart ? XbColors.ok : XbColors.brand)
-                    .withValues(alpha: 0.38),
-                blurRadius: 42,
-                spreadRadius: 4,
+  Widget _buildBar({required bool enabled}) {
+    return Consumer(
+      builder: (_, ref, __) {
+        final runTime = ref.watch(runTimeProvider);
+        final connected = enabled && isStart && runTime != null;
+
+        final List<Color> colors;
+        final Color glow;
+        if (!enabled) {
+          colors = const [Color(0xFF2C3358), Color(0xFF23294A)];
+          glow = XbColors.brand;
+        } else if (connected) {
+          colors = const [Color(0xFF2BD07C), Color(0xFF12A05C)];
+          glow = const Color(0xFF22C55E);
+        } else {
+          colors = const [Color(0xFF5B6BEE), Color(0xFF4A3FC8)];
+          glow = XbColors.brandSoft;
+        }
+
+        final title = !enabled
+            ? '启动代理'
+            : (connected ? '停止代理' : '启动代理');
+        final subtitle = !enabled
+            ? '暂无订阅，请先登录'
+            : (connected
+                ? '运行时长 ${utils.getTimeText(runTime)} · 已加密传输'
+                : '自动选择延迟最低的节点');
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? handleSwitchStart : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut,
+            height: 74,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: colors,
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
-            ],
-          ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: glow.withValues(alpha: 0.28),
+                        blurRadius: 26,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
               children: [
-                Icon(
-                  isStart ? Icons.stop_rounded : Icons.power_settings_new_rounded,
-                  size: 40,
-                  color: Colors.white,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  isStart ? '停止' : '连接',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: Icon(
+                    connected ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    size: 26,
+                    color: enabled
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.55),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Consumer(
-                  builder: (_, ref, __) {
-                    final runTime = ref.watch(runTimeProvider);
-                    final text = utils.getTimeText(runTime);
-                    return Text(
-                      runTime == null ? '未连接' : text,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Colors.white.withValues(alpha: 0.85),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                          color: enabled
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.62),
+                        ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.2,
+                          color: Colors.white.withValues(
+                            alpha: enabled ? 0.80 : 0.50,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

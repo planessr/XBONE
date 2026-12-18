@@ -111,23 +111,64 @@ class XBoardOutboundMode extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: XbColors.text)),
                   const Spacer(),
-                  if (tunEnabled)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: XbColors.ok.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text('TUN',
-                          style: TextStyle(fontSize: 9.5, color: XbColors.ok)),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _handleTunToggle(context, ref, !tunEnabled),
+                    child: Row(
+                      children: [
+                        Text(
+                          'TUN',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                tunEnabled ? FontWeight.w700 : FontWeight.w500,
+                            color: tunEnabled ? XbColors.ok : XbColors.textSub,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          width: 40,
+                          height: 23,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: tunEnabled
+                                ? XbColors.ok
+                                : const Color(0xFF2A3150),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: tunEnabled
+                                  ? XbColors.ok
+                                  : Colors.white.withValues(alpha: 0.10),
+                            ),
+                          ),
+                          child: AnimatedAlign(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOut,
+                            alignment: tunEnabled
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              width: 17,
+                              height: 17,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: Colors.black.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Row(
@@ -141,12 +182,6 @@ class XBoardOutboundMode extends StatelessWidget {
                       label: '全局',
                       selected: mode == Mode.global,
                       onTap: () => _handleModeChange(ref, Mode.global),
-                    ),
-                    _segItem(
-                      label: 'TUN',
-                      selected: tunEnabled,
-                      selectedColor: XbColors.ok,
-                      onTap: () => _handleTunToggle(context, ref, !tunEnabled),
                     ),
                   ],
                 ),

@@ -1,0 +1,81 @@
+name: Router Panel (Go)
+on:
+  workflow_dispatch:
+env:
+  FLUTTER_CHANNEL: stable
+  GO_VERSION: '1.23'
+  NDK_VERSION: r27c
+
+jobs:
+  panel:
+    name: Router Panel (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build panel binaries
+        working-directory: router-panel
+        run: |
+          set -e
+          mkdir -p ../dist-panel
+          # amd64
+          GOOS=linux GOARCH=amd64 go build -o ../dist-panel/xbone-panel-linux-amd64 .
+          # arm64
+          GOOS=linux GOARCH=arm64 go build -o ../dist-panel/xbone-panel-linux-arm64 .
+          # armv7
+          GOOS=linux GOARCH=arm GOARM=7 go build -o ../dist-panel/xbone-panel-linux-armv7 .
+          # OpenWrt / iStoreOS ipk 包（含 procd 开机服务注册）
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-amd64 amd64 latest ../dist-panel
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-arm64 arm64 latest ../dist-panel
+          sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-armv7 armv7 latest ../dist-panel
+          cp install.sh ../dist-panel/install.sh
+      - name: Upload Panel Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-panel-bin
+          path: ./dist-panel
+          overwrite: true
+
+
+  publish:
+    name: Publish Router Panel
+    needs: [panel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-panel-bin
+          path: release-out
+
+      - name: Rename and upload to latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          mkdir -p assets-out
+          find release-out -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
+            -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \
+            -o -name "*.dmg" -o -name "*.ipk" \) | while read -r f; do
+            base=$(basename "$f"); new=${base/Flclash/XBONE}
+            case "$new" in *windows-amd64.zip) new=${new/-amd64.zip/-amd64-portable.zip} ;; esac
+            cp "$f" "assets-out/$new"
+          done
+          cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
+          cp release-out/install.sh assets-out/ 2>/dev/null || true
+          ls -lh assets-out/ || true
+          if [ -z "$(ls -A assets-out 2>/dev/null)" ]; then echo "没有可发布产物，跳过"; exit 0; fi
+          TAG="latest"; NOTES=".github/release_template.md"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "XBONE latest" --prerelease --notes-file "$NOTES"
+          fi
+          gh release upload "$TAG" assets-out/* --clobber

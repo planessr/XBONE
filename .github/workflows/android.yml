@@ -1,0 +1,149 @@
+name: Android (arm64)
+on:
+  workflow_dispatch:
+env:
+  FLUTTER_CHANNEL: stable
+  GO_VERSION: '1.23'
+  NDK_VERSION: r27c
+
+jobs:
+  android:
+    name: Android (arm64)
+    runs-on: ubuntu-latest
+    # 签名口令必须挂在 job 级 env：只有 job 级 env 才会继承给 dart/flutter 调起的 Gradle 进程。
+    # （步骤级 env 只对那一步生效，Gradle 读不到，isRelease 会判定为 false，退回 debug 签名。）
+    env:
+      XBONE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/keystore.jks
+      XBONE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      XBONE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      XBONE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Setup Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Flutter Pub Get
+        run: flutter pub get
+
+      # 正式签名：密钥库与口令放仓库 Secrets，构建时还原到 android/app/keystore.jks，
+      # 口令走环境变量（gradle 里 local.properties 读不到就回退到这些环境变量）。
+      # Secrets 没配时这里直接跳过，构建退回 debug 签名，不阻断流水线。
+      - name: Restore Android release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "⚠️ 未配置 ANDROID_KEYSTORE_BASE64，本次仍用 debug 签名"
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$XBONE_KEYSTORE_FILE"
+          ls -l "$XBONE_KEYSTORE_FILE"
+          echo "✅ 已还原 release 密钥库（别名 $ANDROID_KEY_ALIAS）"
+
+      # 生成的 .g.dart / .freezed.dart 已提交到仓库，CI 不再执行 build_runner
+      # （旧版 analyzer 与 Dart 3.14 不兼容，会在代码生成阶段崩溃）
+
+      # 部分第三方插件（dynamic_color 1.7.0 写死 31、file_picker 8.3.7 写死 34 等）
+      # 把 compileSdk 写死成低于 36 的数值，但其传递依赖要求 36，会在
+      # checkReleaseAarMetadata 阶段失败。这里在打包前统一把所有插件 android 工程里
+      # 写死的数值 compileSdk / compileSdkVersion 抬到 36（保留原 DSL 写法与分隔符）。
+      - name: Patch third-party plugin compileSdk
+        shell: bash
+        run: |
+          set -e
+          find "$HOME/.pub-cache" \( -path "*/android/build.gradle" -o -path "*/android/build.gradle.kts" \) -print0 |
+            while IFS= read -r -d '' f; do
+              perl -0pi -e 's/\bcompileSdk(Version)?(\s*=\s*|\s+)(\d+)/my $k=$1||""; my $sep=$2; my $n=$3; $n<36?sprintf("compileSdk%s%s36",$k,$sep):sprintf("compileSdk%s%s%d",$k,$sep,$n)/ge' "$f"
+            done
+          grep -RnE "compileSdk(Version)?[[:space:]=]+[0-9]+" \
+            "$HOME/.pub-cache/hosted"/*/dynamic_color-*/android/ \
+            "$HOME/.pub-cache/hosted"/*/file_picker-*/android/ || true
+
+      - name: Build Android APK
+        env:
+          ANDROID_NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: dart setup.dart android --arch arm64 --env stable
+
+      # 把证书指纹打进日志，方便确认这次到底走的是正式签名还是 debug 签名
+      - name: Verify APK signature
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=$(ls dist/*.apk | head -1)
+          echo "APK: $APK"
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)" || true
+
+      - name: Upload Android Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbone-android-arm64
+          path: ./dist
+          overwrite: true
+
+
+  publish:
+    name: Publish Android
+    needs: [android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xbone-android-arm64
+          path: release-out
+
+      - name: Rename and upload to latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          mkdir -p assets-out
+          find release-out -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
+            -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \
+            -o -name "*.dmg" -o -name "*.ipk" \) | while read -r f; do
+            base=$(basename "$f"); new=${base/Flclash/XBONE}
+            case "$new" in *windows-amd64.zip) new=${new/-amd64.zip/-amd64-portable.zip} ;; esac
+            cp "$f" "assets-out/$new"
+          done
+          cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
+          cp release-out/install.sh assets-out/ 2>/dev/null || true
+          ls -lh assets-out/ || true
+          if [ -z "$(ls -A assets-out 2>/dev/null)" ]; then echo "没有可发布产物，跳过"; exit 0; fi
+          TAG="latest"; NOTES=".github/release_template.md"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "XBONE latest" --prerelease --notes-file "$NOTES"
+          fi
+          gh release upload "$TAG" assets-out/* --clobber
