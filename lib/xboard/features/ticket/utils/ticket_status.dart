@@ -11,8 +11,7 @@ class TicketStatus {
       status == 1 ? scheme.onSurfaceVariant : scheme.primary;
 
   /// replyStatus: 0=已回复, 1=等待回复
-  static String replyText(int replyStatus) =>
-      replyStatus == 1 ? '等待回复' : '已回复';
+  static String replyText(int replyStatus) => replyStatus == 1 ? '等待回复' : '已回复';
 
   static Color replyColor(int replyStatus, ColorScheme scheme) =>
       replyStatus == 1 ? Colors.orange : Colors.green;

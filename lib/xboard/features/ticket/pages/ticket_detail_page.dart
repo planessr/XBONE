@@ -92,12 +92,14 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(getTicketProvider(widget.ticketId));
-    final isDesktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+    final isDesktop =
+        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
     return Scaffold(
       appBar: AppBar(
         title: detailAsync.maybeWhen(
-          data: (d) => Text(d.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
+          data: (d) =>
+              Text(d.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
           orElse: () => const Text('工单详情'),
         ),
         centerTitle: true,
@@ -133,8 +135,9 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
           ),
         ),
         data: (detail) {
-          _logger.info('[工单详情页] 渲染工单 ${detail.id}，消息数=${detail.messages.length}，'
-              'status=${detail.status} replyStatus=${detail.replyStatus}');
+          _logger
+              .info('[工单详情页] 渲染工单 ${detail.id}，消息数=${detail.messages.length}，'
+                  'status=${detail.status} replyStatus=${detail.replyStatus}');
           for (var i = 0; i < detail.messages.length; i++) {
             final m = detail.messages[i];
             _logger.info('[工单详情页] 消息[$i] isMe=${m.isMe} '
@@ -144,7 +147,10 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             children: [
               _buildHeader(context, detail),
               Expanded(child: _buildMessages(detail)),
-              if (detail.status != 1) _buildReplyBar(context) else _buildClosedHint(),
+              if (detail.status != 1)
+                _buildReplyBar(context)
+              else
+                _buildClosedHint(),
             ],
           );
         },
@@ -297,36 +303,36 @@ class _MessageBubble extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxBubbleWidth),
         child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isMe
-              ? colorScheme.primary
-              : colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment:
-              isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.message,
-              style: TextStyle(
-                color: isMe ? colorScheme.onPrimary : colorScheme.onSurface,
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isMe
+                ? colorScheme.primary
+                : colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment:
+                isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.message,
+                style: TextStyle(
+                  color: isMe ? colorScheme.onPrimary : colorScheme.onSurface,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              formatTime(message.createdAt),
-              style: TextStyle(
-                fontSize: 11,
-                color: isMe
-                    ? colorScheme.onPrimary.withValues(alpha: 0.7)
-                    : colorScheme.onSurfaceVariant,
+              const SizedBox(height: 4),
+              Text(
+                formatTime(message.createdAt),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isMe
+                      ? colorScheme.onPrimary.withValues(alpha: 0.7)
+                      : colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );

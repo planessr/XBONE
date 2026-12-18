@@ -1,4 +1,3 @@
-
 import 'package:fl_clash/xboard/services/services.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/initialization/initialization.dart';
@@ -12,11 +11,13 @@ import 'package:fl_clash/xboard/features/shared/shared.dart';
 import 'package:fl_clash/xboard/config/utils/config_file_loader.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
+
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
+
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -24,22 +25,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   bool _rememberPassword = false;
   bool _isPasswordVisible = false;
   late XBoardStorageService _storageService;
-  
+
   // 从配置文件加载的应用信息
   String _appTitle = 'XBoard';
   String _appWebsite = 'example.com';
-  
+
   @override
   void initState() {
     super.initState();
     _storageService = ref.read(storageServiceProvider);
     _loadSavedCredentials();
     _loadAppInfo();
-    
+
     // ✅ 调用统一初始化服务
     _initializeXBoard();
   }
-  
+
   /// 加载应用信息（标题和网站）
   Future<void> _loadAppInfo() async {
     final title = await ConfigFileLoaderHelper.getAppTitle();
@@ -51,13 +52,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       });
     }
   }
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
-  
+
   /// 初始化 XBoard（统一入口）
   Future<void> _initializeXBoard() async {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -68,9 +70,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       }
     });
   }
+
   void refreshCredentials() {
     _loadSavedCredentials();
   }
+
   Future<void> _loadSavedCredentials() async {
     try {
       final savedEmail = await _storageService.getSavedEmail();
@@ -79,7 +83,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       if (savedEmail != null && savedEmail.isNotEmpty) {
         _emailController.text = savedEmail;
       }
-      if (savedPassword != null && savedPassword.isNotEmpty && rememberPassword) {
+      if (savedPassword != null &&
+          savedPassword.isNotEmpty &&
+          rememberPassword) {
         _passwordController.text = savedPassword;
       }
       _rememberPassword = rememberPassword;
@@ -90,6 +96,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       // 忽略加载凭据失败,继续正常流程
     }
   }
+
   Future<void> _login() async {
     if (_formKey.currentState!.validate()) {
       final userNotifier = ref.read(xboardUserProvider.notifier);
@@ -130,6 +137,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       }
     }
   }
+
   void _navigateToRegister() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => const RegisterPage()),
@@ -137,13 +145,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     _loadSavedCredentials();
     _initializeXBoard(); // 重新初始化
   }
-  
+
   void _navigateToForgotPassword() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => const ForgotPasswordPage()),
     );
     _initializeXBoard(); // 重新初始化
   }
+
   @override
   Widget build(BuildContext context) {
     final initState = ref.watch(initializationProvider);
@@ -164,7 +173,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             children: [
               Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 400),
                     child: Form(
@@ -207,7 +217,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           Center(
                             child: Text(
                               initState.isFailed &&
-                                      (initState.errorMessage?.isNotEmpty ?? false)
+                                      (initState.errorMessage?.isNotEmpty ??
+                                          false)
                                   ? '初始化失败：${initState.errorMessage}'
                                   : '登录后即可使用全部服务',
                               textAlign: TextAlign.center,
@@ -310,22 +321,25 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             child: Container(
                               height: 54,
                               decoration: BoxDecoration(
-                                gradient: initState.isReady && !userState.isLoading
+                                gradient: initState.isReady &&
+                                        !userState.isLoading
                                     ? XbColors.brandGradient
                                     : LinearGradient(colors: [
                                         XbColors.brand.withValues(alpha: 0.4),
                                         XbColors.purple.withValues(alpha: 0.4),
                                       ]),
                                 borderRadius: BorderRadius.circular(16),
-                                boxShadow: initState.isReady && !userState.isLoading
-                                    ? [
-                                        BoxShadow(
-                                          color: XbColors.brand.withValues(alpha: 0.35),
-                                          blurRadius: 18,
-                                          offset: const Offset(0, 8),
-                                        ),
-                                      ]
-                                    : null,
+                                boxShadow:
+                                    initState.isReady && !userState.isLoading
+                                        ? [
+                                            BoxShadow(
+                                              color: XbColors.brand
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 18,
+                                              offset: const Offset(0, 8),
+                                            ),
+                                          ]
+                                        : null,
                               ),
                               alignment: Alignment.center,
                               child: userState.isLoading
@@ -334,7 +348,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       height: 20,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation(Colors.white),
+                                        valueColor: AlwaysStoppedAnimation(
+                                            Colors.white),
                                       ),
                                     )
                                   : Text(
@@ -382,52 +397,52 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 
-    /// 构建初始化状态指示器
-    Widget _buildInitializationIndicator(InitializationState initState) {
-      Color statusColor;
-      IconData statusIcon;
-      
-      switch (initState.status) {
-        case InitializationStatus.checkingDomain:
-        case InitializationStatus.initializingSDK:
-          statusColor = Colors.orange;
-          statusIcon = Icons.sync;
-          break;
-        case InitializationStatus.ready:
-          statusColor = Colors.green;
-          statusIcon = Icons.check_circle;
-          break;
-        case InitializationStatus.failed:
-          statusColor = Colors.red;
-          statusIcon = Icons.error;
-          break;
-        case InitializationStatus.idle:
-          statusColor = Colors.grey;
-          statusIcon = Icons.dns;
-          break;
-      }
-      
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          initState.isInitializing
-              ? SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                  ),
-                )
-              : Icon(
-                  statusIcon,
-                  size: 12,
-                  color: statusColor,
-                ),
-        ],
-      );
+  /// 构建初始化状态指示器
+  Widget _buildInitializationIndicator(InitializationState initState) {
+    Color statusColor;
+    IconData statusIcon;
+
+    switch (initState.status) {
+      case InitializationStatus.checkingDomain:
+      case InitializationStatus.initializingSDK:
+        statusColor = Colors.orange;
+        statusIcon = Icons.sync;
+        break;
+      case InitializationStatus.ready:
+        statusColor = Colors.green;
+        statusIcon = Icons.check_circle;
+        break;
+      case InitializationStatus.failed:
+        statusColor = Colors.red;
+        statusIcon = Icons.error;
+        break;
+      case InitializationStatus.idle:
+        statusColor = Colors.grey;
+        statusIcon = Icons.dns;
+        break;
     }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        initState.isInitializing
+            ? SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                ),
+              )
+            : Icon(
+                statusIcon,
+                size: 12,
+                color: statusColor,
+              ),
+      ],
+    );
   }
+}
 
 /// 深色输入框
 class _XbField extends StatelessWidget {
@@ -465,7 +480,8 @@ class _XbField extends StatelessWidget {
         fillColor: XbColors.card,
         prefixIcon: Icon(icon, size: 19, color: XbColors.textDim),
         suffixIcon: suffix,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),

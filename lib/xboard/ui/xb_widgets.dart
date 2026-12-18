@@ -23,8 +23,10 @@ class XbTopBar extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: XbDeco.icon(XbColors.brandSoft, Color(0xFF5B4BD6), radius: 13),
-            child: const Icon(Icons.shield_rounded, size: 21, color: Colors.white),
+            decoration:
+                XbDeco.icon(XbColors.brandSoft, Color(0xFF5B4BD6), radius: 13),
+            child:
+                const Icon(Icons.shield_rounded, size: 21, color: Colors.white),
           ),
           const Spacer(),
           if (trailing != null) trailing!,
@@ -40,7 +42,8 @@ class XbTopBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: XbColors.card,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.07)),
                   ),
                   child: const Icon(Icons.notifications_none_rounded,
                       size: 20, color: XbColors.text),
@@ -96,13 +99,15 @@ class XbCard extends StatelessWidget {
           ? BoxDecoration(
               gradient: gradient,
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: border ?? Colors.white.withValues(alpha: 0.08)),
+              border: Border.all(
+                  color: border ?? Colors.white.withValues(alpha: 0.08)),
             )
           : XbDeco.card(radius: radius, color: color, border: border),
       child: child,
     );
     if (onTap == null) return content;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: content);
+    return GestureDetector(
+        onTap: onTap, behavior: HitTestBehavior.opaque, child: content);
   }
 }
 
@@ -183,7 +188,8 @@ class XbRow extends StatelessWidget {
             ),
             if (trailing != null) trailing!,
             if (showArrow)
-              const Icon(Icons.chevron_right_rounded, size: 20, color: XbColors.textDim),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 20, color: XbColors.textDim),
           ],
         ),
       ),
@@ -232,8 +238,11 @@ class XbSegmented extends StatelessWidget {
                     labels[i],
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: selected == i ? FontWeight.w600 : FontWeight.w400,
-                      color: selected == i ? Colors.white : const Color(0xFFA9B3CE),
+                      fontWeight:
+                          selected == i ? FontWeight.w600 : FontWeight.w400,
+                      color: selected == i
+                          ? Colors.white
+                          : const Color(0xFFA9B3CE),
                     ),
                   ),
                 ),
@@ -300,13 +309,17 @@ class XbBottomBar extends StatelessWidget {
                           width: 34,
                           height: 30,
                           decoration: BoxDecoration(
-                            gradient: selectedIndex == i ? XbColors.brandGradient : null,
+                            gradient: selectedIndex == i
+                                ? XbColors.brandGradient
+                                : null,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
                             _items[i].$1,
                             size: 19,
-                            color: selectedIndex == i ? Colors.white : XbColors.textSub,
+                            color: selectedIndex == i
+                                ? Colors.white
+                                : XbColors.textSub,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -314,9 +327,12 @@ class XbBottomBar extends StatelessWidget {
                           _items[i].$2,
                           style: TextStyle(
                             fontSize: 9.5,
-                            fontWeight:
-                                selectedIndex == i ? FontWeight.w600 : FontWeight.w400,
-                            color: selectedIndex == i ? Colors.white : XbColors.textSub,
+                            fontWeight: selectedIndex == i
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: selectedIndex == i
+                                ? Colors.white
+                                : XbColors.textSub,
                           ),
                         ),
                       ],
@@ -347,6 +363,520 @@ class XbSectionTitle extends StatelessWidget {
           Text(text, style: XbText.label),
           const Spacer(),
           if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+/// 页面骨架：深色渐变底 + 安全区
+class XbScaffold extends StatelessWidget {
+  final Widget child;
+  final Widget? bottomNavigationBar;
+  final bool resizeToAvoidBottomInset;
+
+  const XbScaffold({
+    super.key,
+    required this.child,
+    this.bottomNavigationBar,
+    this.resizeToAvoidBottomInset = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: XbColors.bg,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+      bottomNavigationBar: bottomNavigationBar,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [XbColors.bgTop, XbColors.bg],
+          ),
+        ),
+        child: SafeArea(top: true, bottom: false, child: child),
+      ),
+    );
+  }
+}
+
+/// 二级页头部：返回箭头 + 居中标题 + 右侧动作
+class XbHeader extends StatelessWidget {
+  final String title;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  const XbHeader({super.key, required this.title, this.onBack, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+      child: SizedBox(
+        height: 46,
+        child: Row(
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onBack ??
+                  () {
+                    final navigator = Navigator.of(context);
+                    if (navigator.canPop()) navigator.pop();
+                  },
+              child: const SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(Icons.arrow_back_rounded,
+                    size: 22, color: XbColors.text),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: XbColors.text,
+                  ),
+                ),
+              ),
+            ),
+            trailing ?? const SizedBox(width: 40),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 绿/灰胶囊开关（与首页 TUN 开关同一套视觉）
+class XbSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Color onColor;
+
+  const XbSwitch({
+    super.key,
+    required this.value,
+    this.onChanged,
+    this.onColor = XbColors.ok,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 46,
+        height: 27,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: value ? onColor : const Color(0xFF2A3150),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 21,
+            height: 21,
+            decoration: const BoxDecoration(
+                color: Colors.white, shape: BoxShape.circle),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 可选中的胶囊标签
+class XbChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  const XbChip({
+    super.key,
+    required this.label,
+    this.selected = false,
+    this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? null : Colors.white.withValues(alpha: 0.05),
+          gradient: selected ? XbColors.brandGradient : null,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: selected
+                ? Colors.transparent
+                : Colors.white.withValues(alpha: 0.08),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 14, color: selected ? Colors.white : XbColors.textSub),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? Colors.white : const Color(0xFFC1C9E2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 图标 + 标签 + 数值的小统计块（邀请页 2×2 用）
+class XbStatTile extends StatelessWidget {
+  final IconData icon;
+  final Color colorA;
+  final Color colorB;
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const XbStatTile({
+    super.key,
+    required this.icon,
+    required this.colorA,
+    required this.colorB,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return XbCard(
+      padding: const EdgeInsets.all(12),
+      radius: 16,
+      child: Row(
+        children: [
+          XbIconBlock(icon: icon, colorA: colorA, colorB: colorB, size: 34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: XbText.tiny),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: valueColor ?? XbColors.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 浅蓝描边提示框
+class XbNotice extends StatelessWidget {
+  final String text;
+  final IconData icon;
+
+  const XbNotice(
+      {super.key, required this.text, this.icon = Icons.info_outline_rounded});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: XbColors.brand.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XbColors.brandSoft.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: XbColors.brandSoft),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.55,
+                color: Color(0xFFAEB9DC),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 主按钮（蓝紫渐变）
+class XbPrimaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final double height;
+
+  const XbPrimaryButton({
+    super.key,
+    required this.label,
+    this.onTap,
+    this.icon,
+    this.height = 46,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: XbColors.brandGradient,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: XbColors.brand.withValues(alpha: 0.35),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 7),
+            ],
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 次级按钮（半透明底）
+class XbSoftButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final double height;
+
+  const XbSoftButton({
+    super.key,
+    required this.label,
+    this.onTap,
+    this.icon,
+    this.height = 46,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 17, color: Colors.white),
+              const SizedBox(width: 7),
+            ],
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 深色输入框
+class XbField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String hint;
+  final int minLines;
+  final int maxLines;
+  final int? maxLength;
+  final ValueChanged<String>? onChanged;
+
+  const XbField({
+    super.key,
+    this.controller,
+    required this.hint,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.maxLength,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+      ),
+      child: TextField(
+        controller: controller,
+        minLines: minLines,
+        maxLines: maxLines,
+        maxLength: maxLength,
+        onChanged: onChanged,
+        style:
+            const TextStyle(fontSize: 13.5, color: XbColors.text, height: 1.5),
+        cursorColor: XbColors.brandSoft,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(fontSize: 13, color: XbColors.textDim),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          counterStyle: const TextStyle(fontSize: 10, color: XbColors.textDim),
+        ),
+      ),
+    );
+  }
+}
+
+/// 趋势柱状图数据
+class XbBarDatum {
+  final String label;
+  final int up;
+  final int down;
+
+  const XbBarDatum({required this.label, required this.up, required this.down});
+
+  int get total => up + down;
+}
+
+/// 上行 / 下行堆叠柱状图
+class XbBarChart extends StatelessWidget {
+  final List<XbBarDatum> data;
+  final double height;
+
+  const XbBarChart({super.key, required this.data, this.height = 132});
+
+  @override
+  Widget build(BuildContext context) {
+    if (data.isEmpty) {
+      return SizedBox(
+        height: height,
+        child: const Center(
+          child: Text('暂无记录 / No data', style: XbText.tiny),
+        ),
+      );
+    }
+    final maxTotal =
+        data.map((e) => e.total).fold<int>(1, (a, b) => a > b ? a : b);
+    return SizedBox(
+      height: height,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final d in data)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              height: (height - 34) * (d.up / maxTotal),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF7C5CFF),
+                                borderRadius: BorderRadius.vertical(
+                                    top: Radius.circular(4)),
+                              ),
+                            ),
+                            Container(
+                              height: (height - 34) * (d.down / maxTotal),
+                              decoration: BoxDecoration(
+                                color: XbColors.blue,
+                                borderRadius: BorderRadius.vertical(
+                                  bottom: Radius.circular(d.up > 0 ? 0 : 4),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(d.label,
+                        style: const TextStyle(
+                            fontSize: 9.5, color: XbColors.textDim)),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

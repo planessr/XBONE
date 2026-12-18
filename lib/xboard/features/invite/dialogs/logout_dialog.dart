@@ -39,7 +39,8 @@ class LogoutDialog extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        XBoardNotification.showError(appLocalizations.logoutFailed(e.toString()));
+        XBoardNotification.showError(
+            appLocalizations.logoutFailed(e.toString()));
       }
     }
   }

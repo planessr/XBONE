@@ -12,7 +12,7 @@ class WalletDetailsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inviteState = ref.watch(inviteProvider);
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -70,7 +70,7 @@ class WalletDetailsCard extends ConsumerWidget {
                   Expanded(
                     child: StatItemWidget(
                       title: appLocalizations.walletBalance,
-                      value: inviteState.formattedWalletBalance, 
+                      value: inviteState.formattedWalletBalance,
                       icon: Icons.account_balance,
                     ),
                   ),

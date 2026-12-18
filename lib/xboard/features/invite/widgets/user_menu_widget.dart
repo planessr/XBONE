@@ -23,7 +23,8 @@ class UserMenuWidget extends ConsumerWidget {
             children: [
               const Icon(Icons.logout, color: Colors.red),
               const SizedBox(width: 8),
-              Text(appLocalizations.logout, style: const TextStyle(color: Colors.red)),
+              Text(appLocalizations.logout,
+                  style: const TextStyle(color: Colors.red)),
             ],
           ),
         ),

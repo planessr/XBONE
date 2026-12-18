@@ -40,8 +40,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget>
     _slideAnimation = Tween<Offset>(
       begin: widget.isFromUser ? const Offset(0.3, 0) : const Offset(-0.3, 0),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
-    
+    ).animate(
+        CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
+
     _animationController.forward();
   }
 
@@ -54,7 +55,8 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget>
   @override
   Widget build(BuildContext context) {
     // 解析时间戳
-    final DateTime dateTime = DateTime.tryParse(widget.timestamp) ?? DateTime.now();
+    final DateTime dateTime =
+        DateTime.tryParse(widget.timestamp) ?? DateTime.now();
     DateFormat('HH:mm').format(dateTime);
 
     return FadeTransition(
@@ -62,28 +64,29 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget>
       child: SlideTransition(
         position: _slideAnimation,
         child: Row(
-            mainAxisAlignment: widget.isFromUser 
-                ? MainAxisAlignment.end 
-                : MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!widget.isFromUser) _buildAvatar(context),
-              const SizedBox(width: 8),
-              Flexible(
-                child: _buildMessageContent(),
-              ),
-              const SizedBox(width: 8),
-              if (widget.isFromUser) _buildAvatar(context, isUser: true),
-            ],
-          ),
+          mainAxisAlignment: widget.isFromUser
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!widget.isFromUser) _buildAvatar(context),
+            const SizedBox(width: 8),
+            Flexible(
+              child: _buildMessageContent(),
+            ),
+            const SizedBox(width: 8),
+            if (widget.isFromUser) _buildAvatar(context, isUser: true),
+          ],
         ),
-      );
+      ),
+    );
   }
 
   /// 构建消息内容（根据类型决定是否显示气泡）
   Widget _buildMessageContent() {
-    final bool isPureImageMessage = widget.attachments.isNotEmpty && widget.message.isEmpty;
-    
+    final bool isPureImageMessage =
+        widget.attachments.isNotEmpty && widget.message.isEmpty;
+
     if (isPureImageMessage) {
       // 纯图片消息：无气泡边框
       return ConstrainedBox(

@@ -46,7 +46,8 @@ class _Legend extends StatelessWidget {
         Container(
           width: 12,
           height: 12,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+              color: color, borderRadius: BorderRadius.circular(3)),
         ),
         const SizedBox(width: 6),
         Text(label, style: const TextStyle(fontSize: 12)),
@@ -99,12 +100,14 @@ class _BarPainter extends CustomPainter {
       final groupX = groupWidth * i;
       // 上传柱（左）
       canvas.drawRect(
-        Rect.fromLTWH(groupX + groupWidth * 0.16, size.height - upHeight, barWidth, upHeight),
+        Rect.fromLTWH(groupX + groupWidth * 0.16, size.height - upHeight,
+            barWidth, upHeight),
         upPaint,
       );
       // 下载柱（右）
       canvas.drawRect(
-        Rect.fromLTWH(groupX + groupWidth * 0.52, size.height - downHeight, barWidth, downHeight),
+        Rect.fromLTWH(groupX + groupWidth * 0.52, size.height - downHeight,
+            barWidth, downHeight),
         downPaint,
       );
 
@@ -116,7 +119,8 @@ class _BarPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(groupX + (groupWidth - tp.width) / 2, size.height - 4));
+      tp.paint(canvas,
+          Offset(groupX + (groupWidth - tp.width) / 2, size.height - 4));
     }
   }
 

@@ -129,7 +129,6 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
       );
     }
 
-
     // 标记消息为已读
     void markMessagesAsRead() {
       final unreadMessageIds = chatState.messages
@@ -171,36 +170,37 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
 
     // 页面构建
     // 根据操作系统平台判断设备类型
-    final isDesktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-    
+    final isDesktop =
+        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+
     final scaffold = Scaffold(
-      appBar: isDesktop 
-        ? null  // 桌面端不显示 AppBar，由 Shell 提供导航
-        : AppBar(
-            title: Column(
-              children: [
-                Text(appLocalizations.onlineSupportTitle),
-                // 连接状态显示在标题下方
-                Text(
-                  getConnectionStatusText(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: getConnectionStatusColor(),
+      appBar: isDesktop
+          ? null // 桌面端不显示 AppBar，由 Shell 提供导航
+          : AppBar(
+              title: Column(
+                children: [
+                  Text(appLocalizations.onlineSupportTitle),
+                  // 连接状态显示在标题下方
+                  Text(
+                    getConnectionStatusText(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: getConnectionStatusColor(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+              centerTitle: true,
+              // actions: [
+              //   // 添加清除历史按钮
+              //   IconButton(
+              //     icon: const Icon(Icons.delete_outline),
+              //     tooltip: '清除历史记录',
+              //     onPressed: showClearHistoryDialog,
+              //   ),
+              //   const SizedBox(width: 8),
+              // ],
             ),
-            centerTitle: true,
-        // actions: [
-        //   // 添加清除历史按钮
-        //   IconButton(
-        //     icon: const Icon(Icons.delete_outline),
-        //     tooltip: '清除历史记录',
-        //     onPressed: showClearHistoryDialog,
-        //   ),
-        //   const SizedBox(width: 8),
-        // ],
-      ),
       body: Column(
         children: [
           // 消息列表
@@ -208,7 +208,8 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
             child: chatState.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : chatState.messages.isEmpty
-                    ? Center(child: Text(appLocalizations.onlineSupportNoMessages))
+                    ? Center(
+                        child: Text(appLocalizations.onlineSupportNoMessages))
                     : CustomScrollView(
                         controller: scrollController,
                         // 反转滚动视图，使最新消息在底部
@@ -311,7 +312,8 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
                         borderSide: BorderSide.none,
                       ),
                       filled: true,
-                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      fillColor:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 8,
@@ -333,7 +335,8 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         )
                       : IconButton(
@@ -347,7 +350,7 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
         ],
       ),
     );
-    
+
     // 移动端需要拦截返回按钮，桌面端直接返回 scaffold
     if (isDesktop) {
       return scaffold;

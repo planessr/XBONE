@@ -16,6 +16,10 @@ import 'package:fl_clash/xboard/features/invite/pages/invite_referral_page.dart'
 import 'package:fl_clash/xboard/features/order/pages/order_list_page.dart';
 import 'package:fl_clash/xboard/features/help/pages/help_center_page.dart';
 import 'package:fl_clash/xboard/features/traffic/pages/traffic_log_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_dns_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_routing_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_feedback_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_connection_mode_page.dart';
 import 'package:fl_clash/xboard/features/help/pages/knowledge_detail_page.dart';
 import 'package:fl_clash/xboard/features/help/providers/knowledge_provider.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
@@ -30,245 +34,281 @@ import 'shell_layout.dart';
 
 // 路由列表
 final List<RouteBase> routes = [
-    // StatefulShellRoute - 包含侧边栏的主框架，保持各分支状态
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) {
-        return AdaptiveShellLayout(child: navigationShell);
-      },
-      branches: [
-        // 首页分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/',
-              name: 'home',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: XBoardHomePage(),
-              ),
+  // StatefulShellRoute - 包含侧边栏的主框架，保持各分支状态
+  StatefulShellRoute.indexedStack(
+    builder: (context, state, navigationShell) {
+      return AdaptiveShellLayout(child: navigationShell);
+    },
+    branches: [
+      // 首页分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/',
+            name: 'home',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: XBoardHomePage(),
             ),
-          ],
-        ),
-        
-        // 节点分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/servers',
-              name: 'servers',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: XbServersPage(),
-              ),
-            ),
-          ],
-        ),
-
-        // 套餐列表分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/plans',
-              name: 'plans',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: PlansView(),
-              ),
-            ),
-          ],
-        ),
-        
-        // 在线客服分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/support',
-              name: 'support',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: OnlineSupportPage(),
-              ),
-            ),
-          ],
-        ),
-        
-        // 我的分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/me',
-              name: 'me',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: XbMePage(),
-              ),
-            ),
-          ],
-        ),
-
-        // 邀请页面分支
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/invite',
-              name: 'invite',
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: InvitePage(),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-    
-    // 套餐购买页面（全屏，不在 Shell 内）
-    GoRoute(
-      path: '/plans/purchase',
-      name: 'plan_purchase',
-      pageBuilder: (context, state) {
-        final plan = state.extra as DomainPlan;
-        return MaterialPage(
-          child: PlanPurchasePage(plan: plan),
-        );
-      },
-    ),
-    
-    // 支付网关页面
-    GoRoute(
-      path: '/payment/gateway',
-      name: 'payment_gateway',
-      pageBuilder: (context, state) {
-        final params = state.extra as Map<String, dynamic>?;
-        return MaterialPage(
-          child: PaymentGatewayPage(
-            paymentUrl: params?['paymentUrl'] as String? ?? '',
-            tradeNo: params?['tradeNo'] as String? ?? '',
           ),
-        );
-      },
-    ),
-    
-    // 订阅详情页面
-    GoRoute(
-      path: '/subscription',
-      name: 'subscription',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: SubscriptionPage(),
+        ],
       ),
-    ),
 
-    // 订单记录页面
-    GoRoute(
-      path: '/orders',
-      name: 'orders',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: OrderListPage(),
-      ),
-    ),
-
-    // 流量使用明细页面
-    GoRoute(
-      path: '/traffic',
-      name: 'traffic',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: TrafficLogPage(),
-      ),
-    ),
-
-    // 邀请返利独立页面
-    GoRoute(
-      path: '/invite/referral',
-      name: 'invite_referral',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: InviteReferralPage(),
-      ),
-    ),
-
-    // 知识库文章详情页面
-    GoRoute(
-      path: '/knowledge/detail',
-      name: 'knowledge_detail',
-      pageBuilder: (context, state) {
-        final article = state.extra as KnowledgeArticle;
-        return MaterialPage(
-          child: KnowledgeDetailPage(article: article),
-        );
-      },
-    ),
-
-    // 账号页面
-    GoRoute(
-      path: '/account',
-      name: 'account',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: XbAccountPage(),
-      ),
-    ),
-
-    // 通知页面
-    GoRoute(
-      path: '/notice',
-      name: 'notice',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: XbNoticePage(),
-      ),
-    ),
-
-    // 帮助中心页面
-    GoRoute(
-      path: '/help',
-      name: 'help',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: HelpCenterPage(),
-      ),
-    ),
-
-    // 工单列表页面
-    GoRoute(
-      path: '/ticket',
-      name: 'ticket',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: TicketListPage(),
-      ),
-    ),
-
-    // 新建工单页面
-    GoRoute(
-      path: '/ticket/create',
-      name: 'ticket_create',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: CreateTicketPage(),
-      ),
-    ),
-
-    // 工单详情页面
-    GoRoute(
-      path: '/ticket/:id',
-      name: 'ticket_detail',
-      pageBuilder: (context, state) {
-        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-        return MaterialPage(
-          child: TicketDetailPage(ticketId: id),
-        );
-      },
-    ),
-    
-    // 登录页面
-    GoRoute(
-      path: '/login',
-      name: 'login',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: LoginPage(),
-      ),
-    ),
-    
-    // 加载页面
-    GoRoute(
-      path: '/loading',
-      name: 'loading',
-      pageBuilder: (context, state) => const MaterialPage(
-        child: Scaffold(
-          body: Center(
-            child: CircularProgressIndicator(),
+      // 节点分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/servers',
+            name: 'servers',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: XbServersPage(),
+            ),
           ),
+        ],
+      ),
+
+      // 套餐列表分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/plans',
+            name: 'plans',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: PlansView(),
+            ),
+          ),
+        ],
+      ),
+
+      // 在线客服分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/support',
+            name: 'support',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: OnlineSupportPage(),
+            ),
+          ),
+        ],
+      ),
+
+      // 我的分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/me',
+            name: 'me',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: XbMePage(),
+            ),
+          ),
+        ],
+      ),
+
+      // 邀请页面分支
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/invite',
+            name: 'invite',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: InvitePage(),
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  // 套餐购买页面（全屏，不在 Shell 内）
+  GoRoute(
+    path: '/plans/purchase',
+    name: 'plan_purchase',
+    pageBuilder: (context, state) {
+      final plan = state.extra as DomainPlan;
+      return MaterialPage(
+        child: PlanPurchasePage(plan: plan),
+      );
+    },
+  ),
+
+  // 支付网关页面
+  GoRoute(
+    path: '/payment/gateway',
+    name: 'payment_gateway',
+    pageBuilder: (context, state) {
+      final params = state.extra as Map<String, dynamic>?;
+      return MaterialPage(
+        child: PaymentGatewayPage(
+          paymentUrl: params?['paymentUrl'] as String? ?? '',
+          tradeNo: params?['tradeNo'] as String? ?? '',
+        ),
+      );
+    },
+  ),
+
+  // 订阅详情页面
+  GoRoute(
+    path: '/subscription',
+    name: 'subscription',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: SubscriptionPage(),
+    ),
+  ),
+
+  // 订单记录页面
+  GoRoute(
+    path: '/orders',
+    name: 'orders',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: OrderListPage(),
+    ),
+  ),
+
+  // 流量使用明细页面
+  GoRoute(
+    path: '/traffic',
+    name: 'traffic',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: TrafficLogPage(),
+    ),
+  ),
+
+  // 邀请返利独立页面
+  GoRoute(
+    path: '/invite/referral',
+    name: 'invite_referral',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: InviteReferralPage(),
+    ),
+  ),
+
+  // 知识库文章详情页面
+  GoRoute(
+    path: '/knowledge/detail',
+    name: 'knowledge_detail',
+    pageBuilder: (context, state) {
+      final article = state.extra as KnowledgeArticle;
+      return MaterialPage(
+        child: KnowledgeDetailPage(article: article),
+      );
+    },
+  ),
+
+  // 账号页面
+  GoRoute(
+    path: '/account',
+    name: 'account',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbAccountPage(),
+    ),
+  ),
+
+  // 通知页面
+  GoRoute(
+    path: '/notice',
+    name: 'notice',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbNoticePage(),
+    ),
+  ),
+
+  // 帮助中心页面
+  GoRoute(
+    path: '/help',
+    name: 'help',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: HelpCenterPage(),
+    ),
+  ),
+
+  // 路由规则页面
+  GoRoute(
+    path: '/routing',
+    name: 'routing',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbRoutingPage(),
+    ),
+  ),
+
+  // DNS 设置页面
+  GoRoute(
+    path: '/dns',
+    name: 'dns',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbDnsPage(),
+    ),
+  ),
+
+  // 连接模式页面
+  GoRoute(
+    path: '/connection-mode',
+    name: 'connection_mode',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbConnectionModePage(),
+    ),
+  ),
+
+  // 反馈问题页面
+  GoRoute(
+    path: '/feedback',
+    name: 'feedback',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbFeedbackPage(),
+    ),
+  ),
+
+  // 工单列表页面
+  GoRoute(
+    path: '/ticket',
+    name: 'ticket',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: TicketListPage(),
+    ),
+  ),
+
+  // 新建工单页面
+  GoRoute(
+    path: '/ticket/create',
+    name: 'ticket_create',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: CreateTicketPage(),
+    ),
+  ),
+
+  // 工单详情页面
+  GoRoute(
+    path: '/ticket/:id',
+    name: 'ticket_detail',
+    pageBuilder: (context, state) {
+      final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+      return MaterialPage(
+        child: TicketDetailPage(ticketId: id),
+      );
+    },
+  ),
+
+  // 登录页面
+  GoRoute(
+    path: '/login',
+    name: 'login',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: LoginPage(),
+    ),
+  ),
+
+  // 加载页面
+  GoRoute(
+    path: '/loading',
+    name: 'loading',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
         ),
       ),
     ),
+  ),
 ];
 
 /// 不带过渡动画的 Page
@@ -291,4 +331,3 @@ class NoTransitionPage<T> extends Page<T> {
     );
   }
 }
-

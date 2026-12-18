@@ -32,12 +32,15 @@ class XbMePage extends ConsumerWidget {
     final currentProfile = ref.watch(currentProfileProvider);
 
     final email = userInfo?.email ?? userState.email ?? '';
-    final total = userInfo?.transferLimit ?? subscriptionInfo?.transferLimit ?? 0;
-    final used = (userInfo?.uploadedBytes ?? 0) + (userInfo?.downloadedBytes ?? 0);
+    final total =
+        userInfo?.transferLimit ?? subscriptionInfo?.transferLimit ?? 0;
+    final used =
+        (userInfo?.uploadedBytes ?? 0) + (userInfo?.downloadedBytes ?? 0);
     final left = total > used ? total - used : 0;
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final expiredAt = userInfo?.expiredAt ?? subscriptionInfo?.expiredAt;
-    final fl_models.SubscriptionInfo? profileSub = currentProfile?.subscriptionInfo;
+    final fl_models.SubscriptionInfo? profileSub =
+        currentProfile?.subscriptionInfo;
 
     final commission =
         ((userInfo?.commissionBalanceInCents ?? 0) / 100).toStringAsFixed(2);
@@ -87,8 +90,8 @@ class XbMePage extends ConsumerWidget {
                         Container(
                           width: 42,
                           height: 42,
-                          decoration: XbDeco.icon(const Color(0xFF8C93FF),
-                              const Color(0xFF5B4BD6),
+                          decoration: XbDeco.icon(
+                              const Color(0xFF8C93FF), const Color(0xFF5B4BD6),
                               radius: 13),
                           child: const Icon(Icons.person_rounded,
                               size: 22, color: Colors.white),
@@ -135,8 +138,7 @@ class XbMePage extends ConsumerWidget {
                         value: ratio,
                         minHeight: 6,
                         backgroundColor: Colors.white.withValues(alpha: 0.16),
-                        valueColor:
-                            const AlwaysStoppedAnimation(XbColors.ok),
+                        valueColor: const AlwaysStoppedAnimation(XbColors.ok),
                       ),
                     ),
                     const SizedBox(height: 9),
@@ -236,6 +238,40 @@ class XbMePage extends ConsumerWidget {
                   ],
                 ),
               ),
+              const XbSectionTitle('网络设置'),
+              XbCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    XbRow(
+                      icon: Icons.power_settings_new_rounded,
+                      colorA: const Color(0xFF4FA8FF),
+                      colorB: const Color(0xFF2563EB),
+                      title: '连接模式',
+                      subtitle: '本地端口 / 系统代理 / VPN',
+                      onTap: () => context.push('/connection-mode'),
+                    ),
+                    _divider(),
+                    XbRow(
+                      icon: Icons.route_rounded,
+                      colorA: const Color(0xFF2DD4BF),
+                      colorB: const Color(0xFF0D9488),
+                      title: '路由规则',
+                      subtitle: '分流、绕过局域网、直连域名',
+                      onTap: () => context.push('/routing'),
+                    ),
+                    _divider(),
+                    XbRow(
+                      icon: Icons.dns_rounded,
+                      colorA: const Color(0xFFC084FC),
+                      colorB: const Color(0xFF7C3AED),
+                      title: 'DNS 设置',
+                      subtitle: '远程 / 直连 DNS、Fake-IP',
+                      onTap: () => context.push('/dns'),
+                    ),
+                  ],
+                ),
+              ),
               const XbSectionTitle('帮助与支持'),
               XbCard(
                 padding: EdgeInsets.zero,
@@ -274,7 +310,7 @@ class XbMePage extends ConsumerWidget {
                       colorB: const Color(0xFF2563EB),
                       title: '报告问题',
                       subtitle: '反馈使用中的故障',
-                      onTap: () => context.push('/ticket/create'),
+                      onTap: () => context.push('/feedback'),
                     ),
                   ],
                 ),

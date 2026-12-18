@@ -24,12 +24,15 @@ class HelpCenterPage extends ConsumerWidget {
               Center(
                 child: Column(
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                    const Icon(Icons.error_outline,
+                        color: Colors.red, size: 48),
                     const SizedBox(height: 16),
                     Text('获取帮助内容失败',
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
-                    Text('$e', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    Text('$e',
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 13)),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => ref.refresh(knowledgeProvider.future),
@@ -50,7 +53,8 @@ class HelpCenterPage extends ConsumerWidget {
                   Center(
                     child: Column(
                       children: [
-                        Icon(Icons.menu_book_outlined, color: Colors.grey, size: 48),
+                        Icon(Icons.menu_book_outlined,
+                            color: Colors.grey, size: 48),
                         SizedBox(height: 16),
                         Text('暂无帮助内容'),
                       ],
@@ -121,7 +125,8 @@ class _ArticleRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: showDivider
             ? const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Color(0x11000000), width: 1)),
+                border: Border(
+                    bottom: BorderSide(color: Color(0x11000000), width: 1)),
               )
             : null,
         child: Row(
@@ -133,13 +138,15 @@ class _ArticleRow extends StatelessWidget {
                 color: Colors.green.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.article_outlined, color: Colors.green, size: 20),
+              child: const Icon(Icons.article_outlined,
+                  color: Colors.green, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 article.title,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
               ),
             ),
             const Icon(Icons.chevron_right, size: 20, color: Colors.grey),

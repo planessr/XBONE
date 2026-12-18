@@ -35,10 +35,12 @@ class XbServersPage extends StatelessWidget {
                       decoration: XbDeco.pill(),
                       child: Row(
                         children: const [
-                          Icon(Icons.build_circle_outlined, size: 16, color: XbColors.text),
+                          Icon(Icons.build_circle_outlined,
+                              size: 16, color: XbColors.text),
                           SizedBox(width: 6),
                           Text('工具',
-                              style: TextStyle(fontSize: 12.5, color: XbColors.text)),
+                              style: TextStyle(
+                                  fontSize: 12.5, color: XbColors.text)),
                         ],
                       ),
                     ),

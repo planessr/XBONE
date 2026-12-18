@@ -37,12 +37,12 @@ class DesktopNavigationRail extends ConsumerWidget {
       child: Column(
         children: [
           const SizedBox(height: 24),
-          
+
           // 导航项
           Expanded(
             child: _buildNavigationItems(context, colorScheme, chatState),
           ),
-          
+
           // 底部功能区
           _buildBottomActions(colorScheme),
         ],
@@ -74,12 +74,13 @@ class DesktopNavigationRail extends ConsumerWidget {
     ChatState chatState,
   ) {
     final appLocalizations = AppLocalizations.of(context);
-    
+
     return NavigationRail(
       backgroundColor: Colors.transparent,
-      selectedIndex: (selectedIndex == null || selectedIndex! < 0 || selectedIndex! > 3)
-          ? null
-          : selectedIndex,
+      selectedIndex:
+          (selectedIndex == null || selectedIndex! < 0 || selectedIndex! > 3)
+              ? null
+              : selectedIndex,
       extended: false,
       labelType: NavigationRailLabelType.all,
       leading: null,
@@ -151,4 +152,3 @@ class DesktopNavigationRail extends ConsumerWidget {
     );
   }
 }
-

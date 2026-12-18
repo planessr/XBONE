@@ -24,11 +24,11 @@ class MessageAttachmentWidget extends StatefulWidget {
   });
 
   @override
-  State<MessageAttachmentWidget> createState() => _MessageAttachmentWidgetState();
+  State<MessageAttachmentWidget> createState() =>
+      _MessageAttachmentWidgetState();
 }
 
 class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
-
   /// 构建带认证的网络图片组件
   Widget _buildNetworkImageWithAuth(String imageUrl) {
     return FutureBuilder<Uint8List?>(
@@ -86,7 +86,8 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
 
       final client = http.Client();
       try {
-        final userAgent = await UserAgentConfig.get(UserAgentScenario.attachment);
+        final userAgent =
+            await UserAgentConfig.get(UserAgentScenario.attachment);
         final response = await client.get(
           Uri.parse(imageUrl),
           headers: {
@@ -112,14 +113,14 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
       }
     } catch (e) {
       _logger.error('加载带认证图片失败', e);
-      
+
       // 根据错误类型提供更友好的提示
       if (e.toString().contains('Connection timed out')) {
         _logger.warning('提示: 网络连接超时，可能是网络问题或VPN设置问题');
       } else if (e.toString().contains('SocketException')) {
         _logger.warning('提示: 网络连接异常，请检查网络设置');
       }
-      
+
       return null;
     }
   }
@@ -212,7 +213,7 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
     try {
       final url = _getFullFileUrl(widget.attachment.fileUrl);
       final uri = Uri.parse(url);
-      
+
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
       } else {
@@ -240,14 +241,15 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
 
   /// 构建图片附件组件
   Widget _buildImageAttachment() {
-    final thumbnailUrl = widget.attachment.thumbnailUrl ?? widget.attachment.fileUrl;
-    
+    final thumbnailUrl =
+        widget.attachment.thumbnailUrl ?? widget.attachment.fileUrl;
+
     return GestureDetector(
       onTap: _openImagePreview,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
-          maxWidth: 250,   // 聊天气泡内图片最大宽度
-          maxHeight: 250,  // 聊天气泡内图片最大高度
+          maxWidth: 250, // 聊天气泡内图片最大宽度
+          maxHeight: 250, // 聊天气泡内图片最大高度
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
@@ -289,7 +291,7 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
               ),
             ),
             const SizedBox(width: 12),
-            
+
             // 文件信息
             Flexible(
               child: Column(
@@ -314,7 +316,7 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
                 ],
               ),
             ),
-            
+
             // 下载图标
             const SizedBox(width: 8),
             Icon(
@@ -343,7 +345,8 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
       return Icons.description;
     } else if (mimeType.contains('sheet') || mimeType.contains('excel')) {
       return Icons.grid_on;
-    } else if (mimeType.contains('presentation') || mimeType.contains('powerpoint')) {
+    } else if (mimeType.contains('presentation') ||
+        mimeType.contains('powerpoint')) {
       return Icons.slideshow;
     } else {
       return Icons.insert_drive_file;
@@ -365,7 +368,8 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
       return 'Word文档';
     } else if (mimeType.contains('sheet') || mimeType.contains('excel')) {
       return 'Excel表格';
-    } else if (mimeType.contains('presentation') || mimeType.contains('powerpoint')) {
+    } else if (mimeType.contains('presentation') ||
+        mimeType.contains('powerpoint')) {
       return 'PPT演示';
     } else {
       return '文件';

@@ -96,7 +96,8 @@ class ChatMessage {
     List<MessageAttachment> attachmentList = [];
     if (json['attachments'] != null && json['attachments'] is List) {
       attachmentList = (json['attachments'] as List)
-          .map((item) => MessageAttachment.fromJson(item as Map<String, dynamic>))
+          .map((item) =>
+              MessageAttachment.fromJson(item as Map<String, dynamic>))
           .toList();
     }
 
@@ -160,8 +161,8 @@ class ChatMessage {
   bool get hasAttachments => attachments.isNotEmpty;
 
   /// 判断是否为图片消息
-  bool get isImageMessage => 
-      messageType == MessageType.image || 
+  bool get isImageMessage =>
+      messageType == MessageType.image ||
       attachments.any((attachment) => attachment.isImage);
 }
 

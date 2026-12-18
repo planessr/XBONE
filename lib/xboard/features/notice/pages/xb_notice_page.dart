@@ -84,16 +84,18 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                                 Container(
                                   width: 64,
                                   height: 64,
-                                  decoration: XbDeco.icon(const Color(0xFFFFB020),
+                                  decoration: XbDeco.icon(
+                                      const Color(0xFFFFB020),
                                       const Color(0xFFF97316)),
-                                  child: const Icon(Icons.notifications_off_rounded,
-                                      size: 30, color: Colors.white),
+                                  child: const Icon(
+                                      Icons.notifications_off_rounded,
+                                      size: 30,
+                                      color: Colors.white),
                                 ),
                                 const SizedBox(height: 16),
                                 const Text('暂无通知', style: XbText.body),
                                 const SizedBox(height: 6),
-                                const Text('有新的公告会出现在这里',
-                                    style: XbText.tiny),
+                                const Text('有新的公告会出现在这里', style: XbText.tiny),
                               ],
                             ),
                           )

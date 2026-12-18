@@ -83,11 +83,12 @@ class CustomerSupportServiceConfig {
   /// 获取配置统计信息（用于调试）
   static Map<String, dynamic> getConfigStats() {
     _initializeService();
-    return _service?.getConfigStats() ?? {
-      'totalConfigs': 0,
-      'hasApiConfig': false,
-      'hasWebSocketConfig': false,
-      'usingFallback': true,
-    };
+    return _service?.getConfigStats() ??
+        {
+          'totalConfigs': 0,
+          'hasApiConfig': false,
+          'hasWebSocketConfig': false,
+          'usingFallback': true,
+        };
   }
 }

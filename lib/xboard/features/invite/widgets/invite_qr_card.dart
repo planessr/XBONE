@@ -24,9 +24,10 @@ class InviteQrCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final inviteState = ref.watch(inviteProvider);
 
-    final firstCode = inviteState.hasInviteData && inviteState.inviteData!.codes.isNotEmpty
-        ? inviteState.inviteData!.codes.first
-        : null;
+    final firstCode =
+        inviteState.hasInviteData && inviteState.inviteData!.codes.isNotEmpty
+            ? inviteState.inviteData!.codes.first
+            : null;
 
     return Card(
       child: Padding(

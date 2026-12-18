@@ -14,6 +14,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 
 // 初始化文件级日志器
 final _logger = FileLogger('xboard_outbound_mode.dart');
+
 class XBoardOutboundMode extends StatelessWidget {
   const XBoardOutboundMode({super.key});
   void _handleModeChange(WidgetRef ref, Mode modeOption) {
@@ -26,7 +27,9 @@ class XBoardOutboundMode extends StatelessWidget {
       });
     }
   }
-  Future<void> _handleTunToggle(BuildContext context, WidgetRef ref, bool selected) async {
+
+  Future<void> _handleTunToggle(
+      BuildContext context, WidgetRef ref, bool selected) async {
     if (selected) {
       final storageService = ref.read(storageServiceProvider);
       final hasShownResult = await storageService.hasTunFirstUseShown();
@@ -52,6 +55,7 @@ class XBoardOutboundMode extends StatelessWidget {
           );
     }
   }
+
   void _selectValidProxyForGlobalMode(WidgetRef ref) {
     _logger.debug('[XBoardOutboundMode] 开始选择有效代理节点');
     final groups = ref.read(groupsProvider);
@@ -63,7 +67,8 @@ class XBoardOutboundMode extends StatelessWidget {
       (group) => group.name == GroupName.GLOBAL.name,
       orElse: () => groups.first,
     );
-    _logger.debug('[XBoardOutboundMode] 找到全局组: ${globalGroup.name}, 节点数: ${globalGroup.all.length}');
+    _logger.debug(
+        '[XBoardOutboundMode] 找到全局组: ${globalGroup.name}, 节点数: ${globalGroup.all.length}');
     if (globalGroup.all.isEmpty) {
       _logger.debug('[XBoardOutboundMode] 全局组没有可用节点');
       return;
@@ -71,7 +76,7 @@ class XBoardOutboundMode extends StatelessWidget {
     Proxy? validProxy;
     for (final proxy in globalGroup.all) {
       _logger.debug('[XBoardOutboundMode] 检查节点: ${proxy.name}');
-      if (proxy.name.toUpperCase() != 'DIRECT' && 
+      if (proxy.name.toUpperCase() != 'DIRECT' &&
           proxy.name.toLowerCase() != 'direct' &&
           proxy.name.toUpperCase() != 'REJECT') {
         validProxy = proxy;
@@ -90,12 +95,15 @@ class XBoardOutboundMode extends StatelessWidget {
       _logger.debug('[XBoardOutboundMode] 没有找到有效的代理节点');
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return Consumer(
       builder: (context, ref, child) {
-        final mode = ref.watch(patchClashConfigProvider.select((state) => state.mode));
-        final tunEnabled = ref.watch(patchClashConfigProvider.select((state) => state.tun.enable));
+        final mode =
+            ref.watch(patchClashConfigProvider.select((state) => state.mode));
+        final tunEnabled = ref.watch(
+            patchClashConfigProvider.select((state) => state.tun.enable));
         return XbCard(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -103,7 +111,8 @@ class XBoardOutboundMode extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.tune_rounded, color: XbColors.textSub, size: 16),
+                  const Icon(Icons.tune_rounded,
+                      color: XbColors.textSub, size: 16),
                   const SizedBox(width: 6),
                   const Text('代理模式',
                       style: TextStyle(
@@ -189,7 +198,8 @@ class XBoardOutboundMode extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 _getModeDescription(mode, tunEnabled, context),
-                style: const TextStyle(fontSize: 11, color: XbColors.textDim, height: 1.5),
+                style: const TextStyle(
+                    fontSize: 11, color: XbColors.textDim, height: 1.5),
               ),
             ],
           ),
@@ -215,7 +225,10 @@ class XBoardOutboundMode extends StatelessWidget {
                 ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [selectedColor, selectedColor.withValues(alpha: 0.72)],
+                    colors: [
+                      selectedColor,
+                      selectedColor.withValues(alpha: 0.72)
+                    ],
                   )
                 : null,
             borderRadius: BorderRadius.circular(10),

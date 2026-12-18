@@ -75,7 +75,9 @@ class XbText {
     letterSpacing: 0.3,
   );
   static const body = TextStyle(fontSize: 14, color: XbColors.text);
-  static const sub = TextStyle(fontSize: 11.5, color: XbColors.textSub, height: 1.5);
+  static const sub =
+      TextStyle(fontSize: 11.5, color: XbColors.textSub, height: 1.5);
   static const tiny = TextStyle(fontSize: 10.5, color: XbColors.textDim);
-  static const label = TextStyle(fontSize: 12, color: XbColors.textSub, letterSpacing: 0.3);
+  static const label =
+      TextStyle(fontSize: 12, color: XbColors.textSub, letterSpacing: 0.3);
 }

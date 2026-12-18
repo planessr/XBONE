@@ -10,11 +10,13 @@ import 'package:fl_clash/xboard/features/latency/widgets/latency_indicator.dart'
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
+
 class NodeSelectorBar extends ConsumerStatefulWidget {
   const NodeSelectorBar({super.key});
   @override
   ConsumerState<NodeSelectorBar> createState() => _NodeSelectorBarState();
 }
+
 class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
   String? _lastProxyName;
   bool _isFirstBuild = true;
@@ -30,15 +32,18 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
       });
     });
   }
+
   @override
   void dispose() {
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     final groups = ref.watch(groupsProvider);
     final selectedMap = ref.watch(selectedMapProvider);
-    final mode = ref.watch(patchClashConfigProvider.select((state) => state.mode));
+    final mode =
+        ref.watch(patchClashConfigProvider.select((state) => state.mode));
     ref.listen(runTimeProvider, (previous, next) {
       final wasConnected = previous != null;
       final isConnected = next != null;
@@ -75,7 +80,8 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
             (g) => g.name == selectedProxyName,
             orElse: () => group, // 如果没找到引用的组，就使用当前组
           );
-          if (referencedGroup.name == selectedProxyName && referencedGroup.type == GroupType.URLTest) {
+          if (referencedGroup.name == selectedProxyName &&
+              referencedGroup.type == GroupType.URLTest) {
             currentGroup = referencedGroup;
             break;
           } else {
@@ -86,7 +92,8 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
       }
       if (currentGroup == null) {
         currentGroup = groups.firstWhere(
-          (group) => group.hidden != true && group.name != GroupName.GLOBAL.name,
+          (group) =>
+              group.hidden != true && group.name != GroupName.GLOBAL.name,
           orElse: () => groups.first,
         );
         if (currentGroup.now != null && currentGroup.now!.isNotEmpty) {
@@ -95,7 +102,8 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
             (g) => g.name == nowValue,
             orElse: () => currentGroup!,
           );
-          if (referencedGroup.name == nowValue && referencedGroup.type == GroupType.URLTest) {
+          if (referencedGroup.name == nowValue &&
+              referencedGroup.type == GroupType.URLTest) {
             currentGroup = referencedGroup;
           }
         }
@@ -125,6 +133,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
       child: _buildProxyDisplay(context, currentGroup, currentProxy),
     );
   }
+
   Widget _buildProxyDisplay(BuildContext context, Group group, Proxy proxy) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -138,8 +147,10 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
               Container(
                 width: 38,
                 height: 38,
-                decoration: XbDeco.icon(const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
-                child: const Icon(Icons.public_rounded, size: 19, color: Colors.white),
+                decoration: XbDeco.icon(
+                    const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
+                child: const Icon(Icons.public_rounded,
+                    size: 19, color: Colors.white),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -161,7 +172,8 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                     Row(
                       children: [
                         Text(group.name,
-                            style: const TextStyle(fontSize: 10.5, color: XbColors.textDim)),
+                            style: const TextStyle(
+                                fontSize: 10.5, color: XbColors.textDim)),
                         const SizedBox(width: 8),
                         _buildProxyLatency(proxy),
                       ],
@@ -191,7 +203,9 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
         alignment: Alignment.center,
         child: const Text('切换',
             style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9FA8FF))),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF9FA8FF))),
       ),
     );
   }
@@ -233,8 +247,10 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
               Container(
                 width: 38,
                 height: 38,
-                decoration: XbDeco.icon(const Color(0xFFFFB020), const Color(0xFFF97316)),
-                child: const Icon(Icons.wifi_off_rounded, size: 19, color: Colors.white),
+                decoration: XbDeco.icon(
+                    const Color(0xFFFFB020), const Color(0xFFF97316)),
+                child: const Icon(Icons.wifi_off_rounded,
+                    size: 19, color: Colors.white),
               ),
               const SizedBox(width: 11),
               const Expanded(
@@ -249,7 +265,8 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                             color: XbColors.text)),
                     SizedBox(height: 4),
                     Text('点击前往节点页选择',
-                        style: TextStyle(fontSize: 10.5, color: XbColors.textDim)),
+                        style:
+                            TextStyle(fontSize: 10.5, color: XbColors.textDim)),
                   ],
                 ),
               ),
@@ -272,6 +289,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
       autoLatencyService.onNodeChanged();
     }
   }
+
   void _handleManualTest(Proxy proxy) {
     autoLatencyService.testProxy(proxy, forceTest: true);
   }

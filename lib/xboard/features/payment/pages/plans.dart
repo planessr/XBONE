@@ -10,35 +10,38 @@ import '../widgets/plan_description_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 class PlansView extends ConsumerStatefulWidget {
   const PlansView({super.key});
   @override
   ConsumerState<PlansView> createState() => _PlansViewState();
 }
+
 class _PlansViewState extends ConsumerState<PlansView> {
   DomainPlan? _selectedPlan; // 桌面端选中的套餐
   bool _hasCheckedUrlParams = false; // 标记是否已检查URL参数
-  
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final subscriptionNotifier = ref.read(xboardSubscriptionProvider.notifier);
+      final subscriptionNotifier =
+          ref.read(xboardSubscriptionProvider.notifier);
       subscriptionNotifier.autoRefreshIfNeeded();
-      
+
       // 检查URL参数中是否有planId
       _checkUrlParams();
     });
   }
-  
+
   void _checkUrlParams() {
     if (_hasCheckedUrlParams) return;
     _hasCheckedUrlParams = true;
-    
+
     // 获取URL参数
     final state = GoRouterState.of(context);
     final planIdStr = state.uri.queryParameters['planId'];
-    
+
     if (planIdStr != null) {
       final planId = int.tryParse(planIdStr);
       if (planId != null) {
@@ -50,7 +53,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
         } catch (e) {
           plan = null;
         }
-        
+
         if (plan != null) {
           // UI层：从URL参数选中套餐
           setState(() {
@@ -60,27 +63,30 @@ class _PlansViewState extends ConsumerState<PlansView> {
       }
     }
   }
-  
+
   Future<void> _refreshPlans() async {
     final subscriptionNotifier = ref.read(xboardSubscriptionProvider.notifier);
     await subscriptionNotifier.refreshPlans();
   }
-  
+
   void _backToPlans() {
     setState(() {
       _selectedPlan = null;
     });
   }
+
   String _formatPrice(double? price) {
     if (price == null) return '-';
     return '¥${price.toStringAsFixed(2)}';
   }
+
   String _formatTraffic(double transferEnable) {
     if (transferEnable >= 1024) {
       return '${(transferEnable / 1024).toStringAsFixed(1)}TB';
     }
     return '${transferEnable.toStringAsFixed(0)}GB';
   }
+
   String _getLowestPrice(DomainPlan plan) {
     List<double> prices = [];
     if (plan.monthlyPrice != null) prices.add(plan.monthlyPrice!);
@@ -94,12 +100,14 @@ class _PlansViewState extends ConsumerState<PlansView> {
     final lowestPrice = prices.reduce((a, b) => a < b ? a : b);
     return _formatPrice(lowestPrice);
   }
+
   String _getSpeedLimitText(DomainPlan plan) {
     if (plan.speedLimit == null) {
       return AppLocalizations.of(context).xboardUnlimited; // 不限速
     }
     return '${plan.speedLimit} Mbps';
   }
+
   Widget _buildPlanCard(DomainPlan plan) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
     return XbCard(
@@ -113,7 +121,8 @@ class _PlansViewState extends ConsumerState<PlansView> {
               Container(
                 width: 36,
                 height: 36,
-                decoration: XbDeco.icon(const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
+                decoration: XbDeco.icon(
+                    const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
                 child: const Icon(Icons.local_fire_department_rounded,
                     size: 19, color: Colors.white),
               ),
@@ -132,7 +141,8 @@ class _PlansViewState extends ConsumerState<PlansView> {
               ),
               if (plan.hasPrice)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     gradient: XbColors.brandGradient,
                     borderRadius: BorderRadius.circular(10),
@@ -155,8 +165,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
             children: [
               _chip(Icons.data_usage_rounded,
                   '${AppLocalizations.of(context).xboardTraffic} ${_formatTraffic(plan.transferQuota.toDouble())}'),
-              _chip(Icons.speed_rounded,
-                  '限速 ${_getSpeedLimitText(plan)}'),
+              _chip(Icons.speed_rounded, '限速 ${_getSpeedLimitText(plan)}'),
             ],
           ),
           if (plan.description != null && plan.description!.isNotEmpty) ...[
@@ -203,7 +212,8 @@ class _PlansViewState extends ConsumerState<PlansView> {
         children: [
           Icon(icon, size: 13, color: XbColors.textSub),
           const SizedBox(width: 5),
-          Text(text, style: const TextStyle(fontSize: 11, color: XbColors.textSub)),
+          Text(text,
+              style: const TextStyle(fontSize: 11, color: XbColors.textSub)),
         ],
       ),
     );
@@ -212,7 +222,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
   void _navigateToPurchase(DomainPlan plan) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 768;
-    
+
     if (isDesktop) {
       // 桌面端：内嵌显示
       setState(() {
@@ -227,11 +237,12 @@ class _PlansViewState extends ConsumerState<PlansView> {
       );
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 768;
-    
+
     final scaffold = Scaffold(
       appBar: _selectedPlan != null && isDesktop
           // 桌面端购买页面：显示返回按钮的 AppBar
@@ -268,120 +279,125 @@ class _PlansViewState extends ConsumerState<PlansView> {
               onRefresh: _refreshPlans,
               child: Consumer(
                 builder: (context, ref, child) {
-            final plans = ref.watch(xboardSubscriptionProvider);
-            final uiState = ref.watch(userUIStateProvider);
-            if (uiState.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (uiState.errorMessage != null) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 62,
-                        height: 62,
-                        decoration: XbDeco.icon(const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
-                        child: const Icon(Icons.shopping_bag_rounded,
-                            size: 30, color: Colors.white),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text('暂时无法获取套餐',
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: XbColors.text)),
-                      const SizedBox(height: 6),
-                      Text(
-                        uiState.errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11.5, color: XbColors.textDim),
-                      ),
-                      const SizedBox(height: 16),
-                      GestureDetector(
-                        onTap: _refreshPlans,
-                        child: Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 22),
-                          decoration: BoxDecoration(
-                            gradient: XbColors.brandGradient,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            appLocalizations.xboardRetry,
-                            style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white),
-                          ),
+                  final plans = ref.watch(xboardSubscriptionProvider);
+                  final uiState = ref.watch(userUIStateProvider);
+                  if (uiState.isLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (uiState.errorMessage != null) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 62,
+                              height: 62,
+                              decoration: XbDeco.icon(const Color(0xFF8C93FF),
+                                  const Color(0xFF5B4BD6)),
+                              child: const Icon(Icons.shopping_bag_rounded,
+                                  size: 30, color: Colors.white),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text('暂时无法获取套餐',
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: XbColors.text)),
+                            const SizedBox(height: 6),
+                            Text(
+                              uiState.errorMessage!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: XbColors.textDim),
+                            ),
+                            const SizedBox(height: 16),
+                            GestureDetector(
+                              onTap: _refreshPlans,
+                              child: Container(
+                                height: 40,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 22),
+                                decoration: BoxDecoration(
+                                  gradient: XbColors.brandGradient,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  appLocalizations.xboardRetry,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              );
-            }
-            if (plans.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 62,
-                      height: 62,
-                      decoration: XbDeco.icon(const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
-                      child: const Icon(Icons.shopping_bag_rounded,
-                          size: 30, color: Colors.white),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('暂无套餐',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: XbColors.text)),
-                    const SizedBox(height: 6),
-                    const Text('上架后会自动显示在这里',
-                        style: TextStyle(fontSize: 11.5, color: XbColors.textDim)),
-                  ],
-                ),
-              );
-            }
-            final screenWidth = MediaQuery.of(context).size.width;
-            final isDesktop = screenWidth > 768;
-            if (isDesktop) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: plans.map((plan) {
-                    return SizedBox(
-                      width: 350, // 固定宽度
-                      child: _buildPlanCard(plan),
                     );
-                  }).toList(),
-                ),
-              );
-            } else {
-              return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: plans.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildPlanCard(plans[index]),
-                  );
+                  }
+                  if (plans.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 62,
+                            height: 62,
+                            decoration: XbDeco.icon(const Color(0xFF8C93FF),
+                                const Color(0xFF5B4BD6)),
+                            child: const Icon(Icons.shopping_bag_rounded,
+                                size: 30, color: Colors.white),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text('暂无套餐',
+                              style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: XbColors.text)),
+                          const SizedBox(height: 6),
+                          const Text('上架后会自动显示在这里',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: XbColors.textDim)),
+                        ],
+                      ),
+                    );
+                  }
+                  final screenWidth = MediaQuery.of(context).size.width;
+                  final isDesktop = screenWidth > 768;
+                  if (isDesktop) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        children: plans.map((plan) {
+                          return SizedBox(
+                            width: 350, // 固定宽度
+                            child: _buildPlanCard(plan),
+                          );
+                        }).toList(),
+                      ),
+                    );
+                  } else {
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: plans.length,
+                      itemBuilder: (context, index) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildPlanCard(plans[index]),
+                        );
+                      },
+                    );
+                  }
                 },
-              );
-            }
-          },
-        ),
-      ),
+              ),
+            ),
     );
-    
+
     // 移动端需要拦截返回按钮，桌面端直接返回 scaffold
     if (isDesktop) {
       return scaffold;

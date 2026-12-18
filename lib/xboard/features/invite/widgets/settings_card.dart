@@ -86,9 +86,7 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            file != null
-                ? '日志已导出，内容已复制到剪贴板\n$file'
-                : '暂无可导出的日志',
+            file != null ? '日志已导出，内容已复制到剪贴板\n$file' : '暂无可导出的日志',
           ),
           backgroundColor: file != null ? Colors.green : Colors.orange,
         ),
@@ -119,7 +117,8 @@ class _SettingsCardState extends ConsumerState<SettingsCard> {
           children: [
             Row(
               children: [
-                Icon(Icons.settings, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.settings,
+                    color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   '设置',

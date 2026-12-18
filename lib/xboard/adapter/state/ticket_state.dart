@@ -50,7 +50,14 @@ void _dumpTicketRaw(int id, int messageCount) {
 
     if (data is Map) {
       _logger.info('[工单详情] data键=${data.keys.toList()}');
-      const candidates = ['messages', 'message', 'replies', 'reply', 'chat', 'contents'];
+      const candidates = [
+        'messages',
+        'message',
+        'replies',
+        'reply',
+        'chat',
+        'contents'
+      ];
       for (final k in candidates) {
         final v = data[k];
         if (v != null) {
@@ -61,7 +68,8 @@ void _dumpTicketRaw(int id, int messageCount) {
     }
 
     final text = jsonEncode(raw);
-    _logger.info('[工单详情] 原始响应: ${text.length > 800 ? '${text.substring(0, 800)}…' : text}');
+    _logger.info(
+        '[工单详情] 原始响应: ${text.length > 800 ? '${text.substring(0, 800)}…' : text}');
   } catch (e) {
     _logger.error('[工单详情] 诊断解析失败', e);
   }

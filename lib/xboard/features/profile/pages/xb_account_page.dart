@@ -67,8 +67,8 @@ class XbAccountPage extends ConsumerWidget {
                           Container(
                             width: 62,
                             height: 62,
-                            decoration: XbDeco.icon(
-                                const Color(0xFF8C93FF), const Color(0xFF5B4BD6),
+                            decoration: XbDeco.icon(const Color(0xFF8C93FF),
+                                const Color(0xFF5B4BD6),
                                 radius: 20),
                             child: const Icon(Icons.person_rounded,
                                 size: 32, color: Colors.white),
@@ -101,7 +101,8 @@ class XbAccountPage extends ConsumerWidget {
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: _pill('佣金', '¥$commission', XbColors.warn),
+                                child:
+                                    _pill('佣金', '¥$commission', XbColors.warn),
                               ),
                             ],
                           ),

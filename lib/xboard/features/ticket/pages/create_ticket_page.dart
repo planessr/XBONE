@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:fl_clash/xboard/features/shared/shared.dart';
+
 import 'package:fl_clash/xboard/features/ticket/providers/ticket_provider.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
+import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 
 class CreateTicketPage extends ConsumerStatefulWidget {
   const CreateTicketPage({super.key});
@@ -29,11 +32,11 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
     final message = _messageController.text.trim();
 
     if (subject.isEmpty) {
-      _showHint('请填写工单标题');
+      _showHint(context.xb('请填写工单标题', 'Please enter a subject'));
       return;
     }
     if (message.isEmpty) {
-      _showHint('请填写问题描述');
+      _showHint(context.xb('请填写问题描述', 'Please describe the issue'));
       return;
     }
 
@@ -46,123 +49,86 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('工单已提交')),
+          SnackBar(
+            backgroundColor: XbColors.cardSoft,
+            content: Text(context.xb('工单已提交', 'Ticket submitted')),
+          ),
         );
         context.pop();
       }
     } catch (e) {
-      if (mounted) _showHint('提交失败：$e');
+      if (mounted) _showHint(context.xb('提交失败：$e', 'Failed: $e'));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
   void _showHint(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('新建工单'),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            XBInputField(
-              controller: _subjectController,
-              labelText: '标题',
-              hintText: '一句话描述你的问题',
-              prefixIcon: Icons.subject,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '优先级',
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _LevelSelector(
-              level: _level,
-              onChanged: (v) => setState(() => _level = v),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '问题描述',
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _messageController,
-              maxLines: 6,
-              decoration: InputDecoration(
-                hintText: '请尽量写明：遇到的现象、出现时间、相关账号或节点信息，方便客服快速处理。',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _submitting ? null : _submit,
-              icon: _submitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send),
-              label: Text(_submitting ? '提交中…' : '提交工单'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-            ),
-          ],
-        ),
-      ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: XbColors.cardSoft, content: Text(text)),
     );
   }
-}
-
-class _LevelSelector extends StatelessWidget {
-  const _LevelSelector({required this.level, required this.onChanged});
-
-  final int level;
-  final ValueChanged<int> onChanged;
-
-  static const _options = [
-    {'value': 0, 'label': '低'},
-    {'value': 1, 'label': '中'},
-    {'value': 2, 'label': '高'},
-  ];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: _options.map((opt) {
-        final value = opt['value'] as int;
-        final selected = value == level;
-        return Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: ChoiceChip(
-            label: Text(opt['label'] as String),
-            selected: selected,
-            onSelected: (_) => onChanged(value),
+    return XbScaffold(
+      child: Column(
+        children: [
+          XbHeader(title: context.xb('新建工单', 'New ticket')),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              children: [
+                XbSectionTitle(context.xb('标题', 'Subject')),
+                XbField(
+                  controller: _subjectController,
+                  hint:
+                      context.xb('一句话描述你的问题', 'One line summary of the issue'),
+                ),
+                XbSectionTitle(context.xb('优先级', 'Priority')),
+                Wrap(
+                  spacing: 9,
+                  children: [
+                    XbChip(
+                      label: context.xb('低', 'Low'),
+                      selected: _level == 0,
+                      onTap: () => setState(() => _level = 0),
+                    ),
+                    XbChip(
+                      label: context.xb('中', 'Normal'),
+                      selected: _level == 1,
+                      onTap: () => setState(() => _level = 1),
+                    ),
+                    XbChip(
+                      label: context.xb('高', 'High'),
+                      selected: _level == 2,
+                      onTap: () => setState(() => _level = 2),
+                    ),
+                  ],
+                ),
+                XbSectionTitle(context.xb('问题描述', 'Description')),
+                XbField(
+                  controller: _messageController,
+                  hint: context.xb(
+                    '请写明：遇到的现象、出现时间、相关账号或节点信息，方便客服快速处理。',
+                    'Describe what happened, when, and which node or account is involved.',
+                  ),
+                  minLines: 6,
+                  maxLines: 10,
+                ),
+                const SizedBox(height: 22),
+                XbPrimaryButton(
+                  label: _submitting
+                      ? context.xb('提交中…', 'Submitting…')
+                      : context.xb('提交工单', 'Submit ticket'),
+                  icon: Icons.send_rounded,
+                  onTap: _submitting ? null : _submit,
+                ),
+              ],
+            ),
           ),
-        );
-      }).toList(),
+        ],
+      ),
     );
   }
 }

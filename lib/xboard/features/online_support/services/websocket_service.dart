@@ -128,8 +128,7 @@ class CustomerSupportWebSocketService {
 
       if (token == null) {
         _updateStatus(WebSocketStatus.error);
-        _logger.error(
-            'WebSocket连接失败: 无法获取用户token');
+        _logger.error('WebSocket连接失败: 无法获取用户token');
         _reconnect();
         return;
       }
@@ -148,14 +147,12 @@ class CustomerSupportWebSocketService {
           _handleMessage(message);
         },
         onError: (error) {
-          _logger.error(
-              'WebSocket错误，准备重连', error);
+          _logger.error('WebSocket错误，准备重连', error);
           _updateStatus(WebSocketStatus.error);
           _disconnect(shouldReconnect: true);
         },
         onDone: () {
-          _logger.info(
-              'WebSocket连接已关闭，准备重连');
+          _logger.info('WebSocket连接已关闭，准备重连');
           _updateStatus(WebSocketStatus.disconnected);
           _disconnect(shouldReconnect: true);
         },
@@ -187,8 +184,7 @@ class CustomerSupportWebSocketService {
 
     final duration = Duration(seconds: 5 * (_reconnectAttempts + 1));
     _reconnectTimer = Timer(duration, () {
-      _logger.info(
-          '$_reconnectAttempts次尝试重连WebSocket...');
+      _logger.info('$_reconnectAttempts次尝试重连WebSocket...');
       connect(forceReconnect: true, isReconnect: true);
       _reconnectAttempts++;
     });
@@ -222,8 +218,7 @@ class CustomerSupportWebSocketService {
       'attachment_ids': attachmentIds,
     };
 
-    _logger.debug(
-        'WebSocket发送带附件消息: ${jsonEncode(message)}');
+    _logger.debug('WebSocket发送带附件消息: ${jsonEncode(message)}');
     _channel!.sink.add(jsonEncode(message));
   }
 
@@ -240,8 +235,7 @@ class CustomerSupportWebSocketService {
     };
 
     final messageJson = jsonEncode(message);
-    _logger.debug(
-        'WebSocket发送标记已读消息: $messageJson');
+    _logger.debug('WebSocket发送标记已读消息: $messageJson');
     _channel!.sink.add(messageJson);
   }
 
@@ -250,17 +244,14 @@ class CustomerSupportWebSocketService {
     try {
       // 确保消息是字符串类型
       final String messageStr = message.toString();
-      _logger.debug(
-          'WebSocket原始消息: $messageStr');
+      _logger.debug('WebSocket原始消息: $messageStr');
 
       // 解析JSON
       final data = jsonDecode(messageStr) as Map<String, dynamic>;
       final wsMessage = WebSocketMessage.fromJson(data);
 
-      _logger.debug(
-          'WebSocket消息类型: ${wsMessage.type}');
-      _logger.debug(
-          'WebSocket消息数据: ${wsMessage.data}');
+      _logger.debug('WebSocket消息类型: ${wsMessage.type}');
+      _logger.debug('WebSocket消息数据: ${wsMessage.data}');
 
       // 处理连接建立消息
       if (wsMessage.type == WebSocketMessageType.connectionEstablished) {
@@ -272,8 +263,7 @@ class CustomerSupportWebSocketService {
 
       // 处理标记已读确认
       if (wsMessage.type == WebSocketMessageType.messageRead) {
-        _logger.info(
-            '收到标记已读确认: ${wsMessage.data}');
+        _logger.info('收到标记已读确认: ${wsMessage.data}');
       }
 
       // 将消息传递给监听器

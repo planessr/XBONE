@@ -15,7 +15,7 @@ class _WithdrawDialogState extends ConsumerState<WithdrawDialog> {
   final TextEditingController _accountController = TextEditingController();
   bool _isWithdrawing = false;
   bool _isSuccess = false;
-  
+
   // 提现方式列表
   // TODO: 未来可以通过 SystemConfig API 从后端获取: config.withdrawMethods
   // 接口: /api/v1/user/comm/config -> SystemConfig.withdrawMethods
@@ -31,7 +31,8 @@ class _WithdrawDialogState extends ConsumerState<WithdrawDialog> {
   @override
   Widget build(BuildContext context) {
     final inviteState = ref.read(inviteProvider);
-    final double availableAmount = inviteState.availableCommission;  // 已经是元，不需要再除以100
+    final double availableAmount =
+        inviteState.availableCommission; // 已经是元，不需要再除以100
 
     return AlertDialog(
       title: Text(appLocalizations.withdrawCommission),
@@ -159,7 +160,7 @@ class _WithdrawDialogState extends ConsumerState<WithdrawDialog> {
       }
       return;
     }
-    
+
     final account = _accountController.text.trim();
     if (account.isEmpty) {
       if (mounted) {
@@ -167,23 +168,23 @@ class _WithdrawDialogState extends ConsumerState<WithdrawDialog> {
       }
       return;
     }
-    
+
     setState(() {
       _isWithdrawing = true;
     });
-    
+
     try {
       final result = await ref.read(inviteProvider.notifier).withdrawCommission(
-        withdrawMethod: _selectedMethod!,
-        withdrawAccount: account,
-      );
-      
+            withdrawMethod: _selectedMethod!,
+            withdrawAccount: account,
+          );
+
       if (mounted) {
         setState(() {
           _isWithdrawing = false;
           _isSuccess = result;
         });
-        
+
         if (result) {
           // 成功后显示动画，然后自动关闭
           await Future.delayed(const Duration(milliseconds: 1500));

@@ -55,7 +55,8 @@ class CrispService {
         enableNotifications: false,
       );
 
-      _logger.info('打开 Crisp 客服，用户邮箱: ${trimmedEmail.isEmpty ? "未登录" : trimmedEmail}');
+      _logger.info(
+          '打开 Crisp 客服，用户邮箱: ${trimmedEmail.isEmpty ? "未登录" : trimmedEmail}');
       await FlutterCrispChat.openCrispChat(config: config);
     } catch (e, st) {
       _logger.error('打开 Crisp 客服失败', e, st);

@@ -101,9 +101,7 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
           glow = XbColors.brandSoft;
         }
 
-        final title = !enabled
-            ? '启动代理'
-            : (connected ? '停止代理' : '启动代理');
+        final title = !enabled ? '启动代理' : (connected ? '停止代理' : '启动代理');
         final subtitle = !enabled
             ? '暂无订阅，请先登录'
             : (connected

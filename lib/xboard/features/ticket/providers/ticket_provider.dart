@@ -34,8 +34,7 @@ class TicketNotifier extends StateNotifier<TicketState> {
 
   final Ref _ref;
 
-  Future<XBoardSDK> get _sdk async =>
-      await _ref.read(xboardSdkProvider.future);
+  Future<XBoardSDK> get _sdk async => await _ref.read(xboardSdkProvider.future);
 
   /// 拉取工单列表
   Future<void> fetch() async {

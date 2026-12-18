@@ -76,14 +76,16 @@ class OrderListPage extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             itemCount: orders.length,
             separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) => _buildOrderCard(context, ref, orders[index]),
+            itemBuilder: (context, index) =>
+                _buildOrderCard(context, ref, orders[index]),
           );
         },
       ),
     );
   }
 
-  Widget _buildOrderCard(BuildContext context, WidgetRef ref, OrderModel order) {
+  Widget _buildOrderCard(
+      BuildContext context, WidgetRef ref, OrderModel order) {
     final status = order.status ?? 0;
     final label = _statusLabel[status] ?? '未知';
     final color = _statusColor[status] ?? Colors.grey;
@@ -102,16 +104,19 @@ class OrderListPage extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     planName,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(label, style: TextStyle(color: color, fontSize: 12)),
+                  child:
+                      Text(label, style: TextStyle(color: color, fontSize: 12)),
                 ),
               ],
             ),
@@ -124,7 +129,8 @@ class OrderListPage extends ConsumerWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton(
-                  onPressed: () => _continuePay(context, ref, order.tradeNo ?? ''),
+                  onPressed: () =>
+                      _continuePay(context, ref, order.tradeNo ?? ''),
                   child: const Text('继续支付'),
                 ),
               ),
@@ -135,12 +141,14 @@ class OrderListPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _continuePay(BuildContext context, WidgetRef ref, String tradeNo) async {
+  Future<void> _continuePay(
+      BuildContext context, WidgetRef ref, String tradeNo) async {
     if (tradeNo.isEmpty) return;
     final methods = ref.read(xboardAvailablePaymentMethodsProvider);
     if (methods.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('暂无可支付方式')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('暂无可支付方式')));
       }
       return;
     }
@@ -149,16 +157,19 @@ class OrderListPage extends ConsumerWidget {
     if (methods.length == 1) {
       method = methods.first;
     } else {
-      method = await PaymentMethodSelectorDialog.show(context, paymentMethods: methods);
+      method = await PaymentMethodSelectorDialog.show(context,
+          paymentMethods: methods);
     }
     if (method == null || !context.mounted) return;
 
     final notifier = ref.read(xboardPaymentProvider.notifier);
-    final result = await notifier.submitPayment(tradeNo: tradeNo, method: method.id.toString());
+    final result = await notifier.submitPayment(
+        tradeNo: tradeNo, method: method.id.toString());
     if (!context.mounted) return;
 
     if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付提交失败，请稍后重试')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('支付提交失败，请稍后重试')));
       return;
     }
 
@@ -167,7 +178,8 @@ class OrderListPage extends ConsumerWidget {
 
     if (paymentType == -1) {
       // 余额/免费订单支付成功
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付成功')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('支付成功')));
       return;
     }
 
@@ -177,10 +189,12 @@ class OrderListPage extends ConsumerWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付链接已复制，请在浏览器打开')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('支付链接已复制，请在浏览器打开')));
       }
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('未获取到支付链接')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('未获取到支付链接')));
     }
   }
 }
@@ -198,7 +212,10 @@ class _InfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 72,
-            child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+            child: Text(label,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13)),
           ),
           Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],

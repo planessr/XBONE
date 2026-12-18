@@ -17,19 +17,21 @@ import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import '../widgets/subscription_usage_card.dart';
 import '../widgets/xboard_connect_button.dart';
+
 class XBoardHomePage extends ConsumerStatefulWidget {
   const XBoardHomePage({super.key});
   @override
   ConsumerState<XBoardHomePage> createState() => _XBoardHomePageState();
 }
-class _XBoardHomePageState extends ConsumerState<XBoardHomePage> 
+
+class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
     with AutomaticKeepAliveClientMixin {
   bool _hasInitialized = false;
   bool _hasStartedLatencyTesting = false;
   bool _hasCheckedSubscriptionStatus = false;
-  
+
   @override
-  bool get wantKeepAlive => true;  // 保持页面状态，防止重建
+  bool get wantKeepAlive => true; // 保持页面状态，防止重建
 
   /// 打开 Crisp 在线客服，自动带上当前登录邮箱与昵称。
   void _openSupport(BuildContext context) async {
@@ -40,7 +42,8 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
     String? nickName;
     final meta = userInfo?.metadata;
     if (meta != null) {
-      nickName = (meta['username'] ?? meta['nickname'] ?? meta['name'])?.toString();
+      nickName =
+          (meta['username'] ?? meta['nickname'] ?? meta['name'])?.toString();
     }
     if ((nickName == null || nickName.isEmpty) &&
         email != null &&
@@ -72,20 +75,23 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
         });
       }
     });
-    
+
     // 监听订阅导入完成事件
     ref.listenManual(profileImportProvider, (previous, next) {
       // 从导入中变为完成（成功或失败）
-      if (previous?.isImporting == true && !next.isImporting && !_hasCheckedSubscriptionStatus) {
+      if (previous?.isImporting == true &&
+          !next.isImporting &&
+          !_hasCheckedSubscriptionStatus) {
         _hasCheckedSubscriptionStatus = true;
         Future.delayed(const Duration(milliseconds: 500), () {
           if (mounted) {
-            subscriptionStatusChecker.checkSubscriptionStatusOnStartup(context, ref);
+            subscriptionStatusChecker.checkSubscriptionStatusOnStartup(
+                context, ref);
           }
         });
       }
     });
-    
+
     ref.listenManual(currentProfileProvider, (previous, next) {
       if (previous?.label != next?.label && previous != null) {
         Future.delayed(const Duration(milliseconds: 1500), () {
@@ -96,7 +102,9 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
       }
     });
     ref.listenManual(groupsProvider, (previous, next) {
-      if ((previous?.isEmpty ?? true) && next.isNotEmpty && !_hasStartedLatencyTesting) {
+      if ((previous?.isEmpty ?? true) &&
+          next.isNotEmpty &&
+          !_hasStartedLatencyTesting) {
         _hasStartedLatencyTesting = true;
         Future.delayed(const Duration(seconds: 2), () {
           if (mounted) {
@@ -106,6 +114,7 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
       }
     });
   }
+
   @override
   Widget build(BuildContext context) {
     super.build(context); // 必须调用，配合 AutomaticKeepAliveClientMixin
@@ -163,22 +172,23 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
       },
     );
   }
+
   /// 等待订阅导入完成后再检查订阅状态（备用方案）
   /// 如果3秒后还没有触发导入完成监听器，则主动检查
   void _waitForSubscriptionImportThenCheck() async {
     await Future.delayed(const Duration(seconds: 3));
-    
+
     // 如果已经通过监听器检查过了，就不再检查
     if (_hasCheckedSubscriptionStatus) {
       return;
     }
-    
+
     _hasCheckedSubscriptionStatus = true;
     if (mounted) {
       subscriptionStatusChecker.checkSubscriptionStatusOnStartup(context, ref);
     }
   }
-  
+
   void _showTokenExpiredDialog() {
     if (!mounted) return;
     showDialog(
@@ -231,10 +241,10 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
             }
           });
         }
-      } catch (e) {
-      }
+      } catch (e) {}
     });
   }
+
   void _performInitialLatencyTest() {
     if (!mounted) return;
     autoLatencyService.testCurrentNode();
@@ -247,4 +257,4 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
       }
     });
   }
-} 
+}

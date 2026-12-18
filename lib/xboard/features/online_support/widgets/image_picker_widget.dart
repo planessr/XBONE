@@ -43,7 +43,8 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
     _uploadService = FileUploadService(
       baseUrl: apiBaseUrl,
     );
-    _logger.debug('文件上传服务初始化，baseUrl: ${CustomerSupportServiceConfig.apiBaseUrl}');
+    _logger
+        .debug('文件上传服务初始化，baseUrl: ${CustomerSupportServiceConfig.apiBaseUrl}');
   }
 
   @override
@@ -56,14 +57,14 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
   Future<void> _pickImages() async {
     try {
       _logger.debug('开始选择图片文件...');
-      
+
       // 方式1: 使用FileType.image（推荐，系统会自动过滤图片文件）
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: true,
         withData: true,
       );
-      
+
       // 方式2: 如果需要精确控制扩展名，可以使用FileType.custom
       // final result = await FilePicker.platform.pickFiles(
       //   type: FileType.custom,
@@ -78,7 +79,7 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
           final file = result.files[i];
           _logger.debug('文件${i + 1}: ${file.name} (${file.size} bytes)');
         }
-        
+
         setState(() {
           _selectedFiles = result.files;
           _errorMessage = null;
@@ -91,9 +92,10 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
       if (e is Error) {
         _logger.error('堆栈信息: ${e.stackTrace}');
       }
-      
+
       setState(() {
-        _errorMessage = appLocalizations.onlineSupportSelectImagesFailed(e.toString());
+        _errorMessage =
+            appLocalizations.onlineSupportSelectImagesFailed(e.toString());
       });
     }
   }
@@ -121,7 +123,8 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
           if (result.success && result.attachment != null) {
             uploadedAttachments.add(result.attachment!);
           } else {
-            throw Exception(result.error ?? appLocalizations.onlineSupportUploadFailed('Unknown error'));
+            throw Exception(result.error ??
+                appLocalizations.onlineSupportUploadFailed('Unknown error'));
           }
         }
       }
@@ -135,7 +138,8 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
     } catch (e) {
       setState(() {
         _isUploading = false;
-        _errorMessage = appLocalizations.onlineSupportUploadFailed(e.toString());
+        _errorMessage =
+            appLocalizations.onlineSupportUploadFailed(e.toString());
       });
     }
   }
@@ -183,7 +187,7 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
     final screenHeight = MediaQuery.of(context).size.height;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final maxHeight = screenHeight * 0.8; // 限制最大高度为屏幕的80%
-    
+
     return Container(
       constraints: BoxConstraints(
         maxHeight: maxHeight,
@@ -218,11 +222,12 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
               ],
             ),
           ),
-          
+
           // 可滚动内容区域
           Flexible(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, math.max(24, bottomPadding + 8)),
+              padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, math.max(24, bottomPadding + 8)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -268,7 +273,10 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                     // 文件列表容器 - 限制最大高度并可滚动
                     ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: math.min(280, (maxHeight - 160 - bottomPadding) * 0.55), // 为三行文字预留更多空间
+                        maxHeight: math.min(
+                            280,
+                            (maxHeight - 160 - bottomPadding) *
+                                0.55), // 为三行文字预留更多空间
                       ),
                       child: ListView.builder(
                         shrinkWrap: true,
@@ -286,8 +294,10 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                                         width: 40,
                                         height: 40,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return const Icon(Icons.image_not_supported);
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                          return const Icon(
+                                              Icons.image_not_supported);
                                         },
                                       ),
                                     )
@@ -299,11 +309,15 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                               subtitle: Text(
                                 _formatFileSize(file.size),
                                 style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                               ),
                               trailing: IconButton(
-                                onPressed: _isUploading ? null : () => _removeFile(index),
+                                onPressed: _isUploading
+                                    ? null
+                                    : () => _removeFile(index),
                                 icon: const Icon(Icons.close),
                               ),
                             ),
@@ -337,7 +351,8 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
                                     )
                                   : Text(appLocalizations.onlineSupportSend),
                             ),
@@ -361,7 +376,8 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                         children: [
                           Icon(
                             Icons.error_outline,
-                            color: Theme.of(context).colorScheme.onErrorContainer,
+                            color:
+                                Theme.of(context).colorScheme.onErrorContainer,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
@@ -369,7 +385,9 @@ class _ImagePickerWidgetState extends State<ImagePickerWidget> {
                             child: Text(
                               _errorMessage!,
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.onErrorContainer,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
                               ),
                             ),
                           ),

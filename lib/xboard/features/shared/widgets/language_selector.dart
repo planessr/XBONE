@@ -61,8 +61,8 @@ class LanguageSelector extends ConsumerWidget {
       tooltip: '切换语言 / Switch Language',
       onSelected: (String languageCode) {
         ref.read(appSettingProvider.notifier).updateState(
-          (state) => state.copyWith(locale: languageCode),
-        );
+              (state) => state.copyWith(locale: languageCode),
+            );
       },
       itemBuilder: (BuildContext context) {
         return supportedLanguages.map<PopupMenuEntry<String>>(
@@ -84,7 +84,8 @@ class LanguageSelector extends ConsumerWidget {
                         color: isSelected
                             ? colorScheme.primary
                             : colorScheme.onSurface,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
                       ),
                     ),
                   ),

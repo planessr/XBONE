@@ -18,11 +18,14 @@ class UploadResult {
   final MessageAttachment? attachment;
   final List<MessageAttachment>? attachments;
 
-  UploadResult.success({this.attachment, this.attachments}) 
-      : success = true, error = null;
-  
-  UploadResult.failure(this.error) 
-      : success = false, attachment = null, attachments = null;
+  UploadResult.success({this.attachment, this.attachments})
+      : success = true,
+        error = null;
+
+  UploadResult.failure(this.error)
+      : success = false,
+        attachment = null,
+        attachments = null;
 }
 
 /// 文件上传服务类
@@ -34,14 +37,14 @@ class FileUploadService {
   static const int maxFileSize = 10 * 1024 * 1024; // 10MB
   static const List<String> allowedMimeTypes = [
     'image/jpeg',
-    'image/png', 
+    'image/png',
     'image/gif',
     'image/webp',
     'image/bmp'
   ];
   static const List<String> allowedExtensions = [
     '.jpg',
-    '.jpeg', 
+    '.jpeg',
     '.png',
     '.gif',
     '.webp',
@@ -88,13 +91,17 @@ class FileUploadService {
       );
       request.files.add(multipartFile);
 
-      _logger.debug('上传文件请求详情: URL: $uri, 文件名: $fileName, 文件大小: ${fileBytes.length} bytes, MIME类型: $mimeType', null);
+      _logger.debug(
+          '上传文件请求详情: URL: $uri, 文件名: $fileName, 文件大小: ${fileBytes.length} bytes, MIME类型: $mimeType',
+          null);
 
       // 发送请求
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
-      _logger.debug('上传文件响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '上传文件响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -118,7 +125,8 @@ class FileUploadService {
     try {
       // 验证所有文件
       for (final file in files) {
-        final validationError = _validateFile(file.bytes, file.fileName, file.mimeType);
+        final validationError =
+            _validateFile(file.bytes, file.fileName, file.mimeType);
         if (validationError != null) {
           return UploadResult.failure(validationError);
         }
@@ -143,7 +151,8 @@ class FileUploadService {
           'files',
           file.bytes,
           filename: file.fileName,
-          contentType: file.mimeType != null ? MediaType.parse(file.mimeType!) : null,
+          contentType:
+              file.mimeType != null ? MediaType.parse(file.mimeType!) : null,
         );
         request.files.add(multipartFile);
       }
@@ -154,12 +163,15 @@ class FileUploadService {
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
-      _logger.debug('批量上传文件响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '批量上传文件响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final attachmentList = (data['attachments'] as List)
-            .map((item) => MessageAttachment.fromJson(item as Map<String, dynamic>))
+            .map((item) =>
+                MessageAttachment.fromJson(item as Map<String, dynamic>))
             .toList();
         _logger.info('批量上传成功，共 ${attachmentList.length} 个文件');
         return UploadResult.success(attachments: attachmentList);
@@ -186,7 +198,7 @@ class FileUploadService {
 
       final bytes = await file.readAsBytes();
       final fileName = customFileName ?? file.path.split('/').last;
-      
+
       // 根据文件扩展名推断MIME类型
       String? mimeType;
       final extension = fileName.toLowerCase();
@@ -214,15 +226,16 @@ class FileUploadService {
   }
 
   /// 文件验证
-  String? _validateFile(Uint8List fileBytes, String fileName, String? mimeType) {
+  String? _validateFile(
+      Uint8List fileBytes, String fileName, String? mimeType) {
     // 检查文件大小
     if (fileBytes.length > maxFileSize) {
       return '文件大小超过限制（最大10MB）';
     }
 
     // 检查文件扩展名
-    final hasValidExtension = allowedExtensions.any((ext) => 
-        fileName.toLowerCase().endsWith(ext));
+    final hasValidExtension =
+        allowedExtensions.any((ext) => fileName.toLowerCase().endsWith(ext));
     if (!hasValidExtension) {
       return '不支持的文件格式，仅支持: ${allowedExtensions.join(', ')}';
     }

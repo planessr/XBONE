@@ -26,25 +26,28 @@ class CustomerSupportApiService {
   }
 
   /// 创建带有持久化头信息的请求
-  Future<http.Response> _makeRequest(String method, String url, {
+  Future<http.Response> _makeRequest(
+    String method,
+    String url, {
     required Map<String, String> headers,
     String? body,
   }) async {
     _logger.debug('发起${method.toUpperCase()}请求: $url');
     _logger.debug('请求头: $headers');
-    
+
     final uri = Uri.parse(url);
-    
+
     switch (method.toLowerCase()) {
       case 'get':
         return await _httpClient.get(uri, headers: headers);
       case 'post':
         return await _httpClient.post(uri, headers: headers, body: body);
       default:
-        throw UnsupportedError(appLocalizations.onlineSupportUnsupportedHttpMethod(method));
+        throw UnsupportedError(
+            appLocalizations.onlineSupportUnsupportedHttpMethod(method));
     }
   }
-  
+
   /// 发送文本消息到服务器
   Future<ChatMessage?> sendMessage(
     String content,
@@ -60,7 +63,8 @@ class CustomerSupportApiService {
       final url = '$baseUrl/messages/';
       final requestBody = {'content': content};
 
-      _logger.debug('OnlineSupportApiService', '发送消息请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
+      _logger.debug('OnlineSupportApiService',
+          '发送消息请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
 
       final response = await _httpClient.post(
         Uri.parse(url),
@@ -71,7 +75,9 @@ class CustomerSupportApiService {
         body: jsonEncode(requestBody),
       );
 
-      _logger.debug('发送消息响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '发送消息响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -100,8 +106,10 @@ class CustomerSupportApiService {
       }
 
       final url = '$baseUrl/messages/?limit=$limit&offset=$offset';
-      
-      _logger.debug('获取消息历史请求详情: URL: $url, Token: $token, Headers: {Authorization: $token, Content-Type: application/json}', null);
+
+      _logger.debug(
+          '获取消息历史请求详情: URL: $url, Token: $token, Headers: {Authorization: $token, Content-Type: application/json}',
+          null);
 
       final headers = {
         'Authorization': token,
@@ -110,7 +118,9 @@ class CustomerSupportApiService {
 
       final response = await _makeRequest('get', url, headers: headers);
 
-      _logger.debug('获取消息历史响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '获取消息历史响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -137,7 +147,8 @@ class CustomerSupportApiService {
         return MessageListResponse.fromJson(data);
       } else {
         _logger.error('获取消息历史失败: ${response.statusCode} ${response.body}');
-        throw Exception(appLocalizations.onlineSupportGetMessagesFailed(response.statusCode));
+        throw Exception(appLocalizations
+            .onlineSupportGetMessagesFailed(response.statusCode));
       }
     } catch (e) {
       _logger.error('获取消息历史异常', e);
@@ -156,8 +167,9 @@ class CustomerSupportApiService {
       }
 
       final url = '$baseUrl/messages/unread';
-      
-      _logger.debug('获取未读消息数请求详情: URL: $url, Headers: {Authorization: $token}', null);
+
+      _logger.debug(
+          '获取未读消息数请求详情: URL: $url, Headers: {Authorization: $token}', null);
 
       final headers = {
         'Authorization': token,
@@ -166,7 +178,9 @@ class CustomerSupportApiService {
 
       final response = await _makeRequest('get', url, headers: headers);
 
-      _logger.debug('获取未读消息数响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '获取未读消息数响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200) {
         final count = int.tryParse(response.body) ?? 0;
@@ -196,8 +210,9 @@ class CustomerSupportApiService {
       final requestBody = {
         'message_ids': messageIds,
       };
-      
-      _logger.debug('OnlineSupportApiService', '标记消息已读请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
+
+      _logger.debug('OnlineSupportApiService',
+          '标记消息已读请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
 
       final response = await _httpClient.post(
         Uri.parse(url),
@@ -208,16 +223,18 @@ class CustomerSupportApiService {
         body: jsonEncode(requestBody),
       );
 
-      _logger.debug('标记消息已读响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '标记消息已读响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode != 200) {
         _logger.error('标记消息已读失败: ${response.statusCode} ${response.body}');
-        
+
         // 尝试其他可能的API路径
         await _tryAlternativeMarkReadApis(messageIds, token);
         return;
       }
-      
+
       _logger.info('标记消息已读成功');
     } catch (e) {
       _logger.error('标记消息已读异常', e);
@@ -226,23 +243,24 @@ class CustomerSupportApiService {
   }
 
   /// 尝试其他可能的标记已读API路径
-  Future<void> _tryAlternativeMarkReadApis(List<String> messageIds, String token) async {
+  Future<void> _tryAlternativeMarkReadApis(
+      List<String> messageIds, String token) async {
     // 后端源码显示WebSocket也支持标记已读，但我们专注于HTTP API
     _logger.debug('尝试WebSocket标记已读...');
     _logger.info('注意：后端标记已读功能主要在WebSocket中实现');
-    
+
     final alternativeEndpoints = [
-      '/messages/read/',           // 可能的路径1
-      '/messages/mark_read/',      // 可能的路径2 
-      '/messages/read-status/',    // 可能的路径3
-      '/mark-read/',              // 可能的路径4
+      '/messages/read/', // 可能的路径1
+      '/messages/mark_read/', // 可能的路径2
+      '/messages/read-status/', // 可能的路径3
+      '/mark-read/', // 可能的路径4
     ];
 
     for (final endpoint in alternativeEndpoints) {
       try {
         final url = '$baseUrl$endpoint';
         _logger.debug('尝试备用API路径: $url');
-        
+
         final response = await _httpClient.post(
           Uri.parse(url),
           headers: {
@@ -288,7 +306,8 @@ class CustomerSupportApiService {
         'attachment_ids': attachmentIds,
       };
 
-      _logger.debug('OnlineSupportApiService', '发送带附件消息请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
+      _logger.debug('OnlineSupportApiService',
+          '发送带附件消息请求详情: URL: $url, Headers: {Content-Type: application/json, Authorization: $token}, Body: ${jsonEncode(requestBody)}');
 
       final response = await _httpClient.post(
         Uri.parse(url),
@@ -299,7 +318,9 @@ class CustomerSupportApiService {
         body: jsonEncode(requestBody),
       );
 
-      _logger.debug('发送带附件消息响应详情: Status: ${response.statusCode}, Body: ${response.body}', null);
+      _logger.debug(
+          '发送带附件消息响应详情: Status: ${response.statusCode}, Body: ${response.body}',
+          null);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;

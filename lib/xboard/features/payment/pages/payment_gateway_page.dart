@@ -5,6 +5,7 @@ import 'package:fl_clash/xboard/utils/xboard_notification.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
+
 class PaymentGatewayPage extends ConsumerStatefulWidget {
   final String paymentUrl;
   final String tradeNo;
@@ -16,6 +17,7 @@ class PaymentGatewayPage extends ConsumerStatefulWidget {
   @override
   ConsumerState<PaymentGatewayPage> createState() => _PaymentGatewayPageState();
 }
+
 class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
   bool _isLoading = true;
   String? _errorMessage;
@@ -27,11 +29,13 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
     _openPaymentUrl();
     _startPaymentStatusCheck();
   }
+
   @override
   void dispose() {
     _stopAutoPolling();
     super.dispose();
   }
+
   Future<void> _openPaymentUrl() async {
     try {
       setState(() {
@@ -45,6 +49,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       });
     }
   }
+
   Future<void> _launchPaymentUrl({bool isAutomatic = false}) async {
     try {
       final uri = Uri.parse(widget.paymentUrl);
@@ -70,6 +75,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       }
     }
   }
+
   Future<void> _copyPaymentUrl() async {
     try {
       await Clipboard.setData(ClipboardData(text: widget.paymentUrl));
@@ -82,12 +88,14 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       }
     }
   }
+
   Future<void> _startPaymentStatusCheck() async {
     await Future.delayed(const Duration(seconds: 3));
     if (mounted) {
       _checkPaymentStatus();
     }
   }
+
   void _startAutoPolling() {
     if (_autoPollingEnabled) return;
     setState(() {
@@ -95,11 +103,13 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
     });
     _pollPaymentStatus();
   }
+
   void _stopAutoPolling() {
     setState(() {
       _autoPollingEnabled = false;
     });
   }
+
   Future<void> _pollPaymentStatus() async {
     if (!_autoPollingEnabled || !mounted) return;
     await Future.delayed(const Duration(seconds: 5));
@@ -109,6 +119,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       _pollPaymentStatus();
     }
   }
+
   Future<void> _checkPaymentStatus({bool silent = false}) async {
     if (_isCheckingPayment) return;
     setState(() {
@@ -138,7 +149,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       // `Future<CouponModel> checkCoupon(...)`
       // No `getOrder(tradeNo)`.
       // So I must use `getOrders()` and filter.
-      
+
       final order = orderModels.firstWhere(
         (o) => o.tradeNo == widget.tradeNo,
         orElse: () => const OrderModel(status: -1), // Dummy
@@ -165,7 +176,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
             }
           } else if (order.status == 0 || order.status == 1) {
             if (!silent) {
-              XBoardNotification.showInfo(_autoPollingEnabled ? '正在等待支付...' : '订单状态：待支付');
+              XBoardNotification.showInfo(
+                  _autoPollingEnabled ? '正在等待支付...' : '订单状态：待支付');
             }
           }
         } else {
@@ -185,13 +197,16 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
       }
     }
   }
+
   void _completePayment() {
     XBoardNotification.showSuccess('支付完成！');
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
+
   void _cancelPayment() {
     Navigator.of(context).pop();
   }
+
   @override
   Widget build(BuildContext context) {
     return CommonScaffold(
@@ -239,7 +254,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                   Expanded(
                                     child: Text(
                                       widget.tradeNo,
-                                      style: const TextStyle(fontFamily: 'monospace'),
+                                      style: const TextStyle(
+                                          fontFamily: 'monospace'),
                                     ),
                                   ),
                                 ],
@@ -252,16 +268,20 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                   decoration: BoxDecoration(
                                     color: Colors.blue.shade50,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: Colors.blue.shade200),
+                                    border:
+                                        Border.all(color: Colors.blue.shade200),
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(Icons.info, color: Colors.blue),
+                                      const Icon(Icons.info,
+                                          color: Colors.blue),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Row(
                                               children: [
@@ -291,7 +311,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                             const SizedBox(height: 4),
                                             Text(
                                               widget.paymentUrl,
-                                              style: const TextStyle(fontSize: 12),
+                                              style:
+                                                  const TextStyle(fontSize: 12),
                                             ),
                                           ],
                                         ),
@@ -317,13 +338,15 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.green.shade600),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.green.shade600),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '自动检测支付状态',
@@ -346,7 +369,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                   onPressed: _stopAutoPolling,
                                   child: Text(
                                     '停止',
-                                    style: TextStyle(color: Colors.green.shade700),
+                                    style:
+                                        TextStyle(color: Colors.green.shade700),
                                   ),
                                 ),
                               ],
@@ -378,11 +402,13 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                 decoration: BoxDecoration(
                                   color: Colors.amber.shade50,
                                   borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: Colors.amber.shade200),
+                                  border:
+                                      Border.all(color: Colors.amber.shade200),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.info_outline, size: 16, color: Colors.amber.shade700),
+                                    Icon(Icons.info_outline,
+                                        size: 16, color: Colors.amber.shade700),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
@@ -405,13 +431,15 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                         children: [
                           Expanded(
                             child: ElevatedButton.icon(
-                              onPressed: () => _launchPaymentUrl(isAutomatic: false),
+                              onPressed: () =>
+                                  _launchPaymentUrl(isAutomatic: false),
                               icon: const Icon(Icons.open_in_browser),
                               label: const Text('重新打开'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.blue,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
@@ -424,29 +452,36 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.purple,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: ElevatedButton.icon(
-                              onPressed: _isCheckingPayment ? null : _checkPaymentStatus,
+                              onPressed: _isCheckingPayment
+                                  ? null
+                                  : _checkPaymentStatus,
                               icon: _isCheckingPayment
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                                Colors.white),
                                       ),
                                     )
                                   : const Icon(Icons.refresh),
-                              label: Text(_isCheckingPayment ? '检查中...' : '检查状态'),
+                              label:
+                                  Text(_isCheckingPayment ? '检查中...' : '检查状态'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.orange,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
@@ -463,7 +498,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.green,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
@@ -476,7 +512,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.grey,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
@@ -487,4 +524,4 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                 ),
     );
   }
-} 
+}

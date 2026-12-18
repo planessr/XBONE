@@ -21,9 +21,9 @@ class PriceSummaryCard extends StatelessWidget {
     final displayFinalPrice = finalPrice ?? originalPrice;
     final hasDiscount = discountAmount != null && discountAmount! > 0;
     final hasBalance = userBalance != null && userBalance! > 0;
-    
+
     // 计算余额抵扣
-    final balanceToUse = hasBalance 
+    final balanceToUse = hasBalance
         ? (userBalance! > displayFinalPrice ? displayFinalPrice : userBalance!)
         : 0.0;
     final actualPayAmount = displayFinalPrice - balanceToUse;
@@ -70,8 +70,8 @@ class PriceSummaryCard extends StatelessWidget {
           _FinalPriceRow(
             price: actualPayAmount,
             balanceDeducted: balanceToUse > 0 ? balanceToUse : null,
-            remainingBalance: hasBalance && userBalance! > displayFinalPrice 
-                ? userBalance! - displayFinalPrice 
+            remainingBalance: hasBalance && userBalance! > displayFinalPrice
+                ? userBalance! - displayFinalPrice
                 : null,
           ),
         ],
@@ -100,7 +100,7 @@ class _PriceRow extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 12,  // 减小字体
+            fontSize: 12, // 减小字体
             color: isDiscount ? Colors.green.shade700 : Colors.grey.shade600,
           ),
         ),
@@ -110,7 +110,7 @@ class _PriceRow extends StatelessWidget {
               ? '-${PriceCalculator.formatPrice(price)}'
               : PriceCalculator.formatPrice(price),
           style: TextStyle(
-            fontSize: 13,  // 减小字体
+            fontSize: 13, // 减小字体
             decoration: isStrikethrough ? TextDecoration.lineThrough : null,
             fontWeight: isDiscount ? FontWeight.w600 : null,
             color: isDiscount

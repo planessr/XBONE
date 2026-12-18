@@ -55,7 +55,8 @@ Map<String, List<KnowledgeArticle>> _parseGrouped(dynamic data) {
 ///
 /// 后端列表会按 `language` 过滤；客户端先按简体中文 `zh-CN` 请求，
 /// 若为空再不带语言兜底一次，兼容语言字段为空的历史数据。
-final knowledgeProvider = FutureProvider.autoDispose<Map<String, List<KnowledgeArticle>>>(
+final knowledgeProvider =
+    FutureProvider.autoDispose<Map<String, List<KnowledgeArticle>>>(
   (ref) async {
     const basePath = '/api/v1/user/knowledge/fetch';
     const candidates = ['zh-CN', null];
@@ -63,7 +64,8 @@ final knowledgeProvider = FutureProvider.autoDispose<Map<String, List<KnowledgeA
     try {
       Map<String, List<KnowledgeArticle>> grouped = {};
       for (final language in candidates) {
-        final path = language == null ? basePath : '$basePath?language=$language';
+        final path =
+            language == null ? basePath : '$basePath?language=$language';
         _logger.info('[知识库] 请求文章列表: GET $path');
         final sdk = await ref.watch(xboardSdkProvider.future);
         final result = await sdk.httpService.getRequest(path);

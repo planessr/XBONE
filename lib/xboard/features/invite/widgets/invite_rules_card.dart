@@ -9,22 +9,22 @@ class InviteRulesCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inviteState = ref.watch(inviteProvider);
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-              Row(
+            Row(
               children: [
                 Icon(Icons.rule, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   appLocalizations.inviteRules,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                        fontWeight: FontWeight.bold,
+                      ),
                 ),
               ],
             ),
