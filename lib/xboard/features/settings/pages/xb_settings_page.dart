@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/xboard/features/update_check/providers/update_check_provider.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
@@ -182,6 +183,29 @@ class XbSettingsPage extends ConsumerWidget {
                         subtitle: context.xb('远程 / 直连 DNS、Fake-IP',
                             'Remote / direct DNS, Fake-IP'),
                         onTap: () => context.push('/dns'),
+                      ),
+                      _divider(),
+                      XbRow(
+                        icon: Icons.settings_ethernet_rounded,
+                        colorA: const Color(0xFFFF9F68),
+                        colorB: const Color(0xFFEA580C),
+                        title: context.xb('连接模式与端口', 'Connection Mode & Ports'),
+                        subtitle: context.xb('VPN / 系统代理切换，本地端口设置',
+                            'Switch between VPN and system proxy, set local ports'),
+                        onTap: () => context.push('/connection-mode'),
+                      ),
+                      _divider(),
+                      XbRow(
+                        icon: Icons.system_update_rounded,
+                        colorA: const Color(0xFF2DD4BF),
+                        colorB: const Color(0xFF0D9488),
+                        title: context.xb('检查更新', 'Check for Updates'),
+                        subtitle: 'v2.6.1',
+                        onTap: () async {
+                          await ref
+                              .read(updateCheckProvider.notifier)
+                              .refresh();
+                        },
                       ),
                       _divider(),
                       XbRow(
