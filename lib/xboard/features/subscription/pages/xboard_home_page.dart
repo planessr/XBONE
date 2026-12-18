@@ -145,13 +145,9 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
                     // 原版顶部大圆球 → 本项目定稿的长条启动按钮
                     XBoardConnectButton(isFloating: false),
                     SizedBox(height: 12),
-                    _XbHomeTunCard(),
-                    SizedBox(height: 12),
                     _XbHomeServerCard(),
                     SizedBox(height: 12),
                     _XbHomeDataLeftCard(),
-                    SizedBox(height: 12),
-                    _XbHomeModeCard(),
                     SizedBox(height: 12),
                     _XbHomeSpeedCard(),
                     SizedBox(height: 14),
@@ -475,47 +471,6 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
   }
 }
 
-/// 连接模式卡：显示当前模式，点击进入连接模式页
-class _XbHomeModeCard extends ConsumerWidget {
-  const _XbHomeModeCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tun = ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
-    final vpnEnabled = ref.watch(vpnSettingProvider.select((s) => s.enable));
-    final systemProxy =
-        ref.watch(networkSettingProvider.select((s) => s.systemProxy));
-
-    final String mode;
-    if (tun || vpnEnabled) {
-      mode = context.xb('VPN 模式', 'VPN mode');
-    } else if (systemProxy) {
-      mode = context.xb('系统代理', 'System proxy');
-    } else {
-      mode = context.xb('仅本地端口', 'Local port only');
-    }
-
-    return _XbHomeCard(
-      icon: Icons.settings_input_component_rounded,
-      iconColors: const [XbColors.brandSoft, XbColors.purple],
-      label: context.xb('连接模式', 'Connection Mode'),
-      value: mode,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            context.xb('更改', 'Change'),
-            style: const TextStyle(fontSize: 12, color: XbColors.textSub),
-          ),
-          const Icon(Icons.chevron_right_rounded,
-              size: 18, color: XbColors.textSub),
-        ],
-      ),
-      onTap: () => context.push('/connection-mode'),
-    );
-  }
-}
-
 /// 上下行卡：实时速率 + 累计流量
 class _XbHomeSpeedCard extends ConsumerWidget {
   const _XbHomeSpeedCard();
@@ -624,78 +579,6 @@ class _XbSpeedColumn extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// TUN 开关卡（用我们自己的绿/灰胶囊开关）
-class _XbHomeTunCard extends ConsumerWidget {
-  const _XbHomeTunCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tunEnabled =
-        ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
-    final vpnEnabled = ref.watch(vpnSettingProvider.select((s) => s.enable));
-    final enabled = tunEnabled || vpnEnabled;
-
-    Future<void> onChanged(bool value) async {
-      ref
-          .read(patchClashConfigProvider.notifier)
-          .updateState((s) => s.copyWith.tun(enable: value));
-      ref
-          .read(vpnSettingProvider.notifier)
-          .updateState((s) => s.copyWith(enable: value));
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-      decoration: XbDeco.card(),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: XbDeco.icon(
-              enabled ? XbColors.ok : const Color(0xFF3A4166),
-              enabled ? const Color(0xFF12A05C) : const Color(0xFF2C3358),
-            ),
-            child:
-                const Icon(Icons.shield_rounded, size: 19, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'TUN',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: XbColors.text,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  enabled
-                      ? context.xb('已开启 · 所有应用走代理', 'On · all apps proxied')
-                      : context.xb(
-                          '未开启 · 仅浏览器/系统代理', 'Off · browser/system proxy only'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: XbColors.textSub,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          XbSwitch(value: enabled, onChanged: onChanged),
-        ],
-      ),
     );
   }
 }
