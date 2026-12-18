@@ -4,7 +4,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plans.dart';
 import 'package:fl_clash/xboard/features/subscription/pages/xboard_home_page.dart';
 import 'package:fl_clash/xboard/features/online_support/pages/online_support_page.dart';
-import 'package:fl_clash/xboard/features/invite/pages/invite_page.dart';
+import 'package:fl_clash/xboard/features/invite/pages/invite_referral_page.dart';
 import 'package:flutter/material.dart';
 
 class Navigation {
@@ -58,12 +58,15 @@ class Navigation {
       const NavigationItem(
         icon: Icon(Icons.person),
         label: PageLabel.invite,
-        view: InvitePage(
+        view: InviteReferralPage(
           key: GlobalObjectKey(
             PageLabel.invite,
           ),
         ),
-        modes: [NavigationItemMode.desktop, NavigationItemMode.mobile], // 桌面端和手机端都显示
+        modes: [
+          NavigationItemMode.desktop,
+          NavigationItemMode.mobile
+        ], // 桌面端和手机端都显示
       ),
       // TODO: 个人中心页面占位 - 待开发
       // const NavigationItem(

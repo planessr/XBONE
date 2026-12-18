@@ -147,15 +147,6 @@ class XbAccountPage extends ConsumerWidget {
                               }
                             },
                           ),
-                          _divider(),
-                          XbRow(
-                            icon: Icons.link_rounded,
-                            colorA: const Color(0xFFC084FC),
-                            colorB: const Color(0xFF7C3AED),
-                            title: '订阅信息',
-                            subtitle: '查看订阅链接与用量',
-                            onTap: () => context.push('/subscription'),
-                          ),
                         ],
                       ),
                     ),

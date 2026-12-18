@@ -19,19 +19,21 @@ class Window {
       protocol.register("flclash");
     }
     await windowManager.ensureInitialized();
-    
+
     // 获取主屏幕信息
     final primaryDisplay = await screenRetriever.getPrimaryDisplay();
     final screenSize = primaryDisplay.size;
-    
+
     // 计算合适的窗口尺寸
     // 1. 如果配置的尺寸小于屏幕的 92%，使用配置的尺寸
     // 2. 如果配置的尺寸过大，则限制在屏幕的 92%（留出任务栏和边距）
     final maxWidth = screenSize.width * 0.92;
     final maxHeight = screenSize.height * 0.92;
 
-    final windowWidth = props.width > maxWidth ? maxWidth : props.width.toDouble();
-    final windowHeight = props.height > maxHeight ? maxHeight : props.height.toDouble();
+    final windowWidth =
+        props.width > maxWidth ? maxWidth : props.width.toDouble();
+    final windowHeight =
+        props.height > maxHeight ? maxHeight : props.height.toDouble();
 
     // 最小窗口尺寸：保证界面不会被压得太小；不设置最大尺寸，允许最大化和自由拉大
     const minWindowSize = Size(960, 600);

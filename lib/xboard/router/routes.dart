@@ -5,7 +5,6 @@ import 'package:fl_clash/xboard/features/servers/pages/xb_unlock_check_page.dart
 import 'package:fl_clash/xboard/features/profile/pages/xb_me_page.dart';
 import 'package:fl_clash/xboard/features/profile/pages/xb_account_page.dart';
 import 'package:fl_clash/xboard/features/notice/pages/xb_notice_page.dart';
-import 'package:fl_clash/xboard/features/subscription/pages/subscription_page.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plans.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plan_purchase_page.dart';
 import 'package:fl_clash/xboard/features/payment/pages/payment_gateway_page.dart';
@@ -13,12 +12,12 @@ import 'package:fl_clash/xboard/features/online_support/pages/online_support_pag
 import 'package:fl_clash/xboard/features/ticket/pages/ticket_list_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/ticket_detail_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/create_ticket_page.dart';
-import 'package:fl_clash/xboard/features/invite/pages/invite_page.dart';
 import 'package:fl_clash/xboard/features/invite/pages/invite_referral_page.dart';
 import 'package:fl_clash/xboard/features/order/pages/order_list_page.dart';
 import 'package:fl_clash/xboard/features/help/pages/help_center_page.dart';
 import 'package:fl_clash/xboard/features/traffic/pages/traffic_log_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_dns_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_settings_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_routing_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_feedback_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_connection_mode_page.dart';
@@ -130,7 +129,7 @@ final List<RouteBase> routes = [
             path: '/invite',
             name: 'invite',
             pageBuilder: (context, state) => const NoTransitionPage(
-              child: InvitePage(),
+              child: InviteReferralPage(),
             ),
           ),
         ],
@@ -163,15 +162,6 @@ final List<RouteBase> routes = [
         ),
       );
     },
-  ),
-
-  // 订阅详情页面
-  GoRoute(
-    path: '/subscription',
-    name: 'subscription',
-    pageBuilder: (context, state) => const MaterialPage(
-      child: SubscriptionPage(),
-    ),
   ),
 
   // 订单记录页面
@@ -219,6 +209,15 @@ final List<RouteBase> routes = [
     name: 'account',
     pageBuilder: (context, state) => const MaterialPage(
       child: XbAccountPage(),
+    ),
+  ),
+
+  // 设置页面
+  GoRoute(
+    path: '/settings',
+    name: 'settings',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbSettingsPage(),
     ),
   ),
 

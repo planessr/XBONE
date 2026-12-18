@@ -66,7 +66,7 @@ class XbMePage extends ConsumerWidget {
                   const Text('我的', style: XbText.h1),
                   const Spacer(),
                   GestureDetector(
-                    onTap: () => context.push('/account'),
+                    onTap: () => context.push('/settings'),
                     child: Container(
                       width: 38,
                       height: 38,
@@ -283,7 +283,7 @@ class XbMePage extends ConsumerWidget {
                       colorB: const Color(0xFFF97316),
                       title: '公告',
                       subtitle: '动态与服务更新',
-                      onTap: () => context.push('/help'),
+                      onTap: () => context.push('/notice'),
                     ),
                     _divider(),
                     XbRow(
