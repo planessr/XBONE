@@ -63,7 +63,7 @@ class _ToolButton extends StatelessWidget {
       offset: const Offset(0, 44),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: BorderSide(color: XbColors.outline),
       ),
       onSelected: onSelected,
       itemBuilder: (context) => [
@@ -100,12 +100,11 @@ class _ToolButton extends StatelessWidget {
         decoration: XbDeco.pill(),
         child: Row(
           children: [
-            const Icon(Icons.build_circle_outlined,
-                size: 16, color: XbColors.text),
+            Icon(Icons.build_circle_outlined, size: 16, color: XbColors.text),
             const SizedBox(width: 6),
             Text(
               context.xb('工具', 'Tools'),
-              style: const TextStyle(fontSize: 12.5, color: XbColors.text),
+              style: TextStyle(fontSize: 12.5, color: XbColors.text),
             ),
           ],
         ),
@@ -140,7 +139,7 @@ class _ToolItem extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: XbColors.text,
@@ -151,7 +150,7 @@ class _ToolItem extends StatelessWidget {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: XbColors.textSub),
+                style: TextStyle(fontSize: 11.5, color: XbColors.textSub),
               ),
             ],
           ),
@@ -197,7 +196,7 @@ class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
         child: Row(
           children: [
             _busy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 13,
                     height: 13,
                     child: CircularProgressIndicator(
@@ -206,14 +205,14 @@ class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
                           AlwaysStoppedAnimation<Color>(XbColors.textSub),
                     ),
                   )
-                : const Icon(Icons.refresh_rounded,
+                : Icon(Icons.refresh_rounded,
                     size: 15, color: XbColors.textSub),
             const SizedBox(width: 6),
             Text(
               _busy
                   ? context.xb('更新中', 'Updating')
                   : context.xb('刷新订阅', 'Refresh'),
-              style: const TextStyle(fontSize: 12.5, color: XbColors.textSub),
+              style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
             ),
           ],
         ),

@@ -97,7 +97,7 @@ class TrafficLogPage extends ConsumerWidget {
                           children: [
                             Text(
                               _fmt(used),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 color: XbColors.text,
@@ -106,7 +106,7 @@ class TrafficLogPage extends ConsumerWidget {
                             const SizedBox(width: 6),
                             Text(
                               '/ ${_fmt(total)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12.5, color: XbColors.textSub),
                             ),
                           ],
@@ -119,8 +119,8 @@ class TrafficLogPage extends ConsumerWidget {
                             minHeight: 7,
                             backgroundColor:
                                 Colors.white.withValues(alpha: 0.10),
-                            valueColor: const AlwaysStoppedAnimation(
-                                XbColors.brandSoft),
+                            valueColor:
+                                AlwaysStoppedAnimation(XbColors.brandSoft),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -160,12 +160,12 @@ class TrafficLogPage extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.04),
+                            color: XbColors.outline,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.info_outline_rounded,
+                              Icon(Icons.info_outline_rounded,
                                   size: 14, color: XbColors.brandSoft),
                               const SizedBox(width: 8),
                               Expanded(
@@ -174,7 +174,7 @@ class TrafficLogPage extends ConsumerWidget {
                                     '（上传 + 下载）× 节点倍率 = 计费流量',
                                     '(Upload + Download) × node rate = charged',
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11, color: XbColors.textSub),
                                 ),
                               ),
@@ -198,7 +198,7 @@ class TrafficLogPage extends ConsumerWidget {
                             const Spacer(),
                             Text(
                               '${context.xb('峰值', 'Peak')} ${_fmt(peak)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 10.5, color: XbColors.textSub),
                             ),
                           ],
@@ -266,7 +266,7 @@ class TrafficLogPage extends ConsumerWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: XbColors.text),
@@ -286,8 +286,7 @@ class TrafficLogPage extends ConsumerWidget {
               color: color, borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 5),
-        Text(label,
-            style: const TextStyle(fontSize: 10.5, color: XbColors.textSub)),
+        Text(label, style: TextStyle(fontSize: 10.5, color: XbColors.textSub)),
       ],
     );
   }

@@ -49,7 +49,7 @@ class XbMePage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -63,7 +63,7 @@ class XbMePage extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Text('我的', style: XbText.h1),
+                  Text('我的', style: XbText.h1),
                   const Spacer(),
                   GestureDetector(
                     onTap: () => context.push('/settings'),
@@ -71,7 +71,7 @@ class XbMePage extends ConsumerWidget {
                       width: 38,
                       height: 38,
                       decoration: XbDeco.pill(),
-                      child: const Icon(Icons.settings_outlined,
+                      child: Icon(Icons.settings_outlined,
                           size: 19, color: XbColors.text),
                     ),
                   ),
@@ -118,9 +118,9 @@ class XbMePage extends ConsumerWidget {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        const Text('剩余流量',
+                        Text('剩余流量',
                             style: TextStyle(
-                                fontSize: 11, color: Color(0xFFB9C3E6))),
+                                fontSize: 11, color: XbColors.textSub)),
                         const Spacer(),
                         Text(
                           '${_fmt(left)} / ${_fmt(total)}',
@@ -138,28 +138,28 @@ class XbMePage extends ConsumerWidget {
                         value: ratio,
                         minHeight: 6,
                         backgroundColor: Colors.white.withValues(alpha: 0.16),
-                        valueColor: const AlwaysStoppedAnimation(XbColors.ok),
+                        valueColor: AlwaysStoppedAnimation(XbColors.ok),
                       ),
                     ),
                     const SizedBox(height: 9),
                     Row(
                       children: [
-                        const Icon(Icons.event_outlined,
-                            size: 13, color: Color(0xFFB9C3E6)),
+                        Icon(Icons.event_outlined,
+                            size: 13, color: XbColors.textSub),
                         const SizedBox(width: 5),
                         Text(
                           expiredAt == null
                               ? '长期有效'
                               : '有效期至 ${expiredAt.toString().split(' ').first}',
-                          style: const TextStyle(
-                              fontSize: 10.5, color: Color(0xFFB9C3E6)),
+                          style: TextStyle(
+                              fontSize: 10.5, color: XbColors.textSub),
                         ),
                         const Spacer(),
                         if (profileSub != null)
                           Text(
                             '本次 ${_fmt(profileSub.upload + profileSub.download)}',
-                            style: const TextStyle(
-                                fontSize: 10.5, color: Color(0xFFB9C3E6)),
+                            style: TextStyle(
+                                fontSize: 10.5, color: XbColors.textSub),
                           ),
                       ],
                     ),
@@ -175,29 +175,26 @@ class XbMePage extends ConsumerWidget {
                       child: Column(
                         children: [
                           Text('¥$commission',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
                                   color: XbColors.warn)),
                           const SizedBox(height: 4),
-                          const Text('佣金', style: XbText.tiny),
+                          Text('佣金', style: XbText.tiny),
                         ],
                       ),
                     ),
-                    Container(
-                        width: 1,
-                        height: 30,
-                        color: Colors.white.withValues(alpha: 0.07)),
+                    Container(width: 1, height: 30, color: XbColors.outline),
                     Expanded(
                       child: Column(
                         children: [
                           Text('¥$balance',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
                                   color: XbColors.text)),
                           const SizedBox(height: 4),
-                          const Text('余额', style: XbText.tiny),
+                          Text('余额', style: XbText.tiny),
                         ],
                       ),
                     ),
@@ -292,6 +289,6 @@ class XbMePage extends ConsumerWidget {
   Widget _divider() => Divider(
         height: 1,
         thickness: 1,
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
       );
 }

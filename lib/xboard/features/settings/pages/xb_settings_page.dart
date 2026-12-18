@@ -76,17 +76,12 @@ class XbSettingsPage extends ConsumerWidget {
                         colorA: const Color(0xFF4DB6AC),
                         colorB: const Color(0xFF00695C),
                         title: context.xb('局域网共享', 'LAN Sharing'),
-                        subtitle: context.xb('同一 Wi-Fi 下的电视/平板也能走代理',
-                            'Let other devices on the same Wi-Fi use the connection'),
-                        showArrow: false,
-                        trailing: XbSwitch(
-                          value: clash.allowLan,
-                          onChanged: (v) {
-                            ref
-                                .read(patchClashConfigProvider.notifier)
-                                .updateState((s) => s.copyWith(allowLan: v));
-                          },
-                        ),
+                        subtitle: clash.allowLan
+                            ? context.xb('已开启 · 端口 ${clash.mixedPort}',
+                                'On · port ${clash.mixedPort}')
+                            : context.xb('同一 Wi-Fi 下的电视/平板也能走代理',
+                                'Let other devices on the same Wi-Fi use the connection'),
+                        onTap: () => context.push('/lan-sharing'),
                       ),
                     ],
                   ),
@@ -109,7 +104,7 @@ class XbSettingsPage extends ConsumerWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(context.xb('主题', 'Theme'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                       color: XbColors.text)),
@@ -231,7 +226,7 @@ class XbSettingsPage extends ConsumerWidget {
         height: 1,
         thickness: 1,
         indent: 62,
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
       );
 
   Future<void> _pickLanguage(BuildContext context, WidgetRef ref) async {
@@ -263,10 +258,9 @@ class XbSettingsPage extends ConsumerWidget {
             ])
               ListTile(
                 title: Text(item.$2,
-                    style: const TextStyle(fontSize: 14, color: XbColors.text)),
+                    style: TextStyle(fontSize: 14, color: XbColors.text)),
                 trailing: (current ?? '') == item.$1
-                    ? const Icon(Icons.check_rounded,
-                        size: 20, color: XbColors.ok)
+                    ? Icon(Icons.check_rounded, size: 20, color: XbColors.ok)
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(item.$1),
               ),
@@ -286,14 +280,14 @@ class XbSettingsPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: XbColors.card,
-        title: const Text('XBONE',
-            style: TextStyle(fontSize: 16, color: XbColors.text)),
+        title:
+            Text('XBONE', style: TextStyle(fontSize: 16, color: XbColors.text)),
         content: Text(
           dialogContext.xb(
             '版本 v2.6.1\n官网：wk.xbone.fyi\n节点与订阅由 subscriberaddress.xbone.fyi 下发',
             'Version v2.6.1\nWebsite: wk.xbone.fyi\nNodes & subscription served by subscriberaddress.xbone.fyi',
           ),
-          style: const TextStyle(fontSize: 12.5, color: XbColors.textSub),
+          style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
         ),
         actions: [
           TextButton(

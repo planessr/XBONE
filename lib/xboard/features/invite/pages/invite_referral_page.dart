@@ -88,8 +88,7 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                   Text(
                     context.xb(
                         '邀请好友，赚取佣金', 'Invite friends and earn commission'),
-                    style: const TextStyle(
-                        fontSize: 12.5, color: XbColors.textSub),
+                    style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
                   ),
                   const SizedBox(height: 14),
                   Container(
@@ -224,14 +223,14 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                       onTap: state.isGenerating ? null : _newCode,
                       child: Row(
                         children: [
-                          const Icon(Icons.add_rounded,
+                          Icon(Icons.add_rounded,
                               size: 15, color: XbColors.brandSoft),
                           const SizedBox(width: 3),
                           Text(
                             state.isGenerating
                                 ? context.xb('生成中', 'Creating')
                                 : context.xb('新建邀请码', 'New code'),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12, color: XbColors.brandSoft),
                           ),
                         ],
@@ -243,11 +242,11 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                       padding: const EdgeInsets.symmetric(vertical: 30),
                       child: Column(
                         children: [
-                          const Icon(Icons.card_giftcard_rounded,
+                          Icon(Icons.card_giftcard_rounded,
                               size: 34, color: XbColors.textDim),
                           const SizedBox(height: 12),
                           Text(context.xb('暂无邀请码', 'No invite codes yet'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 13, color: XbColors.textSub)),
                         ],
                       ),
@@ -262,7 +261,7 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                               Divider(
                                 height: 1,
                                 thickness: 1,
-                                color: Colors.white.withValues(alpha: 0.05),
+                                color: XbColors.outline,
                               ),
                             Padding(
                               padding:
@@ -271,7 +270,7 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                                 children: [
                                   Text(
                                     codes[i].code,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 1.6,
@@ -304,7 +303,7 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                                   const Spacer(),
                                   GestureDetector(
                                     onTap: () => _copy(codes[i].code),
-                                    child: const Padding(
+                                    child: Padding(
                                       padding: EdgeInsets.all(6),
                                       child: Icon(Icons.copy_rounded,
                                           size: 17, color: XbColors.textSub),
@@ -325,12 +324,12 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.receipt_long_rounded,
+                          Icon(Icons.receipt_long_rounded,
                               size: 15, color: XbColors.brandSoft),
                           const SizedBox(width: 6),
                           Text(
                             context.xb('查看佣金明细', 'View commission history'),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12.5, color: XbColors.brandSoft),
                           ),
                         ],

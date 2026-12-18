@@ -18,6 +18,7 @@ import 'package:fl_clash/xboard/features/help/pages/help_center_page.dart';
 import 'package:fl_clash/xboard/features/traffic/pages/traffic_log_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_dns_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_settings_page.dart';
+import 'package:fl_clash/xboard/features/settings/pages/xb_lan_sharing_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_routing_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_feedback_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_connection_mode_page.dart';
@@ -209,6 +210,15 @@ final List<RouteBase> routes = [
     name: 'account',
     pageBuilder: (context, state) => const MaterialPage(
       child: XbAccountPage(),
+    ),
+  ),
+
+  // 局域网共享页面
+  GoRoute(
+    path: '/lan-sharing',
+    name: 'lan_sharing',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbLanSharingPage(),
     ),
   ),
 

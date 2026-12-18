@@ -209,7 +209,7 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
                         children: [
                           Text(
                             context.xb('选择节点', 'Select servers'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w700,
                               color: XbColors.text,
@@ -218,7 +218,7 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
                           const SizedBox(width: 8),
                           Text(
                             '${picked.length}/$_maxSelect',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: XbColors.textSub,
                             ),
@@ -282,7 +282,7 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
                                       name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         color: XbColors.text,
                                       ),
@@ -399,14 +399,14 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
                     decoration: XbDeco.card(),
                     child: Row(
                       children: [
-                        const Icon(Icons.tune_rounded,
+                        Icon(Icons.tune_rounded,
                             size: 17, color: XbColors.brandSoft),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             '${context.xb('已选', 'Selected')} ${_selected.length} / $_maxSelect '
                             '${context.xb('个节点', 'servers')}（${context.xb('共', 'total')} ${nodes.length} ${context.xb('个', '')}）',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.8,
                               fontWeight: FontWeight.w600,
                               color: XbColors.text,
@@ -415,12 +415,12 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
                         ),
                         Text(
                           context.xb('选择节点', 'Select'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             color: XbColors.brandSoft,
                           ),
                         ),
-                        const Icon(Icons.chevron_right_rounded,
+                        Icon(Icons.chevron_right_rounded,
                             size: 18, color: XbColors.brandSoft),
                       ],
                     ),
@@ -513,7 +513,7 @@ class _ServiceGroup extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                color: Colors.white.withValues(alpha: 0.05),
+                color: XbColors.outline,
               ),
             _ServiceRow(
               service: services[i],
@@ -567,7 +567,7 @@ class _ServiceRow extends StatelessWidget {
             child: Row(
               children: [
                 if (running)
-                  const SizedBox(
+                  SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
@@ -577,18 +577,16 @@ class _ServiceRow extends StatelessWidget {
                     ),
                   )
                 else if (passed == true)
-                  const Icon(Icons.check_circle_rounded,
-                      size: 17, color: XbColors.ok)
+                  Icon(Icons.check_circle_rounded, size: 17, color: XbColors.ok)
                 else if (passed == false)
-                  const Icon(Icons.cancel_rounded,
-                      size: 17, color: XbColors.danger)
+                  Icon(Icons.cancel_rounded, size: 17, color: XbColors.danger)
                 else
-                  const Icon(Icons.circle_outlined,
+                  Icon(Icons.circle_outlined,
                       size: 17, color: XbColors.textDim),
                 const SizedBox(width: 10),
                 Text(
                   context.xb(service.zh, service.en),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: XbColors.text,
@@ -602,7 +600,7 @@ class _ServiceRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         color: XbColors.ok,
                       ),
@@ -613,7 +611,7 @@ class _ServiceRow extends StatelessWidget {
                 if (!tested)
                   Text(
                     context.xb('点击检测', 'Tap to test'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: XbColors.textSub,
                     ),
@@ -651,14 +649,14 @@ class _ServiceRow extends StatelessWidget {
                             entry.key,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: XbColors.textSub,
                             ),
                           ),
                         ),
                         if (entry.value == null)
-                          const SizedBox(
+                          SizedBox(
                             width: 12,
                             height: 12,
                             child: CircularProgressIndicator(

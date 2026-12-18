@@ -43,7 +43,7 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -59,16 +59,16 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      icon: Icon(Icons.arrow_back_ios_new_rounded,
                           size: 18, color: XbColors.text),
                     ),
-                    const Text('通知', style: XbText.h1),
+                    Text('通知', style: XbText.h1),
                   ],
                 ),
               ),
               Expanded(
                 child: state.isLoading && notices.isEmpty && !_timedOut
-                    ? const Center(
+                    ? Center(
                         child: SizedBox(
                           width: 22,
                           height: 22,
@@ -93,9 +93,9 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                                       color: Colors.white),
                                 ),
                                 const SizedBox(height: 16),
-                                const Text('暂无通知', style: XbText.body),
+                                Text('暂无通知', style: XbText.body),
                                 const SizedBox(height: 6),
-                                const Text('有新的公告会出现在这里', style: XbText.tiny),
+                                Text('有新的公告会出现在这里', style: XbText.tiny),
                               ],
                             ),
                           )
@@ -138,7 +138,7 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                   n.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: XbColors.text),
@@ -151,8 +151,8 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
           const SizedBox(height: 10),
           Text(
             n.content,
-            style: const TextStyle(
-                fontSize: 12.5, height: 1.6, color: XbColors.textSub),
+            style:
+                TextStyle(fontSize: 12.5, height: 1.6, color: XbColors.textSub),
           ),
           if (n.tags.isNotEmpty) ...[
             const SizedBox(height: 10),

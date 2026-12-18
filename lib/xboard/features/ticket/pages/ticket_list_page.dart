@@ -69,7 +69,7 @@ class _TicketListPageState extends ConsumerState<TicketListPage> {
 
   Widget _buildBody(BuildContext context, TicketState state, ColorScheme cs) {
     if (state.isLoading && state.tickets.isEmpty) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: XbColors.brandSoft),
       );
     }
@@ -78,15 +78,14 @@ class _TicketListPageState extends ConsumerState<TicketListPage> {
       return ListView(
         children: [
           const SizedBox(height: 90),
-          const Icon(Icons.error_outline_rounded,
-              size: 44, color: XbColors.danger),
+          Icon(Icons.error_outline_rounded, size: 44, color: XbColors.danger),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
               state.error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: XbColors.textSub),
+              style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
             ),
           ),
           const SizedBox(height: 18),
@@ -109,12 +108,12 @@ class _TicketListPageState extends ConsumerState<TicketListPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 110),
-          const Icon(Icons.inbox_rounded, size: 52, color: XbColors.textDim),
+          Icon(Icons.inbox_rounded, size: 52, color: XbColors.textDim),
           const SizedBox(height: 14),
           Center(
             child: Text(
               context.xb('还没有工单', 'No tickets yet'),
-              style: const TextStyle(fontSize: 14, color: XbColors.textSub),
+              style: TextStyle(fontSize: 14, color: XbColors.textSub),
             ),
           ),
           const SizedBox(height: 6),
@@ -191,7 +190,7 @@ class _TicketCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   ticket.subject,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: XbColors.text),
@@ -202,7 +201,7 @@ class _TicketCard extends StatelessWidget {
               const SizedBox(width: 8),
               _pill(statusText, statusColor),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   size: 18, color: XbColors.textDim),
             ],
           ),
@@ -210,8 +209,8 @@ class _TicketCard extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               ticket.message!,
-              style: const TextStyle(
-                  fontSize: 12, height: 1.5, color: XbColors.textSub),
+              style:
+                  TextStyle(fontSize: 12, height: 1.5, color: XbColors.textSub),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

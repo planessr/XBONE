@@ -111,10 +111,9 @@ class XBoardOutboundMode extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.tune_rounded,
-                      color: XbColors.textSub, size: 16),
+                  Icon(Icons.tune_rounded, color: XbColors.textSub, size: 16),
                   const SizedBox(width: 6),
-                  const Text('代理模式',
+                  Text('代理模式',
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -144,7 +143,9 @@ class XBoardOutboundMode extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: tunEnabled
                                 ? XbColors.ok
-                                : const Color(0xFF2A3150),
+                                : (XbColors.isLight
+                                    ? const Color(0xFFDDE3F0)
+                                    : const Color(0xFF2A3150)),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: tunEnabled
@@ -198,7 +199,7 @@ class XBoardOutboundMode extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 _getModeDescription(mode, tunEnabled, context),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11, color: XbColors.textDim, height: 1.5),
               ),
             ],
@@ -212,7 +213,7 @@ class XBoardOutboundMode extends StatelessWidget {
     required String label,
     required bool selected,
     required VoidCallback onTap,
-    Color selectedColor = XbColors.brand,
+    Color? selectedColor,
   }) {
     return Expanded(
       child: GestureDetector(
@@ -226,8 +227,8 @@ class XBoardOutboundMode extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      selectedColor,
-                      selectedColor.withValues(alpha: 0.72)
+                      selectedColor ?? XbColors.brand,
+                      (selectedColor ?? XbColors.brand).withValues(alpha: 0.72)
                     ],
                   )
                 : null,

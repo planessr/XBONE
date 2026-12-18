@@ -42,10 +42,9 @@ class XbTopBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: XbColors.card,
                     borderRadius: BorderRadius.circular(14),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.07)),
+                    border: Border.all(color: XbColors.outline),
                   ),
-                  child: const Icon(Icons.notifications_none_rounded,
+                  child: Icon(Icons.notifications_none_rounded,
                       size: 20, color: XbColors.text),
                 ),
                 if (hasNotice)
@@ -55,7 +54,7 @@ class XbTopBar extends StatelessWidget {
                     child: Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: XbColors.danger,
                         shape: BoxShape.circle,
                       ),
@@ -99,8 +98,7 @@ class XbCard extends StatelessWidget {
           ? BoxDecoration(
               gradient: gradient,
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                  color: border ?? Colors.white.withValues(alpha: 0.08)),
+              border: Border.all(color: border ?? XbColors.outline),
             )
           : XbDeco.card(radius: radius, color: color, border: border),
       child: child,
@@ -114,7 +112,7 @@ class XbCard extends StatelessWidget {
 /// 方形渐变图标块
 class XbIconBlock extends StatelessWidget {
   final IconData icon;
-  final Color colorA;
+  final Color? colorA;
   final Color colorB;
   final double size;
 
@@ -131,7 +129,8 @@ class XbIconBlock extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: XbDeco.icon(colorA, colorB, radius: size * 0.31),
+      decoration:
+          XbDeco.icon(colorA ?? XbColors.brand, colorB, radius: size * 0.31),
       child: Icon(icon, size: size * 0.5, color: Colors.white),
     );
   }
@@ -140,7 +139,7 @@ class XbIconBlock extends StatelessWidget {
 /// 列表行：图标 + 标题 + 副标题 + 右侧
 class XbRow extends StatelessWidget {
   final IconData icon;
-  final Color colorA;
+  final Color? colorA;
   final Color colorB;
   final String title;
   final String? subtitle;
@@ -151,7 +150,7 @@ class XbRow extends StatelessWidget {
   const XbRow({
     super.key,
     required this.icon,
-    this.colorA = XbColors.brand,
+    this.colorA,
     this.colorB = const Color(0xFF5B34C9),
     required this.title,
     this.subtitle,
@@ -175,7 +174,7 @@ class XbRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: XbColors.text)),
@@ -188,7 +187,7 @@ class XbRow extends StatelessWidget {
             ),
             if (trailing != null) trailing!,
             if (showArrow)
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   size: 20, color: XbColors.textDim),
           ],
         ),
@@ -217,9 +216,9 @@ class XbSegmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: XbColors.outline),
       ),
       child: Row(
         children: [
@@ -286,7 +285,7 @@ class XbBottomBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF101633).withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(33),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+            border: Border.all(color: XbColors.outline),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.35),
@@ -389,7 +388,7 @@ class XbScaffold extends StatelessWidget {
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       bottomNavigationBar: bottomNavigationBar,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -425,7 +424,7 @@ class XbHeader extends StatelessWidget {
                     final navigator = Navigator.of(context);
                     if (navigator.canPop()) navigator.pop();
                   },
-              child: const SizedBox(
+              child: SizedBox(
                 width: 40,
                 height: 40,
                 child: Icon(Icons.arrow_back_rounded,
@@ -438,7 +437,7 @@ class XbHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w700,
                     color: XbColors.text,
@@ -458,13 +457,13 @@ class XbHeader extends StatelessWidget {
 class XbSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final Color onColor;
+  final Color? onColor;
 
   const XbSwitch({
     super.key,
     required this.value,
     this.onChanged,
-    this.onColor = XbColors.ok,
+    this.onColor,
   });
 
   @override
@@ -478,7 +477,11 @@ class XbSwitch extends StatelessWidget {
         height: 27,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: value ? onColor : const Color(0xFF2A3150),
+          color: value
+              ? (onColor ?? XbColors.ok)
+              : (XbColors.isLight
+                  ? const Color(0xFFDDE3F0)
+                  : const Color(0xFF2A3150)),
           borderRadius: BorderRadius.circular(14),
         ),
         child: AnimatedAlign(
@@ -519,13 +522,11 @@ class XbChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? null : Colors.white.withValues(alpha: 0.05),
+          color: selected ? null : XbColors.outline,
           gradient: selected ? XbColors.brandGradient : null,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: selected
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.08),
+            color: selected ? Colors.transparent : XbColors.outline,
           ),
         ),
         child: Row(
@@ -554,7 +555,7 @@ class XbChip extends StatelessWidget {
 /// 图标 + 标签 + 数值的小统计块（邀请页 2×2 用）
 class XbStatTile extends StatelessWidget {
   final IconData icon;
-  final Color colorA;
+  final Color? colorA;
   final Color colorB;
   final String label;
   final String value;
@@ -774,9 +775,9 @@ class XbField extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
+        color: XbColors.outline,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: XbColors.outline),
       ),
       child: TextField(
         controller: controller,
@@ -784,16 +785,15 @@ class XbField extends StatelessWidget {
         maxLines: maxLines,
         maxLength: maxLength,
         onChanged: onChanged,
-        style:
-            const TextStyle(fontSize: 13.5, color: XbColors.text, height: 1.5),
+        style: TextStyle(fontSize: 13.5, color: XbColors.text, height: 1.5),
         cursorColor: XbColors.brandSoft,
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(fontSize: 13, color: XbColors.textDim),
+          hintStyle: TextStyle(fontSize: 13, color: XbColors.textDim),
           border: InputBorder.none,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          counterStyle: const TextStyle(fontSize: 10, color: XbColors.textDim),
+          counterStyle: TextStyle(fontSize: 10, color: XbColors.textDim),
         ),
       ),
     );
@@ -823,7 +823,7 @@ class XbBarChart extends StatelessWidget {
     if (data.isEmpty) {
       return SizedBox(
         height: height,
-        child: const Center(
+        child: Center(
           child: Text('暂无记录 / No data', style: XbText.tiny),
         ),
       );
@@ -871,8 +871,8 @@ class XbBarChart extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(d.label,
-                        style: const TextStyle(
-                            fontSize: 9.5, color: XbColors.textDim)),
+                        style:
+                            TextStyle(fontSize: 9.5, color: XbColors.textDim)),
                   ],
                 ),
               ),

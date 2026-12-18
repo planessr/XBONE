@@ -100,11 +100,11 @@ class XbConnectionModePage extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Row(
                     children: [
-                      const Text('Local mixed port', style: XbText.label),
+                      Text('Local mixed port', style: XbText.label),
                       const Spacer(),
                       Text(
                         '$port',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: XbColors.text),
@@ -153,9 +153,7 @@ class _ModeCard extends StatelessWidget {
           color: selected ? null : XbColors.card.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.07),
+            color: selected ? Colors.transparent : XbColors.outline,
           ),
         ),
         child: Row(

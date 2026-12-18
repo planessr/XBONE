@@ -86,7 +86,7 @@ class XbDnsPage extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               context.xb('远程 DNS', 'Remote DNS'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: XbColors.text),
@@ -104,7 +104,7 @@ class XbDnsPage extends ConsumerWidget {
                       Text(
                         context.xb('用于走代理的站点，经由服务器解析，结果更准确。',
                             'Used for proxied sites; queried through the server.'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
                             height: 1.45,
                             color: XbColors.textSub),
@@ -123,9 +123,7 @@ class XbDnsPage extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Divider(
-                          thickness: 1,
-                          color: Colors.white.withValues(alpha: 0.06)),
+                      Divider(thickness: 1, color: XbColors.outline),
                       const SizedBox(height: 12),
                       Row(
                         children: [
@@ -138,7 +136,7 @@ class XbDnsPage extends ConsumerWidget {
                           const SizedBox(width: 11),
                           Text(
                             context.xb('直连 DNS', 'Direct DNS'),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: XbColors.text),
@@ -149,7 +147,7 @@ class XbDnsPage extends ConsumerWidget {
                       Text(
                         context.xb('用于直连站点，可多选，并发查询取最快结果。',
                             'Used for direct sites. Select multiple to query in parallel.'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
                             height: 1.45,
                             color: XbColors.textSub),
@@ -190,7 +188,7 @@ class XbDnsPage extends ConsumerWidget {
                             Text(
                               context.xb(
                                   'Fake-IP（FakeDNS）', 'Fake-IP (FakeDNS)'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: XbColors.text),
@@ -201,7 +199,7 @@ class XbDnsPage extends ConsumerWidget {
                                 '跳过真实解析，页面打开更快；个别应用连不上时再关掉。',
                                 'Skips real lookups so pages open faster; turn it off if some apps cannot connect.',
                               ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 10.5,
                                   height: 1.45,
                                   color: XbColors.textSub),
@@ -240,7 +238,7 @@ class XbDnsPage extends ConsumerWidget {
                           children: [
                             Text(
                               context.xb('IPv6 解析', 'IPv6 resolution'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: XbColors.text),
@@ -249,7 +247,7 @@ class XbDnsPage extends ConsumerWidget {
                             Text(
                               context.xb('允许解析并返回 IPv6 地址',
                                   'Allow resolving IPv6 addresses'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 10.5, color: XbColors.textSub),
                             ),
                           ],

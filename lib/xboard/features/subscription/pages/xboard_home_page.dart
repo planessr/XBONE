@@ -124,7 +124,7 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -295,7 +295,7 @@ class _XbHomeCard extends StatelessWidget {
                     children: [
                       Text(
                         label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           color: XbColors.textSub,
                         ),
@@ -305,7 +305,7 @@ class _XbHomeCard extends StatelessWidget {
                         value,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: XbColors.text,
@@ -351,11 +351,11 @@ class _XbHomeServerCard extends ConsumerWidget {
 
     return _XbHomeCard(
       icon: Icons.public_rounded,
-      iconColors: const [XbColors.brandSoft, XbColors.purple],
+      iconColors: [XbColors.brandSoft, XbColors.purple],
       label: context.xb('服务器', 'Server'),
       value: text,
-      trailing: const Icon(Icons.chevron_right_rounded,
-          size: 20, color: XbColors.textSub),
+      trailing:
+          Icon(Icons.chevron_right_rounded, size: 20, color: XbColors.textSub),
       onTap: () => context.push('/servers'),
     );
   }
@@ -399,7 +399,7 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
 
     return _XbHomeCard(
       icon: Icons.pie_chart_rounded,
-      iconColors: const [XbColors.blue, XbColors.brand],
+      iconColors: [XbColors.blue, XbColors.brand],
       label: context.xb('剩余流量', 'Data Left'),
       value: '$remaining / $total',
       trailing: GestureDetector(
@@ -410,7 +410,7 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
           height: 34,
           child: Center(
             child: _refreshing
-                ? const SizedBox(
+                ? SizedBox(
                     width: 15,
                     height: 15,
                     child: CircularProgressIndicator(
@@ -419,7 +419,7 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
                           AlwaysStoppedAnimation<Color>(XbColors.textSub),
                     ),
                   )
-                : const Icon(Icons.refresh_rounded,
+                : Icon(Icons.refresh_rounded,
                     size: 18, color: XbColors.textSub),
           ),
         ),
@@ -434,9 +434,8 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
                   child: LinearProgressIndicator(
                     value: percent.toDouble(),
                     minHeight: 6,
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(XbColors.ok),
+                    backgroundColor: XbColors.outline,
+                    valueColor: AlwaysStoppedAnimation<Color>(XbColors.ok),
                   ),
                 ),
               ),
@@ -447,7 +446,7 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
                 children: [
                   Text(
                     context.xb('有效期至', 'Valid Until'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
                       color: XbColors.textSub,
                     ),
@@ -455,7 +454,7 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
                   const SizedBox(height: 2),
                   Text(
                     validUntil,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: XbColors.text,
@@ -503,7 +502,7 @@ class _XbHomeSpeedCard extends ConsumerWidget {
           Container(
             width: 1,
             height: 34,
-            color: Colors.white.withValues(alpha: 0.07),
+            color: XbColors.outline,
           ),
           Expanded(
             child: _XbSpeedColumn(
@@ -559,7 +558,7 @@ class _XbSpeedColumn extends StatelessWidget {
                 speed,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: XbColors.text,
@@ -570,7 +569,7 @@ class _XbSpeedColumn extends StatelessWidget {
                 '$label · $totalText',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
                   color: XbColors.textSub,
                 ),

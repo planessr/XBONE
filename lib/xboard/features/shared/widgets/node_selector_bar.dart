@@ -160,7 +160,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                   children: [
                     Text(
                       proxy.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: XbColors.text,
@@ -172,7 +172,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                     Row(
                       children: [
                         Text(group.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10.5, color: XbColors.textDim)),
                         const SizedBox(width: 8),
                         _buildProxyLatency(proxy),
@@ -253,7 +253,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                     size: 19, color: Colors.white),
               ),
               const SizedBox(width: 11),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,

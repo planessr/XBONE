@@ -33,7 +33,7 @@ class XbAccountPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -49,10 +49,10 @@ class XbAccountPage extends ConsumerWidget {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      icon: Icon(Icons.arrow_back_ios_new_rounded,
                           size: 18, color: XbColors.text),
                     ),
-                    const Text('账号', style: XbText.h1),
+                    Text('账号', style: XbText.h1),
                   ],
                 ),
               ),
@@ -85,14 +85,14 @@ class XbAccountPage extends ConsumerWidget {
                           const SizedBox(height: 6),
                           Text(
                             '加入于 ${_date(userInfo?.createdAt)}',
-                            style: const TextStyle(
-                                fontSize: 11, color: Color(0xFFB9C3E6)),
+                            style: TextStyle(
+                                fontSize: 11, color: XbColors.textSub),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '上次登录 ${_date(userInfo?.lastLoginAt)}',
-                            style: const TextStyle(
-                                fontSize: 11, color: Color(0xFFB9C3E6)),
+                            style: TextStyle(
+                                fontSize: 11, color: XbColors.textSub),
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -202,7 +202,7 @@ class XbAccountPage extends ConsumerWidget {
                               color: XbColors.danger.withValues(alpha: 0.35)),
                         ),
                         alignment: Alignment.center,
-                        child: const Text(
+                        child: Text(
                           '退出登录',
                           style: TextStyle(
                               fontSize: 14,
@@ -256,8 +256,7 @@ class XbAccountPage extends ConsumerWidget {
               style: TextStyle(
                   fontSize: 15, fontWeight: FontWeight.w700, color: color)),
           const SizedBox(height: 3),
-          Text(label,
-              style: const TextStyle(fontSize: 10, color: Color(0xFFB9C3E6))),
+          Text(label, style: TextStyle(fontSize: 10, color: XbColors.textSub)),
         ],
       ),
     );
@@ -266,6 +265,6 @@ class XbAccountPage extends ConsumerWidget {
   Widget _divider() => Divider(
         height: 1,
         thickness: 1,
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
       );
 }

@@ -161,7 +161,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return Scaffold(
       backgroundColor: XbColors.bg,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -202,7 +202,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          const Center(
+                          Center(
                             child: Text(
                               'XBONE',
                               style: TextStyle(
@@ -217,7 +217,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           Center(
                             child: Text(
                               'wk.xbone.fyi',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 letterSpacing: 0.4,
                                 color: XbColors.textDim,
@@ -307,7 +307,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     _rememberPassword = !_rememberPassword;
                                   });
                                 },
-                                child: const Text(
+                                child: Text(
                                   '记住密码',
                                   style: TextStyle(
                                       fontSize: 12.5, color: XbColors.textSub),
@@ -377,7 +377,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text('还没有账号？',
+                              Text('还没有账号？',
                                   style: TextStyle(
                                       fontSize: 12.5, color: XbColors.textDim)),
                               TextButton(
@@ -482,11 +482,11 @@ class _XbField extends StatelessWidget {
       obscureText: obscure,
       keyboardType: keyboardType,
       validator: validator,
-      style: const TextStyle(fontSize: 14, color: XbColors.text),
+      style: TextStyle(fontSize: 14, color: XbColors.text),
       cursorColor: XbColors.brand,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 13.5, color: XbColors.textDim),
+        hintStyle: TextStyle(fontSize: 13.5, color: XbColors.textDim),
         filled: true,
         fillColor: XbColors.card,
         prefixIcon: Icon(icon, size: 19, color: XbColors.textDim),
@@ -495,19 +495,19 @@ class _XbField extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          borderSide: BorderSide(color: XbColors.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: XbColors.brand, width: 1.4),
+          borderSide: BorderSide(color: XbColors.brand, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: XbColors.danger),
+          borderSide: BorderSide(color: XbColors.danger),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: XbColors.danger),
+          borderSide: BorderSide(color: XbColors.danger),
         ),
       ),
     );

@@ -132,7 +132,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   plan.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: XbColors.text,
@@ -203,17 +203,16 @@ class _PlansViewState extends ConsumerState<PlansView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: XbColors.outline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 13, color: XbColors.textSub),
           const SizedBox(width: 5),
-          Text(text,
-              style: const TextStyle(fontSize: 11, color: XbColors.textSub)),
+          Text(text, style: TextStyle(fontSize: 11, color: XbColors.textSub)),
         ],
       ),
     );
@@ -254,7 +253,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                 tooltip: '返回',
               ),
               title: Text(appLocalizations.xboardPurchaseSubscription,
-                  style: const TextStyle(fontSize: 15, color: XbColors.text)),
+                  style: TextStyle(fontSize: 15, color: XbColors.text)),
               elevation: 0,
               scrolledUnderElevation: 0,
             )
@@ -265,7 +264,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   backgroundColor: XbColors.bg,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  title: const Text('商店', style: XbText.h1),
+                  title: Text('商店', style: XbText.h1),
                 ),
       body: isDesktop && _selectedPlan != null
           // 桌面端：显示购买页面（嵌入模式，无 Scaffold）
@@ -300,7 +299,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                                   size: 30, color: Colors.white),
                             ),
                             const SizedBox(height: 16),
-                            const Text('暂时无法获取套餐',
+                            Text('暂时无法获取套餐',
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -309,7 +308,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                             Text(
                               uiState.errorMessage!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11.5, color: XbColors.textDim),
                             ),
                             const SizedBox(height: 16),
@@ -352,13 +351,13 @@ class _PlansViewState extends ConsumerState<PlansView> {
                                 size: 30, color: Colors.white),
                           ),
                           const SizedBox(height: 16),
-                          const Text('暂无套餐',
+                          Text('暂无套餐',
                               style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: XbColors.text)),
                           const SizedBox(height: 6),
-                          const Text('上架后会自动显示在这里',
+                          Text('上架后会自动显示在这里',
                               style: TextStyle(
                                   fontSize: 11.5, color: XbColors.textDim)),
                         ],

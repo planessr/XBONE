@@ -50,7 +50,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: XbColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: XbColors.outline),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -117,7 +117,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: XbColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: XbColors.outline),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -322,7 +322,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: XbColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: XbColors.outline),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

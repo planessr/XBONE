@@ -341,7 +341,7 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
           XbHeader(
             title: context.xb('网络检测', 'Network Diagnostics'),
             trailing: _running
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.only(right: 10),
                     child: SizedBox(
                       width: 16,
@@ -365,7 +365,7 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
                         _done
                             ? context.xb('重新检测', 'Re-run')
                             : context.xb('检测', 'Run'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           color: XbColors.text,
                         ),
@@ -395,13 +395,13 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.fact_check_rounded,
+                        Icon(Icons.fact_check_rounded,
                             size: 18, color: XbColors.ok),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _summary!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               height: 1.45,
                               color: XbColors.text,
@@ -433,7 +433,7 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
                               children: [
                                 Text(
                                   '${region.regionLabel}${context.xb('节点', '')}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                     color: XbColors.text,
@@ -463,7 +463,7 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
                               '${region.flag} ${region.nodeName}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 color: XbColors.textSub,
                               ),
@@ -484,7 +484,7 @@ class _XbNetworkCheckPageState extends ConsumerState<XbNetworkCheckPage> {
                                 const SizedBox(width: 8),
                                 Text(
                                   context.xb('能不能用', 'Usable'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     color: XbColors.text,
                                   ),
@@ -547,7 +547,7 @@ class _CheckList extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                color: Colors.white.withValues(alpha: 0.05),
+                color: XbColors.outline,
               ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -570,7 +570,7 @@ class _CheckList extends StatelessWidget {
                   Expanded(
                     child: Text(
                       items[i].label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.8,
                         color: XbColors.text,
                       ),

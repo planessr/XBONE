@@ -31,6 +31,10 @@ class Application extends ConsumerStatefulWidget {
 }
 
 class ApplicationState extends ConsumerState<Application> {
+  /// 只构建一次的路由器：避免任何 Provider 变化导致 GoRouter 重建、把页面弹回首页
+  GoRouter? _router;
+  final ValueNotifier<bool> _authNotifier = ValueNotifier<bool>(false);
+
   Timer? _autoUpdateGroupTaskTimer;
   Timer? _autoUpdateProfilesTaskTimer;
 
@@ -56,7 +60,7 @@ class ApplicationState extends ConsumerState<Application> {
     _autoUpdateGroupTask();
     _autoUpdateProfilesTask();
     globalState.appController = AppController(context, ref);
-    
+
     // ✅ 后台预热：统一初始化服务（不阻塞 UI）
     // 这样快速认证和登录页都能使用已初始化的 SDK
     Future.microtask(() async {
@@ -67,7 +71,7 @@ class ApplicationState extends ConsumerState<Application> {
         debugPrint('[Application] 预热初始化失败: $e');
       }
     });
-    
+
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       final currentContext = globalState.navigatorKey.currentContext;
       if (currentContext != null) {
@@ -76,13 +80,12 @@ class ApplicationState extends ConsumerState<Application> {
       await globalState.appController.init();
       globalState.appController.initLink();
       app?.initShortcuts();
-      
+
       // ✅ 等待初始化完成后再执行快速认证
       _performQuickAuthWithDomainService();
-      
+
       // 启动后检查更新
       _checkForUpdates();
-      
     });
   }
 
@@ -92,33 +95,33 @@ class ApplicationState extends ConsumerState<Application> {
     Future.microtask(() async {
       try {
         debugPrint('[Application] 开始快速认证检查...');
-        
+
         // ✅ 等待初始化完成
         final initState = ref.read(initializationProvider);
         if (!initState.isReady) {
           debugPrint('[Application] 等待初始化完成...');
           // 等待初始化完成（最多 30 秒）
           final deadline = DateTime.now().add(const Duration(seconds: 30));
-          while (!ref.read(initializationProvider).isReady && 
-                 DateTime.now().isBefore(deadline)) {
+          while (!ref.read(initializationProvider).isReady &&
+              DateTime.now().isBefore(deadline)) {
             await Future.delayed(const Duration(milliseconds: 500));
           }
-          
+
           if (!ref.read(initializationProvider).isReady) {
             debugPrint('[Application] 初始化超时，跳过快速认证');
             return;
           }
         }
-        
+
         // SDK 已初始化，执行快速认证
         final userNotifier = ref.read(xboardUserProvider.notifier);
         await userNotifier.quickAuth();
-        
+
         // 强制刷新UI，确保路由能够响应最新的认证状态
         if (mounted) {
           setState(() {});
         }
-        
+
         debugPrint('[Application] 快速认证检查完成');
       } catch (e) {
         debugPrint('[Application] 快速认证检查失败: $e');
@@ -130,7 +133,6 @@ class ApplicationState extends ConsumerState<Application> {
     });
   }
 
-
   /// 检查应用更新
   void _checkForUpdates() {
     // 延迟5秒后检查更新，确保应用完全启动
@@ -139,7 +141,7 @@ class ApplicationState extends ConsumerState<Application> {
         debugPrint('[Application] 开始自动检查更新...');
         final updateNotifier = ref.read(updateCheckProvider.notifier);
         await updateNotifier.checkForUpdates();
-        
+
         // 检查是否有更新
         final updateState = ref.read(updateCheckProvider);
         if (updateState.hasUpdate && mounted) {
@@ -251,7 +253,18 @@ class ApplicationState extends ConsumerState<Application> {
                 ref.watch(appSettingProvider.select((state) => state.locale));
             final themeProps = ref.watch(themeSettingProvider);
             final userState = ref.watch(xboardUserProvider);
-            
+            if (_authNotifier.value != userState.isAuthenticated) {
+              final authed = userState.isAuthenticated;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _authNotifier.value = authed;
+              });
+            }
+            final platformBrightness = MediaQuery.platformBrightnessOf(context);
+            final isLight = themeProps.themeMode == ThemeMode.light ||
+                (themeProps.themeMode == ThemeMode.system &&
+                    platformBrightness == Brightness.light);
+            XbColors.apply(light: isLight);
+
             // 使用 go_router 的路由系统
             return MaterialApp.router(
               debugShowCheckedModeBanner: false,
@@ -268,36 +281,36 @@ class ApplicationState extends ConsumerState<Application> {
                   ),
                 );
               },
-              routerConfig: _buildRouter(userState),
+              routerConfig: _router ??= _buildRouter(),
               scrollBehavior: BaseScrollBehavior(),
               title: appName,
               locale: utils.getLocaleForString(locale),
               supportedLocales: AppLocalizations.delegate.supportedLocales,
-              themeMode: ThemeMode.dark,
+              themeMode: isLight ? ThemeMode.light : ThemeMode.dark,
               theme: ThemeData(
                 useMaterial3: true,
                 pageTransitionsTheme: _pageTransitionsTheme,
                 colorScheme: _getAppColorScheme(
-                  brightness: Brightness.dark,
+                  brightness: isLight ? Brightness.light : Brightness.dark,
                   primaryColor: themeProps.primaryColor,
                 ).copyWith(
-                      primary: XbColors.brand,
-                      onPrimary: Colors.white,
-                      primaryContainer: XbColors.brand,
-                      onPrimaryContainer: Colors.white,
-                      secondary: XbColors.purple,
-                      surface: XbColors.bg,
-                      onSurface: XbColors.text,
-                      surfaceContainerLowest: XbColors.bg,
-                      surfaceContainerLow: const Color(0xFF0D1430),
-                      surfaceContainer: XbColors.card,
-                      surfaceContainerHigh: XbColors.cardSoft,
-                      surfaceContainerHighest: const Color(0xFF1A2242),
-                      onSurfaceVariant: XbColors.textSub,
-                      outline: XbColors.line,
-                      outlineVariant: XbColors.line,
-                      error: XbColors.danger,
-                    ),
+                  primary: XbColors.brand,
+                  onPrimary: Colors.white,
+                  primaryContainer: XbColors.brand,
+                  onPrimaryContainer: Colors.white,
+                  secondary: XbColors.purple,
+                  surface: XbColors.bg,
+                  onSurface: XbColors.text,
+                  surfaceContainerLowest: XbColors.bg,
+                  surfaceContainerLow: XbColors.cardSoft,
+                  surfaceContainer: XbColors.card,
+                  surfaceContainerHigh: XbColors.cardSoft,
+                  surfaceContainerHighest: XbColors.cardSoft,
+                  onSurfaceVariant: XbColors.textSub,
+                  outline: XbColors.line,
+                  outlineVariant: XbColors.line,
+                  error: XbColors.danger,
+                ),
                 scaffoldBackgroundColor: XbColors.bg,
               ),
               darkTheme: ThemeData(
@@ -316,10 +329,10 @@ class ApplicationState extends ConsumerState<Application> {
                       surface: XbColors.bg,
                       onSurface: XbColors.text,
                       surfaceContainerLowest: XbColors.bg,
-                      surfaceContainerLow: const Color(0xFF0D1430),
+                      surfaceContainerLow: XbColors.cardSoft,
                       surfaceContainer: XbColors.card,
                       surfaceContainerHigh: XbColors.cardSoft,
-                      surfaceContainerHighest: const Color(0xFF1A2242),
+                      surfaceContainerHighest: XbColors.cardSoft,
                       onSurfaceVariant: XbColors.textSub,
                       outline: XbColors.line,
                       outlineVariant: XbColors.line,
@@ -335,28 +348,25 @@ class ApplicationState extends ConsumerState<Application> {
   }
 
   // 构建带认证重定向的路由器
-  GoRouter _buildRouter(UserAuthState userState) {
+  GoRouter _buildRouter() {
     return GoRouter(
       navigatorKey: globalState.navigatorKey,
       initialLocation: '/',
+      refreshListenable: _authNotifier,
       routes: xboard_router.routes,
       redirect: (context, state) {
-        final isAuthenticated = userState.isAuthenticated;
+        final isAuthenticated = _authNotifier.value;
         final isLoginPage = state.uri.path == '/login';
 
-        // 不再用 isInitialized 硬锁 /loading：配置/SDK 初始化失败时也放行到登录页，
-        // 避免界面永久停留在启动加载页。登录页内部仍会等待并展示初始化状态。
-        // 未认证且不在登录页，跳转到登录页
         if (!isAuthenticated && !isLoginPage) {
           return '/login';
         }
 
-        // 已认证且在登录页，跳转到首页
         if (isAuthenticated && isLoginPage) {
           return '/';
         }
 
-        return null; // 不重定向
+        return null;
       },
     );
   }
@@ -367,22 +377,20 @@ class ApplicationState extends ConsumerState<Application> {
       linkManager.destroy();
       _autoUpdateGroupTaskTimer?.cancel();
       _autoUpdateProfilesTaskTimer?.cancel();
-      
+
       // 释放XBoard SDK资源
       try {
         XBoardSDK.instance.dispose();
-      // ignore: empty_catches
-      } catch (e) {
-      }
-      
+        // ignore: empty_catches
+      } catch (e) {}
+
       await clashCore.destroy();
       await globalState.appController.savePreferences();
       await globalState.appController.handleExit();
-      
-    // ignore: empty_catches
-    } catch (e) {
-    }
-    
+
+      // ignore: empty_catches
+    } catch (e) {}
+
     super.dispose();
   }
 }

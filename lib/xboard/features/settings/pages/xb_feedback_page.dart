@@ -122,7 +122,7 @@ class _XbFeedbackPageState extends ConsumerState<XbFeedbackPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.error_outline_rounded,
+                      Icon(Icons.error_outline_rounded,
                           size: 17, color: XbColors.warn),
                       const SizedBox(width: 9),
                       Expanded(
@@ -147,11 +147,11 @@ class _XbFeedbackPageState extends ConsumerState<XbFeedbackPage> {
                       onTap: () => context.push('/traffic'),
                       child: Row(
                         children: [
-                          const Icon(Icons.wifi_tethering_rounded,
+                          Icon(Icons.wifi_tethering_rounded,
                               size: 15, color: XbColors.brandSoft),
                           const SizedBox(width: 5),
                           Text(context.xb('网络诊断', 'Network Diagnostics'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12, color: XbColors.brandSoft)),
                         ],
                       ),

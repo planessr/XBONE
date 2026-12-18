@@ -24,18 +24,18 @@ class XbRoutingPage extends ConsumerWidget {
         backgroundColor: XbColors.card,
         title: Text(
           dialogContext.xb('直连域名', 'Bypass domains'),
-          style: const TextStyle(fontSize: 15, color: XbColors.text),
+          style: TextStyle(fontSize: 15, color: XbColors.text),
         ),
         content: TextField(
           controller: controller,
           maxLines: 6,
-          style: const TextStyle(fontSize: 13, color: XbColors.text),
+          style: TextStyle(fontSize: 13, color: XbColors.text),
           decoration: InputDecoration(
             hintText: dialogContext.xb(
               '每行或用逗号分隔，例如 cn, lan',
               'One per line or comma separated, e.g. cn, lan',
             ),
-            hintStyle: const TextStyle(fontSize: 12, color: XbColors.textDim),
+            hintStyle: TextStyle(fontSize: 12, color: XbColors.textDim),
           ),
         ),
         actions: [
@@ -151,7 +151,7 @@ class XbRoutingPage extends ConsumerWidget {
                         subtitle: network.bypassDomain.isEmpty
                             ? context.xb('未设置', 'Not set')
                             : '${network.bypassDomain.length} ${context.xb('条规则', 'rules')}',
-                        trailing: const Padding(
+                        trailing: Padding(
                           padding: EdgeInsets.only(right: 4),
                           child: Text('编辑 / Edit',
                               style: TextStyle(
@@ -202,7 +202,7 @@ class XbRoutingPage extends ConsumerWidget {
         height: 1,
         thickness: 1,
         indent: 62,
-        color: Colors.white.withValues(alpha: 0.05),
+        color: XbColors.outline,
       );
 }
 
@@ -239,13 +239,13 @@ class _SwitchRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: XbColors.text)),
                 const SizedBox(height: 4),
                 Text(subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10.5, height: 1.45, color: XbColors.textSub)),
               ],
             ),
