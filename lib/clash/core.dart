@@ -40,12 +40,13 @@ class ClashCore {
     if (!isExists) {
       await homeDir.create(recursive: true);
     }
-    // 只用 mmdb / geosite / asn 三件套（mihomo 新版不再需要旧版 GeoIP.dat），
-    // 去掉后 APK 少约 3MB 压缩体积。
+    // 只带 mmdb + geosite 两件套：
+    // - GeoIP.dat 是旧版格式，mihomo 新版走 metadb，不再需要（省 ~3MB）；
+    // - ASN.mmdb 只有按 ASN 分流的规则才用，默认订阅用不到（省 ~4.7MB）。
+    // 两者缺失时若规则真的引用，内核会自行下载。
     const geoFileNameList = [
       mmdbFileName,
       geoSiteFileName,
-      asnFileName,
     ];
     try {
       for (final geoFileName in geoFileNameList) {
