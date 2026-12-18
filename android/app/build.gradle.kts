@@ -57,6 +57,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // APK 体积优化：把 .so 压进 APK（安装时解压），能省约 40MB 下载体积。
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     signingConfigs {
         if (isRelease) {
             create("release") {

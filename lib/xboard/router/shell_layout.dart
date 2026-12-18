@@ -79,10 +79,11 @@ class AdaptiveShellLayout extends ConsumerWidget {
       body: child,
       bottomNavigationBar: MobileNavigationBar(
         selectedIndex: barIndex,
-        onDestinationSelected: (index) => _onDestinationSelected(
-          context,
-          barToBranch[index.clamp(0, barToBranch.length - 1)],
-        ),
+        onDestinationSelected: (index) {
+          final branch = barToBranch[index.clamp(0, barToBranch.length - 1)];
+          // 直接切分支（保留各分支页面状态）；重复点当前分支时回到该分支首页。
+          child.goBranch(branch, initialLocation: branch == child.currentIndex);
+        },
       ),
     );
   }
