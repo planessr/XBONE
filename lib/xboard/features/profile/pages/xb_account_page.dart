@@ -1,3 +1,4 @@
+import 'package:fl_clash/xboard/adapter/initialization/sdk_provider.dart';
 import 'package:fl_clash/xboard/features/auth/pages/forgot_password_page.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/invite/dialogs/logout_dialog.dart';
@@ -151,6 +152,42 @@ class XbAccountPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    const XbSectionTitle('邮件提醒'),
+                    XbCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          XbRow(
+                            icon: Icons.event_available_rounded,
+                            colorA: const Color(0xFF8C93FF),
+                            colorB: const Color(0xFF5B4BD6),
+                            title: '到期提醒',
+                            subtitle: '套餐到期前通过邮件通知我',
+                            showArrow: false,
+                            trailing: XbSwitch(
+                              value: userInfo?.remindExpire ?? true,
+                              onChanged: (v) =>
+                                  _toggleRemind(ref, expire: true, value: v),
+                            ),
+                          ),
+                          _divider(),
+                          XbRow(
+                            icon: Icons.data_usage_rounded,
+                            colorA: const Color(0xFF4FA8FF),
+                            colorB: const Color(0xFF2563EB),
+                            title: '流量提醒',
+                            subtitle: '流量快用完时通过邮件通知我',
+                            showArrow: false,
+                            trailing: XbSwitch(
+                              value: userInfo?.remindTraffic ?? true,
+                              onChanged: (v) =>
+                                  _toggleRemind(ref, expire: false, value: v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     GestureDetector(
                       onTap: () => showDialog(
                         context: context,
@@ -182,6 +219,28 @@ class XbAccountPage extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _toggleRemind(
+    WidgetRef ref, {
+    required bool expire,
+    required bool value,
+  }) async {
+    try {
+      final sdk = await ref.read(xboardSdkProvider.future);
+      final ok = await sdk.user.updateUserInfo({
+        expire ? 'remind_expire' : 'remind_traffic': value ? 1 : 0,
+      });
+      if (!ok) return;
+      ref.read(userInfoProvider.notifier).update(
+            (u) => u == null
+                ? u
+                : u.copyWith(
+                    remindExpire: expire ? value : u.remindExpire,
+                    remindTraffic: expire ? u.remindTraffic : value,
+                  ),
+          );
+    } catch (_) {}
   }
 
   Widget _pill(String label, String value, Color color) {
