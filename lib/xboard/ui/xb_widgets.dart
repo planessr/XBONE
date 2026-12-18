@@ -1,5 +1,6 @@
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 顶部品牌栏：仅 logo + 铃铛（按定稿要求，不显示机场名与套餐名）
 class XbTopBar extends StatelessWidget {
@@ -92,7 +93,7 @@ class XbCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Container(
+    Widget content = Container(
       padding: padding,
       decoration: gradient != null
           ? BoxDecoration(
@@ -103,6 +104,14 @@ class XbCard extends StatelessWidget {
           : XbDeco.card(radius: radius, color: color, border: border),
       child: child,
     );
+    if (XbColors.glass && gradient == null) {
+      content = XbGlass(
+        radius: radius,
+        color: color == null ? null : color!.withValues(alpha: 0.62),
+        border: border,
+        child: content,
+      );
+    }
     if (onTap == null) return content;
     return GestureDetector(
         onTap: onTap, behavior: HitTestBehavior.opaque, child: content);
@@ -280,65 +289,66 @@ class XbBottomBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-        child: Container(
-          height: 66,
-          decoration: BoxDecoration(
-            color: const Color(0xFF101633).withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(33),
-            border: Border.all(color: XbColors.outline),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+        child: XbGlass(
+          radius: 33,
+          blur: 26,
+          color: XbColors.isLight
+              ? Colors.white.withValues(alpha: 0.62)
+              : const Color(0xFF101633).withValues(alpha: 0.55),
+          shadow: BoxShadow(
+            color:
+                Colors.black.withValues(alpha: XbColors.isLight ? 0.10 : 0.35),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelected(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            gradient: selectedIndex == i
-                                ? XbColors.brandGradient
-                                : null,
-                            borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            height: 66,
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelected(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              gradient: selectedIndex == i
+                                  ? XbColors.brandGradient
+                                  : null,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              _items[i].$1,
+                              size: 19,
+                              color: selectedIndex == i
+                                  ? Colors.white
+                                  : XbColors.textSub,
+                            ),
                           ),
-                          child: Icon(
-                            _items[i].$1,
-                            size: 19,
-                            color: selectedIndex == i
-                                ? Colors.white
-                                : XbColors.textSub,
+                          const SizedBox(height: 2),
+                          Text(
+                            _items[i].$2,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: selectedIndex == i
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: selectedIndex == i
+                                  ? Colors.white
+                                  : XbColors.textSub,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _items[i].$2,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: selectedIndex == i
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: selectedIndex == i
-                                ? Colors.white
-                                : XbColors.textSub,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -369,7 +379,7 @@ class XbSectionTitle extends StatelessWidget {
 }
 
 /// 页面骨架：深色渐变底 + 安全区
-class XbScaffold extends StatelessWidget {
+class XbScaffold extends ConsumerWidget {
   final Widget child;
   final Widget? bottomNavigationBar;
   final bool resizeToAvoidBottomInset;
@@ -382,7 +392,9 @@ class XbScaffold extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 换肤时立即重建，避免要重启 APP 才生效
+    ref.watch(xbThemeTickProvider);
     return Scaffold(
       backgroundColor: XbColors.bg,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,

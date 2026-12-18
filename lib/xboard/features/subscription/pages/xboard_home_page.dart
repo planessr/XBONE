@@ -120,6 +120,7 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context); // 必须调用，配合 AutomaticKeepAliveClientMixin
+    ref.watch(xbThemeTickProvider); // 换肤立即刷新
 
     return Scaffold(
       backgroundColor: XbColors.bg,
@@ -274,59 +275,69 @@ class _XbHomeCard extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-        decoration: XbDeco.card(),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: XbDeco.icon(iconColors[0], iconColors[1]),
-                  child: Icon(icon, size: 19, color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: XbColors.textSub,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: XbColors.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  trailing!,
-                ],
-              ],
+      child: XbColors.glass
+          ? XbGlass(
+              radius: 18,
+              padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+              child: _buildBody(context),
+            )
+          : Container(
+              padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+              decoration: XbDeco.card(),
+              child: _buildBody(context),
             ),
-            if (child != null) ...[
-              const SizedBox(height: 12),
-              child!,
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: XbDeco.icon(iconColors[0], iconColors[1]),
+              child: Icon(icon, size: 19, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: XbColors.textSub,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: XbColors.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              trailing!,
             ],
           ],
         ),
-      ),
+        if (child != null) ...[
+          const SizedBox(height: 12),
+          child!,
+        ],
+      ],
     );
   }
 }

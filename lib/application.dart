@@ -263,7 +263,14 @@ class ApplicationState extends ConsumerState<Application> {
             final isLight = themeProps.themeMode == ThemeMode.light ||
                 (themeProps.themeMode == ThemeMode.system &&
                     platformBrightness == Brightness.light);
-            XbColors.apply(light: isLight);
+            if (XbColors.isLight != isLight) {
+              XbColors.apply(light: isLight);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                ref.read(xbThemeTickProvider.notifier).state++;
+              });
+            } else {
+              XbColors.apply(light: isLight);
+            }
 
             // 使用 go_router 的路由系统
             return MaterialApp.router(

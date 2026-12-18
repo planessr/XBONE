@@ -95,7 +95,11 @@ class AdaptiveShellLayout extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: XbColors.bg,
-      body: child,
+      extendBody: true,
+      body: Padding(
+        padding: const EdgeInsets.only(bottom: 84),
+        child: child,
+      ),
       bottomNavigationBar: MobileNavigationBar(
         selectedIndex: barIndex,
         onDestinationSelected: (index) {

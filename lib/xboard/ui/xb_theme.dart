@@ -1,4 +1,10 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// 主题切换计数：页面 watch 它即可在换肤瞬间同步刷新
+final xbThemeTickProvider = StateProvider<int>((ref) => 0);
 
 /// XBONE 配色：深色 / 浅色两套，跟随「设置 → 主题」实时切换
 class XbColors {
@@ -53,9 +59,13 @@ class XbColors {
     textDim = light ? _lightTextDim : _darkTextDim;
   }
 
-  /// 卡片底色（浅色下用纯白，深色下半透明）
-  static Color get cardFill =>
-      isLight ? _lightCard : _darkCard.withValues(alpha: 0.72);
+  /// 卡片底色（浅色下用半透明白做毛玻璃，深色下半透明）
+  static Color get cardFill => isLight
+      ? Colors.white.withValues(alpha: 0.62)
+      : _darkCard.withValues(alpha: 0.72);
+
+  /// 卡片是否需要毛玻璃
+  static bool get glass => isLight;
 
   /// 输入框底色
   static Color get fieldFill =>
@@ -76,6 +86,64 @@ class XbColors {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
+}
+
+/// 毛玻璃容器（浅色模式下给卡片/底栏用）
+class XbGlass extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final double blur;
+  final Color? color;
+  final Color? border;
+  final BoxShadow? shadow;
+  final EdgeInsetsGeometry? padding;
+
+  const XbGlass({
+    super.key,
+    required this.child,
+    this.radius = 20,
+    this.blur = 22,
+    this.color,
+    this.border,
+    this.shadow,
+    this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radiusValue = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radiusValue,
+        boxShadow: [
+          shadow ??
+              const BoxShadow(
+                  color: Color(0x0F000000),
+                  blurRadius: 20,
+                  offset: Offset(0, 6))
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radiusValue,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color ??
+                  (XbColors.isLight
+                      ? Colors.white.withValues(alpha: 0.62)
+                      : XbColors.bg.withValues(alpha: 0.55)),
+              borderRadius: radiusValue,
+              border: Border.all(color: border ?? XbColors.outline),
+            ),
+            child: padding == null
+                ? child
+                : Padding(padding: padding!, child: child),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class XbDeco {

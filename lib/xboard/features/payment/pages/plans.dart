@@ -239,6 +239,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider);
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 768;
 

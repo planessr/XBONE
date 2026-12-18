@@ -27,6 +27,7 @@ class XbMePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userState = ref.watch(xboardUserProvider);
+    ref.watch(xbThemeTickProvider);
     final userInfo = ref.watch(userInfoProvider);
     final subscriptionInfo = ref.watch(subscriptionInfoProvider);
     final currentProfile = ref.watch(currentProfileProvider);

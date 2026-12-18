@@ -22,6 +22,7 @@ class XbAccountPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider);
     final userInfo = ref.watch(userInfoProvider);
     final authState = ref.watch(xboardUserProvider);
 
