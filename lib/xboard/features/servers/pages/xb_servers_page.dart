@@ -9,11 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// 节点页：节点列表即「切换代理」列表（ProxiesView），工具菜单内含网络检测 / 解锁检测
-class XbServersPage extends StatelessWidget {
+class XbServersPage extends ConsumerWidget {
   const XbServersPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     return XbScaffold(
       child: Column(
         children: [

@@ -71,6 +71,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     return XbScaffold(
       child: Column(
         children: [

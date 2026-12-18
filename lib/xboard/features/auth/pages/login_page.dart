@@ -155,6 +155,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final initState = ref.watch(initializationProvider);
     final userState = ref.watch(xboardUserProvider);
 

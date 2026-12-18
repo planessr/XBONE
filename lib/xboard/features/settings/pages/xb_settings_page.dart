@@ -14,6 +14,7 @@ class XbSettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final app = ref.watch(appSettingProvider);
     final theme = ref.watch(themeSettingProvider);
     final clash = ref.watch(patchClashConfigProvider);

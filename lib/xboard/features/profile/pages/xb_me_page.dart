@@ -103,17 +103,17 @@ class XbMePage extends ConsumerWidget {
                             email,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white),
+                                color: XbColors.onCard),
                           ),
                         ),
-                        const Text('账号',
+                        Text('账号',
                             style: TextStyle(
-                                fontSize: 11.5, color: Color(0xFFC6CDF0))),
-                        const Icon(Icons.chevron_right_rounded,
-                            size: 18, color: Color(0xFFC6CDF0)),
+                                fontSize: 11.5, color: XbColors.onCardSub)),
+                        Icon(Icons.chevron_right_rounded,
+                            size: 18, color: XbColors.onCardSub),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -125,10 +125,10 @@ class XbMePage extends ConsumerWidget {
                         const Spacer(),
                         Text(
                           '${_fmt(left)} / ${_fmt(total)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white),
+                              color: XbColors.onCard),
                         ),
                       ],
                     ),
@@ -138,7 +138,8 @@ class XbMePage extends ConsumerWidget {
                       child: LinearProgressIndicator(
                         value: ratio,
                         minHeight: 6,
-                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                        backgroundColor:
+                            XbColors.onCard.withValues(alpha: 0.16),
                         valueColor: AlwaysStoppedAnimation(XbColors.ok),
                       ),
                     ),

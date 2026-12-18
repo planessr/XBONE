@@ -25,6 +25,7 @@ class TrafficLogPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final asyncLogs = ref.watch(trafficLogProvider);
     final userInfo = ref.watch(userInfoProvider);
     final subInfo = ref.watch(subscriptionInfoProvider);

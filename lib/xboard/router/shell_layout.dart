@@ -65,6 +65,7 @@ class AdaptiveShellLayout extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final isDesktop =
         Platform.isLinux || Platform.isWindows || Platform.isMacOS;
     final currentIndex = _getCurrentIndex(context);

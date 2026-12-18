@@ -78,10 +78,10 @@ class XbAccountPage extends ConsumerWidget {
                           const SizedBox(height: 12),
                           Text(
                             email,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white),
+                                color: XbColors.onCard),
                           ),
                           const SizedBox(height: 6),
                           Text(

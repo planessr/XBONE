@@ -367,6 +367,7 @@ class _XbUnlockCheckPageState extends ConsumerState<XbUnlockCheckPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     ref.watch(groupsProvider);
     final nodes = _allNodes;
     final aiServices = _services.where((s) => s.ai).toList();

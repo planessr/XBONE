@@ -37,6 +37,7 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final state = ref.watch(noticeProvider);
     final notices = state.notices.where((e) => e.isVisible).toList();
 

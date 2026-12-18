@@ -33,6 +33,7 @@ class XbConnectionModePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final tun = ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
     final vpnEnabled = ref.watch(vpnSettingProvider.select((s) => s.enable));
     final port = ref.watch(patchClashConfigProvider.select((s) => s.mixedPort));

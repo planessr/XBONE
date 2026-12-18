@@ -73,6 +73,7 @@ class _XbLanSharingPageState extends ConsumerState<XbLanSharingPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final config = ref.watch(patchClashConfigProvider);
     final enabled = config.allowLan;
     final port = config.mixedPort;

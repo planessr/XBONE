@@ -67,6 +67,26 @@ class XbColors {
   /// 卡片是否需要毛玻璃
   static bool get glass => isLight;
 
+  /// 渐变卡片上的文字色
+  static Color get onCard => isLight ? _lightText : Colors.white;
+
+  /// 渐变卡片上的次级文字
+  static Color get onCardSub =>
+      isLight ? const Color(0xFF4A5480) : const Color(0xFFC6CDF0);
+
+  /// 主视觉渐变卡（浅色下改成柔和淡紫）
+  static LinearGradient get cardGradient => isLight
+      ? const LinearGradient(
+          colors: [Color(0xFFF6F4FF), Color(0xFFE9ECFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        )
+      : const LinearGradient(
+          colors: [Color(0xFF1F2A55), Color(0xFF2A2660)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        );
+
   /// 输入框底色
   static Color get fieldFill =>
       isLight ? const Color(0xFFF5F7FC) : Colors.white.withValues(alpha: 0.04);
@@ -79,12 +99,6 @@ class XbColors {
     colors: [Color(0xFF596DEB), Color(0xFF4A3FC8)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-  );
-
-  static const cardGradient = LinearGradient(
-    colors: [Color(0xFF1F2A55), Color(0xFF2A2660)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
   );
 }
 

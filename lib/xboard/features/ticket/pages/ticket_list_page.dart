@@ -33,6 +33,7 @@ class _TicketListPageState extends ConsumerState<TicketListPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final state = ref.watch(ticketProvider);
     final cs = Theme.of(context).colorScheme;
 

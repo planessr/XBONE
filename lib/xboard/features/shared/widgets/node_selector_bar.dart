@@ -40,6 +40,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final groups = ref.watch(groupsProvider);
     final selectedMap = ref.watch(selectedMapProvider);
     final mode =

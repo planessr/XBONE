@@ -63,6 +63,7 @@ class XbRoutingPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final vpn = ref.watch(vpnSettingProvider);
     final network = ref.watch(networkSettingProvider);

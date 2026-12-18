@@ -28,6 +28,7 @@ class XbDnsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final dns = ref.watch(patchClashConfigProvider.select((s) => s.dns));
     final notifier = ref.read(patchClashConfigProvider.notifier);
 

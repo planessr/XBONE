@@ -67,6 +67,7 @@ class _InviteReferralPageState extends ConsumerState<InviteReferralPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final state = ref.watch(inviteProvider);
     final stats = state.inviteData?.stats;
     final codes = state.inviteData?.codes ?? const [];

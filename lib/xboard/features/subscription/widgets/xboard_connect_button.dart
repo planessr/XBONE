@@ -77,6 +77,7 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final state = ref.watch(startButtonSelectorStateProvider);
     final enabled = state.isInit && state.hasProfile;
     return _buildBar(enabled: enabled);

@@ -22,6 +22,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
   });
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final theme = Theme.of(context);
     final userState = ref.watch(xboardUserProvider);
     SubscriptionStatusResult? subscriptionStatus;
