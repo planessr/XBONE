@@ -46,6 +46,23 @@ class AdaptiveShellLayout extends ConsumerWidget {
     return -1;
   }
 
+  /// 按路径解析出对应的分支下标（与 routes.dart 里 branches 顺序一致）
+  static int _branchOf(String location) {
+    if (location.startsWith('/servers')) return 1;
+    if (location.startsWith('/plans')) return 2;
+    if (location.startsWith('/support')) return 3;
+    if (location.startsWith('/me') ||
+        location.startsWith('/account') ||
+        location.startsWith('/orders') ||
+        location.startsWith('/traffic') ||
+        location.startsWith('/invite') ||
+        location.startsWith('/ticket') ||
+        location.startsWith('/feedback')) {
+      return 4;
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDesktop =
@@ -72,7 +89,9 @@ class AdaptiveShellLayout extends ConsumerWidget {
 
     // 移动端底栏只有 3 个入口：首页 / 商店 / 我的（节点从首页节点条进入）
     const barToBranch = [0, 2, 4];
-    final barIndex = barToBranch.indexOf(currentIndex);
+    final barIndex = barToBranch.indexOf(
+      _branchOf(GoRouterState.of(context).uri.path),
+    );
 
     return Scaffold(
       backgroundColor: XbColors.bg,
