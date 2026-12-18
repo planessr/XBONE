@@ -1,5 +1,7 @@
 import 'package:fl_clash/xboard/features/subscription/pages/xboard_home_page.dart';
 import 'package:fl_clash/xboard/features/servers/pages/xb_servers_page.dart';
+import 'package:fl_clash/xboard/features/servers/pages/xb_network_check_page.dart';
+import 'package:fl_clash/xboard/features/servers/pages/xb_unlock_check_page.dart';
 import 'package:fl_clash/xboard/features/profile/pages/xb_me_page.dart';
 import 'package:fl_clash/xboard/features/profile/pages/xb_account_page.dart';
 import 'package:fl_clash/xboard/features/notice/pages/xb_notice_page.dart';
@@ -62,6 +64,22 @@ final List<RouteBase> routes = [
             pageBuilder: (context, state) => const NoTransitionPage(
               child: XbServersPage(),
             ),
+            routes: [
+              GoRoute(
+                path: 'network-check',
+                name: 'network_check',
+                pageBuilder: (context, state) => const NoTransitionPage(
+                  child: XbNetworkCheckPage(),
+                ),
+              ),
+              GoRoute(
+                path: 'unlock-check',
+                name: 'unlock_check',
+                pageBuilder: (context, state) => const NoTransitionPage(
+                  child: XbUnlockCheckPage(),
+                ),
+              ),
+            ],
           ),
         ],
       ),

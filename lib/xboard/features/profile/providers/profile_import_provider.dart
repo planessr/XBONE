@@ -29,6 +29,7 @@ class ProfileImportNotifier extends StateNotifier<ImportState> {
 
       final result = await importService.importSubscription(
         url,
+        forceRefresh: forceRefresh,
         onProgress: (status, progress, message) {
           state = state.copyWith(
             status: status,

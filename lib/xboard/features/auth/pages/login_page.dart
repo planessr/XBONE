@@ -213,6 +213,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               ),
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          Center(
+                            child: Text(
+                              'wk.xbone.fyi',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                letterSpacing: 0.4,
+                                color: XbColors.textDim,
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           Center(
                             child: Text(

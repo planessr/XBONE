@@ -29,6 +29,7 @@ class XBoardProfileImportService {
   XBoardProfileImportService(this._ref);
   Future<ImportResult> importSubscription(
     String url, {
+    bool forceRefresh = false,
     Function(ImportStatus, double, String?)? onProgress,
   }) async {
     if (_isImporting) {
@@ -37,6 +38,27 @@ class XBoardProfileImportService {
         errorType: ImportErrorType.unknownError,
       );
     }
+
+    // 本地缓存：非强制刷新时，24 小时内已导过的同一个订阅直接复用，不再联网下载
+    if (!forceRefresh) {
+      final localProfiles = _ref.read(profilesProvider);
+      for (final localProfile in localProfiles) {
+        if (localProfile.url != url) continue;
+        final lastUpdate = localProfile.lastUpdateDate;
+        if (lastUpdate != null &&
+            DateTime.now().difference(lastUpdate) < const Duration(hours: 24)) {
+          _logger.info(
+            '订阅 24 小时内已更新（${lastUpdate.toIso8601String()}），跳过自动下载',
+          );
+          return ImportResult.success(
+            profile: localProfile,
+            duration: Duration.zero,
+          );
+        }
+        break;
+      }
+    }
+
     _isImporting = true;
     final stopwatch = Stopwatch()..start();
     try {

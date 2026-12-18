@@ -4,6 +4,7 @@ import 'package:fl_clash/xboard/services/services.dart';
 import 'package:fl_clash/xboard/features/profile/providers/profile_import_provider.dart';
 import 'package:fl_clash/xboard/core/core.dart';
 import 'package:fl_clash/xboard/domain/domain.dart';
+import 'package:fl_clash/xboard/core/xbone_domains.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart'
     hide XBoardException;
 import 'package:fl_clash/xboard/adapter/state/user_state.dart';
@@ -541,7 +542,7 @@ DomainUser _mapUser(UserModel user) {
 
 DomainSubscription _mapSubscription(SubscriptionModel sub) {
   return DomainSubscription(
-    subscribeUrl: sub.subscribeUrl ?? '',
+    subscribeUrl: XboneDomains.normalizeSubscriptionUrl(sub.subscribeUrl ?? ''),
     email: sub.email ?? '',
     uuid: sub.uuid ?? '',
     planId: sub.planId ?? 0,
