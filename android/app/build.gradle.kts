@@ -83,7 +83,7 @@ android {
 
         release {
             isMinifyEnabled = false
-            isShrinkResources = true
+            isShrinkResources = false
             isDebuggable = false
 
             // 有正式密钥库（android/app/keystore.jks + local.properties 里的三项口令）时用 release 签名，
