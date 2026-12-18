@@ -1,4 +1,8 @@
 import 'package:fl_clash/xboard/features/subscription/pages/xboard_home_page.dart';
+import 'package:fl_clash/xboard/features/servers/pages/xb_servers_page.dart';
+import 'package:fl_clash/xboard/features/profile/pages/xb_me_page.dart';
+import 'package:fl_clash/xboard/features/profile/pages/xb_account_page.dart';
+import 'package:fl_clash/xboard/features/notice/pages/xb_notice_page.dart';
 import 'package:fl_clash/xboard/features/subscription/pages/subscription_page.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plans.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plan_purchase_page.dart';
@@ -45,6 +49,19 @@ final List<RouteBase> routes = [
           ],
         ),
         
+        // 节点分支
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/servers',
+              name: 'servers',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: XbServersPage(),
+              ),
+            ),
+          ],
+        ),
+
         // 套餐列表分支
         StatefulShellBranch(
           routes: [
@@ -71,6 +88,19 @@ final List<RouteBase> routes = [
           ],
         ),
         
+        // 我的分支
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/me',
+              name: 'me',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: XbMePage(),
+              ),
+            ),
+          ],
+        ),
+
         // 邀请页面分支
         StatefulShellBranch(
           routes: [
@@ -159,6 +189,24 @@ final List<RouteBase> routes = [
           child: KnowledgeDetailPage(article: article),
         );
       },
+    ),
+
+    // 账号页面
+    GoRoute(
+      path: '/account',
+      name: 'account',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: XbAccountPage(),
+      ),
+    ),
+
+    // 通知页面
+    GoRoute(
+      path: '/notice',
+      name: 'notice',
+      pageBuilder: (context, state) => const MaterialPage(
+        child: XbNoticePage(),
+      ),
     ),
 
     // 帮助中心页面

@@ -11,6 +11,7 @@ import 'forgot_password_page.dart';
 import 'package:fl_clash/xboard/features/shared/shared.dart';
 import 'package:fl_clash/xboard/config/utils/config_file_loader.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
   @override
@@ -143,59 +144,44 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
     _initializeXBoard(); // 重新初始化
   }
-    @override
-    Widget build(BuildContext context) {
-      final colorScheme = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      final initState = ref.watch(initializationProvider);
-      final userState = ref.watch(xboardUserProvider);
-  
-      return Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          actions: [
-            const LanguageSelector(),
-            const SizedBox(width: 8),
-            // ✅ 显示初始化状态指示器
-            Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: _buildInitializationIndicator(initState),
-            ),
-          ],
-        ),
-        extendBodyBehindAppBar: true,
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colorScheme.surface,
-                colorScheme.surface.withValues(alpha: 0.8),
-              ],
-            ),
+  @override
+  Widget build(BuildContext context) {
+    final initState = ref.watch(initializationProvider);
+    final userState = ref.watch(xboardUserProvider);
+
+    return Scaffold(
+      backgroundColor: XbColors.bg,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [XbColors.bgTop, XbColors.bg],
           ),
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 88,
-                              height: 88,
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 84,
+                              height: 84,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF20202A),
+                                color: XbColors.card,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                ),
                               ),
                               child: ClipOval(
                                 child: Image.asset(
@@ -204,147 +190,198 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 24),
-                            Text(
-                              _appTitle,
-                              style: textTheme.displaySmall?.copyWith(
-                                color: colorScheme.onSurface,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _appWebsite,
-                              style: textTheme.titleMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (initState.isFailed &&
-                                (initState.errorMessage?.isNotEmpty ?? false)) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                '初始化失败: ${initState.errorMessage}',
-                                textAlign: TextAlign.center,
-                                style: textTheme.bodySmall?.copyWith(color: Colors.red),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 48),
-                      XBInputField(
-                        controller: _emailController,
-                        labelText: appLocalizations.xboardEmail,
-                        hintText: appLocalizations.xboardEmail,
-                        prefixIcon: Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return appLocalizations.xboardEmail;
-                          }
-                          if (!value.contains('@')) {
-                            return appLocalizations.xboardEmail;
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      XBInputField(
-                        controller: _passwordController,
-                        labelText: appLocalizations.xboardPassword,
-                        hintText: appLocalizations.xboardPassword,
-                        prefixIcon: Icons.lock_outlined,
-                        obscureText: !_isPasswordVisible,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _isPasswordVisible
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
                           ),
-                          onPressed: () {
-                            setState(() {
-                              _isPasswordVisible = !_isPasswordVisible;
-                            });
-                          },
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return appLocalizations.xboardPassword;
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: Checkbox(
-                              value: _rememberPassword,
-                              onChanged: (value) {
+                          const SizedBox(height: 20),
+                          const Center(
+                            child: Text(
+                              'XBONE',
+                              style: TextStyle(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                                color: XbColors.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Center(
+                            child: Text(
+                              initState.isFailed &&
+                                      (initState.errorMessage?.isNotEmpty ?? false)
+                                  ? '初始化失败：${initState.errorMessage}'
+                                  : '登录后即可使用全部服务',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: initState.isFailed
+                                    ? XbColors.danger
+                                    : XbColors.textDim,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+                          _XbField(
+                            controller: _emailController,
+                            hint: appLocalizations.xboardEmail,
+                            icon: Icons.alternate_email_rounded,
+                            keyboardType: TextInputType.emailAddress,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return appLocalizations.xboardEmail;
+                              }
+                              if (!value.contains('@')) {
+                                return appLocalizations.xboardEmail;
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _XbField(
+                            controller: _passwordController,
+                            hint: appLocalizations.xboardPassword,
+                            icon: Icons.lock_outline_rounded,
+                            obscure: !_isPasswordVisible,
+                            suffix: IconButton(
+                              splashRadius: 18,
+                              icon: Icon(
+                                _isPasswordVisible
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 19,
+                                color: XbColors.textDim,
+                              ),
+                              onPressed: () {
                                 setState(() {
-                                  _rememberPassword = value ?? false;
+                                  _isPasswordVisible = !_isPasswordVisible;
                                 });
                               },
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _rememberPassword = !_rememberPassword;
-                              });
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return appLocalizations.xboardPassword;
+                              }
+                              return null;
                             },
-                            child: Text(
-                              appLocalizations.xboardRememberPassword,
-                              style: textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: Checkbox(
+                                  value: _rememberPassword,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _rememberPassword = value ?? false;
+                                    });
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _rememberPassword = !_rememberPassword;
+                                  });
+                                },
+                                child: const Text(
+                                  '记住密码',
+                                  style: TextStyle(
+                                      fontSize: 12.5, color: XbColors.textSub),
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: _navigateToForgotPassword,
+                                child: Text(
+                                  appLocalizations.xboardForgotPassword,
+                                  style: const TextStyle(
+                                      fontSize: 12.5, color: Color(0xFF9FA8FF)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          GestureDetector(
+                            onTap: (initState.isReady && !userState.isLoading)
+                                ? _login
+                                : null,
+                            child: Container(
+                              height: 54,
+                              decoration: BoxDecoration(
+                                gradient: initState.isReady && !userState.isLoading
+                                    ? XbColors.brandGradient
+                                    : LinearGradient(colors: [
+                                        XbColors.brand.withValues(alpha: 0.4),
+                                        XbColors.purple.withValues(alpha: 0.4),
+                                      ]),
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: initState.isReady && !userState.isLoading
+                                    ? [
+                                        BoxShadow(
+                                          color: XbColors.brand.withValues(alpha: 0.35),
+                                          blurRadius: 18,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: userState.isLoading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation(Colors.white),
+                                      ),
+                                    )
+                                  : Text(
+                                      appLocalizations.xboardLogin,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                             ),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text('还没有账号？',
+                                  style: TextStyle(
+                                      fontSize: 12.5, color: XbColors.textDim)),
+                              TextButton(
+                                onPressed: _navigateToRegister,
+                                child: const Text(
+                                  '立即注册',
+                                  style: TextStyle(
+                                      fontSize: 12.5, color: Color(0xFF9FA8FF)),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                      const SizedBox(height: 32),
-                      SizedBox(
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: initState.isReady && !userState.isLoading ? _login : null,
-                          child: userState.isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Text(appLocalizations.xboardLogin),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: _navigateToForgotPassword,
-                            child: Text(
-                              appLocalizations.xboardForgotPassword,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _navigateToRegister,
-                            child: Text(
-                              appLocalizations.xboardRegister,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              const Positioned(
+                top: 4,
+                right: 6,
+                child: LanguageSelector(),
+              ),
+            ],
           ),
         ),
-      );
-    }
-    
+      ),
+    );
+  }
+
     /// 构建初始化状态指示器
     Widget _buildInitializationIndicator(InitializationState initState) {
       Color statusColor;
@@ -391,3 +428,61 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       );
     }
   }
+
+/// 深色输入框
+class _XbField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final IconData icon;
+  final bool obscure;
+  final Widget? suffix;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+
+  const _XbField({
+    required this.controller,
+    required this.hint,
+    required this.icon,
+    this.obscure = false,
+    this.suffix,
+    this.keyboardType,
+    this.validator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscure,
+      keyboardType: keyboardType,
+      validator: validator,
+      style: const TextStyle(fontSize: 14, color: XbColors.text),
+      cursorColor: XbColors.brand,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(fontSize: 13.5, color: XbColors.textDim),
+        filled: true,
+        fillColor: XbColors.card,
+        prefixIcon: Icon(icon, size: 19, color: XbColors.textDim),
+        suffixIcon: suffix,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: XbColors.brand, width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: XbColors.danger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: XbColors.danger),
+        ),
+      ),
+    );
+  }
+}

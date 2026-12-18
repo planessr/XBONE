@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 桌面端侧边导航栏
 class DesktopNavigationRail extends ConsumerWidget {
-  final int selectedIndex;
+  final int? selectedIndex;
   final Function(int) onDestinationSelected;
 
   const DesktopNavigationRail({
@@ -25,25 +25,14 @@ class DesktopNavigationRail extends ConsumerWidget {
     return Container(
       width: 88,
       decoration: BoxDecoration(
-        // 浅色模式使用纯色，深色模式使用渐变色
-        gradient: isDark
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  colorScheme.surfaceContainer,
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                ],
-              )
-            : null,
-        color: isDark ? null : colorScheme.surfaceContainer,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(2, 0),
-          ),
-        ],
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0B1130), Color(0xFF080D20)],
+        ),
+        border: Border(
+          right: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        ),
       ),
       child: Column(
         children: [
@@ -88,7 +77,9 @@ class DesktopNavigationRail extends ConsumerWidget {
     
     return NavigationRail(
       backgroundColor: Colors.transparent,
-      selectedIndex: selectedIndex,
+      selectedIndex: (selectedIndex == null || selectedIndex! < 0 || selectedIndex! > 3)
+          ? null
+          : selectedIndex,
       extended: false,
       labelType: NavigationRailLabelType.all,
       leading: null,
@@ -111,32 +102,26 @@ class DesktopNavigationRail extends ConsumerWidget {
         fontSize: 11,
         color: colorScheme.onSurfaceVariant,
       ),
-      destinations: [
+      destinations: const [
         NavigationRailDestination(
-          icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
-          label: Text(appLocalizations.xboardHome),
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: Text('首页'),
         ),
         NavigationRailDestination(
-          icon: const Icon(Icons.shopping_bag_outlined),
-          selectedIcon: const Icon(Icons.shopping_bag),
-          label: Text(appLocalizations.xboardPlans),
+          icon: Icon(Icons.public_outlined),
+          selectedIcon: Icon(Icons.public),
+          label: Text('节点'),
         ),
         NavigationRailDestination(
-          icon: _buildIconWithBadge(
-            const Icon(Icons.support_agent_outlined),
-            chatState.unreadCount,
-          ),
-          selectedIcon: _buildIconWithBadge(
-            const Icon(Icons.support_agent),
-            chatState.unreadCount,
-          ),
-          label: Text(appLocalizations.onlineSupport),
+          icon: Icon(Icons.shopping_bag_outlined),
+          selectedIcon: Icon(Icons.shopping_bag),
+          label: Text('商店'),
         ),
         NavigationRailDestination(
-          icon: const Icon(Icons.people_outline),
-          selectedIcon: const Icon(Icons.people),
-          label: Text(appLocalizations.invite),
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: Text('我的'),
         ),
       ],
       onDestinationSelected: onDestinationSelected,

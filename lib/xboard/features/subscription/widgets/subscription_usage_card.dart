@@ -8,6 +8,7 @@ import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:go_router/go_router.dart';
 import '../services/subscription_status_service.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
 class SubscriptionUsageCard extends ConsumerWidget {
   final DomainSubscription? subscriptionInfo;
   final DomainUser? userInfo;
@@ -43,8 +44,9 @@ class SubscriptionUsageCard extends ConsumerWidget {
   Widget _buildEmptyCard(ThemeData theme, BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
+        color: XbColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -56,14 +58,14 @@ class SubscriptionUsageCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            AppLocalizations.of(context).xboardNoSubscriptionInfo,
+            '暂无订阅信息',
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            AppLocalizations.of(context).xboardLoginToViewSubscription,
+            '登录后可查看流量用量',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
@@ -104,8 +106,9 @@ class SubscriptionUsageCard extends ConsumerWidget {
     }
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
+        color: XbColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -299,8 +302,9 @@ class SubscriptionUsageCard extends ConsumerWidget {
     final remainingDays = _calculateRemainingDays();
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
+        color: XbColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -367,7 +371,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
               value: progress,
               backgroundColor: Colors.transparent,
               valueColor: AlwaysStoppedAnimation<Color>(
-                _getProgressColor(progress, theme),
+                XbColors.brand,
               ),
               minHeight: 6,
               borderRadius: BorderRadius.circular(3),

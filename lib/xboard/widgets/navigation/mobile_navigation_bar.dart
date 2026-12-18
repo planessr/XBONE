@@ -1,7 +1,7 @@
+import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 
-/// 移动端底部导航栏
+/// 移动端底部导航栏（定稿样式：深藏青胶囊 + 4 个入口）
 class MobileNavigationBar extends StatelessWidget {
   final int selectedIndex;
   final Function(int) onDestinationSelected;
@@ -14,24 +14,9 @@ class MobileNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = AppLocalizations.of(context);
-    
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      height: 60,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: [
-        NavigationDestination(
-          icon: const Icon(Icons.home, size: 22),
-          label: appLocalizations.xboardHome,
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.people, size: 22),
-          label: appLocalizations.invite,
-        ),
-      ],
-      onDestinationSelected: onDestinationSelected,
+    return XbBottomBar(
+      selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+      onSelected: onDestinationSelected,
     );
   }
 }
-

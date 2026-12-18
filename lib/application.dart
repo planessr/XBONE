@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/clash/clash.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -272,14 +273,32 @@ class ApplicationState extends ConsumerState<Application> {
               title: appName,
               locale: utils.getLocaleForString(locale),
               supportedLocales: AppLocalizations.delegate.supportedLocales,
-              themeMode: themeProps.themeMode,
+              themeMode: ThemeMode.dark,
               theme: ThemeData(
                 useMaterial3: true,
                 pageTransitionsTheme: _pageTransitionsTheme,
                 colorScheme: _getAppColorScheme(
-                  brightness: Brightness.light,
+                  brightness: Brightness.dark,
                   primaryColor: themeProps.primaryColor,
-                ),
+                ).copyWith(
+                      primary: XbColors.brand,
+                      onPrimary: Colors.white,
+                      primaryContainer: XbColors.brand,
+                      onPrimaryContainer: Colors.white,
+                      secondary: XbColors.purple,
+                      surface: XbColors.bg,
+                      onSurface: XbColors.text,
+                      surfaceContainerLowest: XbColors.bg,
+                      surfaceContainerLow: const Color(0xFF0D1430),
+                      surfaceContainer: XbColors.card,
+                      surfaceContainerHigh: XbColors.cardSoft,
+                      surfaceContainerHighest: const Color(0xFF1A2242),
+                      onSurfaceVariant: XbColors.textSub,
+                      outline: XbColors.line,
+                      outlineVariant: XbColors.line,
+                      error: XbColors.danger,
+                    ),
+                scaffoldBackgroundColor: XbColors.bg,
               ),
               darkTheme: ThemeData(
                 useMaterial3: true,
@@ -287,7 +306,26 @@ class ApplicationState extends ConsumerState<Application> {
                 colorScheme: _getAppColorScheme(
                   brightness: Brightness.dark,
                   primaryColor: themeProps.primaryColor,
-                ).toPureBlack(themeProps.pureBlack),
+                ).toPureBlack(themeProps.pureBlack).copyWith(
+                      primary: XbColors.brand,
+                      onPrimary: Colors.white,
+                      primaryContainer: XbColors.brand,
+                      onPrimaryContainer: Colors.white,
+                      secondary: XbColors.purple,
+                      onSecondary: Colors.white,
+                      surface: XbColors.bg,
+                      onSurface: XbColors.text,
+                      surfaceContainerLowest: XbColors.bg,
+                      surfaceContainerLow: const Color(0xFF0D1430),
+                      surfaceContainer: XbColors.card,
+                      surfaceContainerHigh: XbColors.cardSoft,
+                      surfaceContainerHighest: const Color(0xFF1A2242),
+                      onSurfaceVariant: XbColors.textSub,
+                      outline: XbColors.line,
+                      outlineVariant: XbColors.line,
+                      error: XbColors.danger,
+                    ),
+                scaffoldBackgroundColor: XbColors.bg,
               ),
             );
           },

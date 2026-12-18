@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_clash/xboard/services/services.dart';
 import 'package:fl_clash/xboard/core/core.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
+import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'tun_introduction_dialog.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 
@@ -90,115 +92,69 @@ class XBoardOutboundMode extends StatelessWidget {
   }
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tunSelectedColor = isDark 
-        ? Colors.green.shade800.withValues(alpha: 0.4)
-        : Colors.green.withValues(alpha: 0.2);
-    final tunCheckmarkColor = isDark ? Colors.green.shade300 : Colors.green.shade700;
-    final tunBorderColor = isDark ? Colors.green.shade600 : Colors.green.shade300;
-    
     return Consumer(
       builder: (context, ref, child) {
         final mode = ref.watch(patchClashConfigProvider.select((state) => state.mode));
         final tunEnabled = ref.watch(patchClashConfigProvider.select((state) => state.tun.enable));
-        return Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.all(14.0),
+        return XbCard(
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.tune,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 18,
-                  ),
+                  const Icon(Icons.tune_rounded, color: XbColors.textSub, size: 16),
                   const SizedBox(width: 6),
-                  Text(
-                    AppLocalizations.of(context).xboardProxyMode,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  const Text('代理模式',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: XbColors.text)),
+                  const Spacer(),
+                  if (tunEnabled)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: XbColors.ok.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text('TUN',
+                          style: TextStyle(fontSize: 9.5, color: XbColors.ok)),
                     ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Row(
+                  children: [
+                    _segItem(
+                      label: '规则',
+                      selected: mode == Mode.rule,
+                      onTap: () => _handleModeChange(ref, Mode.rule),
+                    ),
+                    _segItem(
+                      label: '全局',
+                      selected: mode == Mode.global,
+                      onTap: () => _handleModeChange(ref, Mode.global),
+                    ),
+                    _segItem(
+                      label: 'TUN',
+                      selected: tunEnabled,
+                      selectedColor: XbColors.ok,
+                      onTap: () => _handleTunToggle(context, ref, !tunEnabled),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                      child: FilterChip(
-                        label: Text(Intl.message(Mode.rule.name)),
-                        selected: mode == Mode.rule,
-                        onSelected: (selected) {
-                          if (selected) {
-                            _handleModeChange(ref, Mode.rule);
-                          }
-                        },
-                        selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                        checkmarkColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                        labelStyle: TextStyle(
-                          fontSize: 13,
-                          color: mode == Mode.rule ? Theme.of(context).colorScheme.onPrimaryContainer : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                      child: FilterChip(
-                        label: Text(Intl.message(Mode.global.name)),
-                        selected: mode == Mode.global,
-                        onSelected: (selected) {
-                          if (selected) {
-                            _handleModeChange(ref, Mode.global);
-                          }
-                        },
-                        selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                        checkmarkColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                        labelStyle: TextStyle(
-                          fontSize: 13,
-                          color: mode == Mode.global ? Theme.of(context).colorScheme.onPrimaryContainer : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                      child: FilterChip(
-                        label: const Text("TUN"),
-                        selected: tunEnabled,
-                        onSelected: (selected) {
-                          _handleTunToggle(context, ref, selected);
-                        },
-                        selectedColor: tunSelectedColor,
-                        checkmarkColor: tunCheckmarkColor,
-                        side: tunEnabled
-                            ? BorderSide(color: tunBorderColor, width: 1)
-                            : null,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                        labelStyle: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
               Text(
                 _getModeDescription(mode, tunEnabled, context),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-                  fontSize: 12,
-                ),
+                style: const TextStyle(fontSize: 11, color: XbColors.textDim, height: 1.5),
               ),
             ],
           ),
@@ -206,15 +162,52 @@ class XBoardOutboundMode extends StatelessWidget {
       },
     );
   }
+
+  Widget _segItem({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    Color selectedColor = XbColors.brand,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 36,
+          decoration: BoxDecoration(
+            gradient: selected
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [selectedColor, selectedColor.withValues(alpha: 0.72)],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? Colors.white : XbColors.textSub,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   String _getModeDescription(Mode mode, bool tunEnabled, BuildContext context) {
-    final tunStatus = tunEnabled ? ' | ${AppLocalizations.of(context).xboardTunEnabled}' : '';
+    final tunStatus = tunEnabled ? ' · TUN 已开启' : '';
     switch (mode) {
       case Mode.rule:
-        return '${AppLocalizations.of(context).xboardProxyModeRuleDescription}$tunStatus';
+        return '按规则自动选择直连或代理$tunStatus';
       case Mode.global:
-        return '${AppLocalizations.of(context).xboardProxyModeGlobalDescription}$tunStatus';
+        return '所有流量经由代理节点$tunStatus';
       case Mode.direct:
-        return '${AppLocalizations.of(context).xboardProxyModeDirectDescription}$tunStatus';
+        return '所有流量直连，不经过代理$tunStatus';
     }
   }
 }

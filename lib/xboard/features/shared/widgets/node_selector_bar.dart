@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/xboard/features/latency/services/auto_latency_service.dart';
 import 'package:fl_clash/xboard/features/latency/widgets/latency_indicator.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
+import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 class NodeSelectorBar extends ConsumerStatefulWidget {
   const NodeSelectorBar({super.key});
   @override
@@ -124,91 +126,88 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
     );
   }
   Widget _buildProxyDisplay(BuildContext context, Group group, Proxy proxy) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => CommonScaffold(
-                title: AppLocalizations.of(context).xboardProxy,
-                body: const ProxiesView(),
-              ),
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: XbCard(
+        padding: EdgeInsets.zero,
+        onTap: _openProxies,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(13),
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.router,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  size: 18,
-                ),
+                width: 38,
+                height: 38,
+                decoration: XbDeco.icon(const Color(0xFF8C93FF), const Color(0xFF5B4BD6)),
+                child: const Icon(Icons.public_rounded, size: 19, color: Colors.white),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       proxy.name,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      style: const TextStyle(
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
+                        color: XbColors.text,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 3),
-                    _buildProxyLatency(proxy),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(group.name,
+                            style: const TextStyle(fontSize: 10.5, color: XbColors.textDim)),
+                        const SizedBox(width: 8),
+                        _buildProxyLatency(proxy),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => CommonScaffold(
-                        title: AppLocalizations.of(context).xboardProxy,
-                        body: const ProxiesView(),
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  minimumSize: const Size(56, 30),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: Text(
-                  AppLocalizations.of(context).xboardSwitch,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ),
+              _switchPill(),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _switchPill() {
+    return GestureDetector(
+      onTap: _openProxies,
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        decoration: BoxDecoration(
+          color: XbColors.brand.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: XbColors.brand.withValues(alpha: 0.35)),
+        ),
+        alignment: Alignment.center,
+        child: const Text('切换',
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9FA8FF))),
+      ),
+    );
+  }
+
+  void _openProxies() {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => CommonScaffold(
+          title: AppLocalizations.of(context).xboardProxy,
+          body: const ProxiesView(),
+        ),
+      ),
+    );
+  }
+
   Widget _buildProxyLatency(Proxy proxy) {
     final delayState = ref.watch(getDelayProvider(
       proxyName: proxy.name,
@@ -220,84 +219,48 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
       showIcon: true,
     );
   }
+
   Widget _buildEmptyState(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(8),
+      child: XbCard(
+        padding: EdgeInsets.zero,
+        onTap: _openProxies,
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: XbDeco.icon(const Color(0xFFFFB020), const Color(0xFFF97316)),
+                child: const Icon(Icons.wifi_off_rounded, size: 19, color: Colors.white),
               ),
-              child: Icon(
-                Icons.wifi_off,
-                color: Theme.of(context).colorScheme.onErrorContainer,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    AppLocalizations.of(context).xboardNoAvailableNodes,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    AppLocalizations.of(context).xboardClickToSetupNodes,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => CommonScaffold(
-                      title: AppLocalizations.of(context).xboardProxy,
-                      body: const ProxiesView(),
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                minimumSize: const Size(56, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('暂无可用节点',
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: XbColors.text)),
+                    SizedBox(height: 4),
+                    Text('点击前往节点页选择',
+                        style: TextStyle(fontSize: 10.5, color: XbColors.textDim)),
+                  ],
                 ),
               ),
-              child: Text(
-                AppLocalizations.of(context).xboardSetup,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ],
+              _switchPill(),
+            ],
+          ),
         ),
       ),
     );
   }
+
   void _checkNodeChange(Proxy currentProxy) {
     if (_isFirstBuild) {
       _lastProxyName = currentProxy.name;
