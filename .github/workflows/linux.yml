@@ -16,9 +16,13 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-latest
+            fver: 'any'
+            farch: x64
           # 软路由 / ARM 设备用 arm64；用 GitHub 原生 arm64 runner，原生编译最稳
           - arch: arm64
             runner: ubuntu-24.04-arm
+            fver: '3.32.8'
+            farch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
@@ -34,8 +38,8 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           # arm64 runner 必须指定具体版本 + 架构，channel=stable 时 action 无法解析 arm64
-          version: ${{ matrix.arch == 'arm64' && env.FLUTTER_VERSION || 'any' }}
-          architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
+          version: ${{ matrix.fver }}
+          architecture: ${{ matrix.farch }}
           cache: true
       - name: Install Linux system deps
         shell: bash
