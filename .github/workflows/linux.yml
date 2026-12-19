@@ -15,7 +15,8 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-latest
+            # 用 22.04 构建，产物 glibc 基线 2.35，可在 22.04+ 各发行版直接运行
+            runner: ubuntu-22.04
             fver: 'any'
             farch: x64
           # 说明：Flutter 官方未发布 Linux arm64 引擎，桌面端无法出 arm64；
