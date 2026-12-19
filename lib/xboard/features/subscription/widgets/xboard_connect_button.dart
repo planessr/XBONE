@@ -79,11 +79,13 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
   Widget build(BuildContext context) {
     ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final state = ref.watch(startButtonSelectorStateProvider);
-    final enabled = state.isInit && state.hasProfile;
-    return _buildBar(enabled: enabled);
+    // 配置没被内核加载出节点时，启动会直接崩：先卡住，提示去刷新
+    final hasProxies = ref.watch(groupsProvider.select((s) => s.isNotEmpty));
+    final enabled = state.isInit && state.hasProfile && hasProxies;
+    return _buildBar(enabled: enabled, noProxies: state.hasProfile && !hasProxies);
   }
 
-  Widget _buildBar({required bool enabled}) {
+  Widget _buildBar({required bool enabled, bool noProxies = false}) {
     return Consumer(
       builder: (_, ref, __) {
         final runTime = ref.watch(runTimeProvider);
@@ -103,7 +105,9 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
         }
 
         final title = !enabled ? '启动代理' : (connected ? '停止代理' : '启动代理');
-        final subtitle = !enabled
+        final subtitle = noProxies
+            ? '节点未就绪，去「节点」页刷新订阅'
+            : !enabled
             ? '暂无订阅，请先登录'
             : (connected
                 ? '运行时长 ${utils.getTimeText(runTime)} · 已加密传输'

@@ -69,6 +69,40 @@ class XBoardProfileImportService {
       final profile = await _downloadAndValidateProfile(url);
       onProgress?.call(ImportStatus.validating, 0.6, '验证配置格式');
 
+      // 1.5 内容没变就不动内核：保留旧配置，只更新时间（避免每次启动重启内核）
+      try {
+        final newFile = await profile.getFile();
+        final newContent = await newFile.readAsString();
+        Profile? existing;
+        for (final p in _ref.read(profilesProvider)) {
+          if (p.url == url) {
+            existing = p;
+            break;
+          }
+        }
+        if (existing != null && existing.id != profile.id) {
+          final oldFile = await existing.getFile();
+          if (await oldFile.exists()) {
+            final oldContent = await oldFile.readAsString();
+            if (oldContent == newContent) {
+              await newFile.delete();
+              _ref.read(profilesProvider.notifier).setProfile(
+                    existing.copyWith(lastUpdateDate: DateTime.now()),
+                  );
+              stopwatch.stop();
+              _logger.info('订阅内容与本地一致，跳过替换与应用');
+              onProgress?.call(ImportStatus.success, 1.0, '订阅已是最新');
+              return ImportResult.success(
+                profile: existing,
+                duration: stopwatch.elapsed,
+              );
+            }
+          }
+        }
+      } catch (e) {
+        _logger.info('内容比对失败，按正常流程替换: $e');
+      }
+
       // 2. 下载成功后，再清理旧配置（避免 UI 闪烁显示"无订阅"）
       onProgress?.call(ImportStatus.cleaning, 0.8, '替换旧的订阅配置');
       await _cleanOldUrlProfiles();

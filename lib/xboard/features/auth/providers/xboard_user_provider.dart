@@ -8,6 +8,7 @@ import 'package:fl_clash/xboard/core/xbone_domains.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart'
     hide XBoardException;
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/xboard/adapter/state/user_state.dart';
 import 'package:fl_clash/xboard/adapter/state/subscription_state.dart';
@@ -26,6 +27,9 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
 
   /// 本次启动是否已经决定过「用本地 / 去下载」，避免多次进入重复拉取
   bool _didResolveImport = false;
+
+  /// 本次启动是否已经排过一次后台刷新
+  bool _didBackgroundRefresh = false;
 
   @override
   UserAuthState build() {
@@ -134,10 +138,42 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
       _logger.info(
         '本地已有 ${profiles.length} 个订阅配置，启动不再下载: $url',
       );
+      // 先用本地配置把节点显示出来，再后台拉一次最新订阅（内容没变不会重启内核）
+      await _ensureProfileApplied();
+      if (!_didBackgroundRefresh) {
+        _didBackgroundRefresh = true;
+        Future.delayed(const Duration(seconds: 2), () async {
+          _logger.info('后台刷新订阅: $url');
+          try {
+            await ref
+                .read(profileImportProvider.notifier)
+                .importSubscription(url, forceRefresh: true);
+          } catch (e) {
+            _logger.info('后台刷新订阅失败: $e');
+          }
+        });
+      }
       return;
     }
     _logger.info('本地没有订阅配置，开始首次下载: $url');
     await ref.read(profileImportProvider.notifier).importSubscription(url);
+  }
+
+  /// 本地配置已经在，但内核里没有节点时，补一次 applyProfile（纯本地，不联网）
+  Future<void> _ensureProfileApplied() async {
+    for (var i = 0; i < 20; i++) {
+      if (ref.read(groupsProvider).isNotEmpty) return;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    if (ref.read(groupsProvider).isNotEmpty) return;
+    if (ref.read(currentProfileProvider) == null) return;
+    _logger.info('本地配置未生效（无节点），补一次 applyProfile');
+    try {
+      await globalState.appController.applyProfile(silence: true);
+      _logger.info('applyProfile 完成，节点数: ${ref.read(groupsProvider).length}');
+    } catch (e) {
+      _logger.info('applyProfile 失败: $e');
+    }
   }
 
   void _backgroundTokenValidation() {
