@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.9';
+    public const VERSION = '1.5.10';
 
 
     /** 插件配置缓存（本请求内） */
@@ -872,7 +872,7 @@ class UpdateController extends Controller
             . '.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}'
             . '</style></head><body><div class="wrap">'
             . '<h1>XBONE 更新发布 <span class="ver">v' . self::VERSION . '</span></h1>'
-            . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只走固定接口 /api/v1/xbone/update/manifest 取版本和包。</div>'
+            . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只从这台服务器取版本和包。</div>'
             . '<form class="card" method="post" action="' . $this->actionPath('settings') . $q . '">'
             . '<h2>拉取设置</h2>'
             . '<label class="field"><span>GitHub 仓库</span><input name="repo" value="'
@@ -911,14 +911,11 @@ class UpdateController extends Controller
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
             . '<div class="card"><h2>地址</h2><table>'
-            . '<tr><td class="v">当前版本</td><td class="mono">v' . self::VERSION . '</td></tr>'
-            . '<tr><td class="v">私密路径</td><td class="mono">'
-            . htmlspecialchars($origin . '/APP/' . $this->adminToken(), ENT_QUOTES)
-            . '</td></tr>'
+            . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
             . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
-            . '<tr><td class="v">客户端接口</td><td class="mono">'
-            . htmlspecialchars($origin . '/api/v1/xbone/update/manifest', ENT_QUOTES) . '</td></tr>'
+            . '<tr><td class="v">口令</td><td class="mono">'
+            . htmlspecialchars($this->adminToken(), ENT_QUOTES) . '</td></tr>'
             . '</table></div>'
             . '</div><script>'
             . 'const q=' . json_encode($q) . ';'
