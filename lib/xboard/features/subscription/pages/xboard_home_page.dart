@@ -14,6 +14,7 @@ import 'package:fl_clash/xboard/features/latency/services/auto_latency_service.d
 import 'package:fl_clash/xboard/features/subscription/services/subscription_status_checker.dart';
 import 'package:fl_clash/xboard/features/profile/providers/profile_import_provider.dart';
 import 'package:fl_clash/xboard/features/support/crisp_service.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
@@ -342,32 +343,103 @@ class _XbHomeCard extends StatelessWidget {
   }
 }
 
-/// 服务器卡：显示当前节点，点击进入节点（切换代理）页
+/// 服务器卡：显示当前真正生效的节点 + 延迟，点击进入节点页
 class _XbHomeServerCard extends ConsumerWidget {
   const _XbHomeServerCard();
+
+  static const _builtin = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'GLOBAL'};
+
+  /// 从入口分组往下钻，直到落到真正的节点名
+  static String _resolveNode(List<Group> groups, Group? entry) {
+    var name = entry?.now ?? '';
+    for (var i = 0; i < 6; i++) {
+      final sub = groups.getGroup(name);
+      if (sub == null || sub.name == name) break;
+      final next = sub.now ?? '';
+      if (next.isEmpty) break;
+      name = next;
+    }
+    return name;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groups = ref.watch(groupsProvider);
     final profile = ref.watch(currentProfileProvider);
-    Group? group = groups.getGroup(profile?.currentGroupName ?? '');
-    if (group == null && groups.isNotEmpty) group = groups.first;
+    final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final running = ref.watch(runTimeProvider) != null;
-    final nodeName = group?.now ?? '';
-    final text = nodeName.isNotEmpty
-        ? nodeName
-        : (running
+    final activeName = profile?.currentGroupName ?? '';
+
+    // 规则模式下 GLOBAL 不参与，取订阅里的主分组
+    final real =
+        groups.where((g) => g.hidden != true && g.name != 'GLOBAL').toList();
+    final entry = mode == Mode.global
+        ? (groups.getGroup(activeName) ?? groups.getGroup('GLOBAL'))
+        : (real.getGroup(activeName) ?? (real.isNotEmpty ? real.first : null));
+
+    final node = _resolveNode(groups, entry);
+    final isBuiltin = node.isEmpty || _builtin.contains(node.toUpperCase());
+    final text = isBuiltin
+        ? (running
             ? context.xb('自动选择节点中', 'Selecting a server')
-            : context.xb('连接后选择服务器', 'Connect to switch servers'));
+            : context.xb('连接后选择服务器', 'Connect to switch servers'))
+        : node;
+
+    final delay = isBuiltin
+        ? null
+        : ref.watch(getDelayProvider(
+            proxyName: node,
+            testUrl: ref.watch(appSettingProvider).testUrl,
+          ));
 
     return _XbHomeCard(
       icon: Icons.public_rounded,
       iconColors: [XbColors.brandSoft, XbColors.purple],
       label: context.xb('服务器', 'Server'),
       value: text,
-      trailing:
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (delay != null) ...[
+            _HomeDelayChip(delay: delay),
+            const SizedBox(width: 4),
+          ],
           Icon(Icons.chevron_right_rounded, size: 20, color: XbColors.textSub),
+        ],
+      ),
       onTap: () => context.push('/servers'),
+    );
+  }
+}
+
+/// 首页用的小延迟胶囊
+class _HomeDelayChip extends StatelessWidget {
+  final int delay;
+
+  const _HomeDelayChip({required this.delay});
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = delay > 0;
+    final color = !ok
+        ? XbColors.danger
+        : (delay < 150
+            ? XbColors.ok
+            : (delay < 300 ? const Color(0xFFF5B23E) : XbColors.danger));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        ok ? '$delay ms' : context.xb('超时', 'Timeout'),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
     );
   }
 }

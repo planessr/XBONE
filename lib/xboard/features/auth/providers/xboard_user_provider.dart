@@ -7,6 +7,7 @@ import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:fl_clash/xboard/core/xbone_domains.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart'
     hide XBoardException;
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/xboard/adapter/state/user_state.dart';
 import 'package:fl_clash/xboard/adapter/state/subscription_state.dart';
 
@@ -78,12 +79,10 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
             '快速认证成功：已有token，直接进入主界面. isInitialized: ${state.isInitialized}');
         _backgroundTokenValidation();
 
-        // 启动时自动导入订阅
+        // 启动时仅在本地还没有该订阅配置时才下载，已有配置直接用本地，避免每次启动卡在拉订阅
         if (subscriptionInfo?.subscribeUrl?.isNotEmpty == true) {
-          _logger.info('启动时自动导入订阅: ${subscriptionInfo!.subscribeUrl}');
-          ref
-              .read(profileImportProvider.notifier)
-              .importSubscription(subscriptionInfo.subscribeUrl);
+          _logger.info('启动订阅检查: ${subscriptionInfo!.subscribeUrl}');
+          _importIfNeeded(subscriptionInfo.subscribeUrl);
         }
 
         return true;
@@ -104,6 +103,24 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
         state = state.copyWith(isInitialized: true);
       }
     }
+  }
+
+  /// 本地已有该订阅的配置就直接用，只有本地没有时才联网下载。
+  /// 这样每次启动不用等订阅下载，进 App 立刻能看到节点。
+  void _importIfNeeded(String url) {
+    if (url.isEmpty) return;
+    try {
+      final exists = ref
+          .read(profilesProvider)
+          .any((profile) => profile.url == url || profile.id == url);
+      if (exists) {
+        _logger.info('本地已有该订阅配置，启动不再重复下载: $url');
+        return;
+      }
+    } catch (e) {
+      _logger.info('读取本地配置列表失败，按需导入: $e');
+    }
+    ref.read(profileImportProvider.notifier).importSubscription(url);
   }
 
   void _backgroundTokenValidation() {
@@ -146,10 +163,8 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
       ref.read(subscriptionInfoProvider.notifier).state = subscriptionData;
 
       if (subscriptionData.subscribeUrl.isNotEmpty) {
-        _logger.info('[后台验证] 开始自动导入订阅配置: ${subscriptionData.subscribeUrl}');
-        ref
-            .read(profileImportProvider.notifier)
-            .importSubscription(subscriptionData.subscribeUrl);
+        _logger.info('[后台验证] 订阅检查: ${subscriptionData.subscribeUrl}');
+        _importIfNeeded(subscriptionData.subscribeUrl);
       } else {
         _logger.info('[后台验证] 订阅URL为空，跳过配置导入');
       }
@@ -224,10 +239,8 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
 
         // 登录成功后自动导入订阅配置
         if (subscriptionInfo.subscribeUrl.isNotEmpty) {
-          _logger.info('[登录成功] 开始自动导入订阅配置: ${subscriptionInfo.subscribeUrl}');
-          ref
-              .read(profileImportProvider.notifier)
-              .importSubscription(subscriptionInfo.subscribeUrl);
+          _logger.info('[登录成功] 订阅检查: ${subscriptionInfo.subscribeUrl}');
+          _importIfNeeded(subscriptionInfo.subscribeUrl);
         } else {
           _logger.info('[登录成功] 订阅URL为空，跳过配置导入');
         }

@@ -15,6 +15,12 @@ class ProfileImportNotifier extends StateNotifier<ImportState> {
       {bool forceRefresh = false}) async {
     _logger.info('开始导入订阅: $url, forceRefresh: $forceRefresh');
 
+    // 已有导入在进行中：静默返回，避免把正在进行的导入状态覆盖成失败
+    if (state.isImporting) {
+      _logger.info('已有导入在进行中，忽略本次请求');
+      return true;
+    }
+
     state = state.copyWith(
       status: ImportStatus.downloading,
       isImporting: true,
