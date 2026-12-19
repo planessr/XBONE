@@ -293,8 +293,8 @@ class XbBottomBar extends StatelessWidget {
           radius: 33,
           blur: 26,
           color: XbColors.isLight
-              ? Colors.white.withValues(alpha: 0.90)
-              : const Color(0xFF101633).withValues(alpha: 0.55),
+              ? Colors.white.withValues(alpha: 0.97)
+              : const Color(0xFF151B3D).withValues(alpha: 0.92),
           shadow: BoxShadow(
             color:
                 Colors.black.withValues(alpha: XbColors.isLight ? 0.10 : 0.35),

@@ -48,7 +48,7 @@ class HelpCenterPage extends ConsumerWidget {
             if (entries.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
+                children: [
                   SizedBox(height: 80),
                   Center(
                     child: Column(

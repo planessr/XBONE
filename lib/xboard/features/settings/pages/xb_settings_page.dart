@@ -125,6 +125,15 @@ class XbSettingsPage extends ConsumerWidget {
                                       : (i == 1
                                           ? ThemeMode.dark
                                           : ThemeMode.system);
+                                  final light = mode == ThemeMode.light ||
+                                      (mode == ThemeMode.system &&
+                                          MediaQuery.of(context)
+                                                  .platformBrightness ==
+                                              Brightness.light);
+                                  XbColors.apply(light: light);
+                                  ref
+                                      .read(xbThemeTickProvider.notifier)
+                                      .state++;
                                   ref
                                       .read(themeSettingProvider.notifier)
                                       .updateState(

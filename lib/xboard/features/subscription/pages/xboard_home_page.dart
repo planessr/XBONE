@@ -142,7 +142,7 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  children: const [
+                  children: [
                     // 原版顶部大圆球 → 本项目定稿的长条启动按钮
                     XBoardConnectButton(isFloating: false),
                     SizedBox(height: 12),
