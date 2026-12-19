@@ -111,6 +111,8 @@ jobs:
           done
           cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
           cp release-out/install.sh assets-out/ 2>/dev/null || true
+          # 一键安装脚本：Linux 桌面端 + 软路由面板
+          cp scripts/install-linux.sh assets-out/install-linux.sh 2>/dev/null || true
           ls -lh assets-out/ || true
           if [ -z "$(ls -A assets-out 2>/dev/null)" ]; then echo "没有可发布产物，跳过"; exit 0; fi
           TAG="latest"; NOTES=".github/release_template.md"
