@@ -4,7 +4,6 @@ namespace Plugin\XboneUpdate\Controllers;
 
 use App\Http\Controllers\PluginController;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * XBONE 客户端在线更新
@@ -28,7 +27,7 @@ class UpdateController extends PluginController
             );
             return $this->success($data);
         } catch (\Throwable $e) {
-            $backup = Cache::get(self::BACKUP_KEY);
+            $backup = $this->cacheGet(self::BACKUP_KEY);
             if (is_array($backup)) {
                 $backup['stale'] = true;
                 return $this->success($backup);
@@ -591,7 +590,7 @@ class UpdateController extends PluginController
             $kept = array_slice($kept, 0, 50);
         }
         $ok = $this->saveAdminReleases($kept);
-        Cache::forget(self::CACHE_KEY);
+        $this->cacheForget();
         if (!$ok) {
             return response('保存失败，检查 storage 目录权限', 500);
         }
@@ -609,7 +608,7 @@ class UpdateController extends PluginController
             return response()->json(['code' => 403, 'message' => 'forbidden']);
         }
         try {
-            Cache::forget(self::CACHE_KEY);
+            $this->cacheForget();
             $data = $this->compose();
             return response()->json(['code' => 200, 'data' => $data]);
         } catch (\Throwable $e) {
@@ -629,7 +628,7 @@ class UpdateController extends PluginController
             return response()->json(['code' => 403, 'message' => 'forbidden', 'data' => null]);
         }
         try {
-            Cache::forget(self::CACHE_KEY);
+            $this->cacheForget();
             $release = $this->fetchRelease();
             $build = '';
             $latestTs = 0;
@@ -719,7 +718,7 @@ class UpdateController extends PluginController
                 'files' => $files,
             ]);
             $this->saveAdminReleases(array_slice($kept, 0, 50));
-            Cache::forget(self::CACHE_KEY);
+            $this->cacheForget();
 
             return response()->json([
                 'code' => 200,
@@ -804,7 +803,7 @@ class UpdateController extends PluginController
 
     private function buildManifest(): array
     {
-        $cached = Cache::get(self::CACHE_KEY);
+        $cached = $this->cacheGet(self::CACHE_KEY);
         if (is_array($cached)) {
             return $cached;
         }
@@ -831,8 +830,8 @@ class UpdateController extends PluginController
             $data['history'] = [$data['latest']];
             $data['download_url'] = $scan['downloads']['android-arm64'] ?? null;
         }
-        Cache::put(self::CACHE_KEY, $data, 120);
-        Cache::put(self::BACKUP_KEY, $data, 86400);
+        $this->cachePut(self::CACHE_KEY, $data, 120);
+        $this->cachePut(self::BACKUP_KEY, $data, 86400);
         return $data;
     }
 
@@ -1018,8 +1017,9 @@ class UpdateController extends PluginController
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_TIMEOUT => 20,
-            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_NOSIGNAL => true,
             CURLOPT_HTTPHEADER => $headers,
         ]);
         $body = curl_exec($ch);
