@@ -44,7 +44,8 @@ class Window {
       size: Size(windowWidth, windowHeight),
       minimumSize: minWindowSize,
     );
-    if (!Platform.isMacOS || version > 10) {
+    // Linux 保留系统标题栏，保证窗口可拖动/关闭；Windows 与新版 macOS 用自绘标题栏
+    if (!Platform.isLinux && (!Platform.isMacOS || version > 10)) {
       await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     }
     if (!Platform.isMacOS) {

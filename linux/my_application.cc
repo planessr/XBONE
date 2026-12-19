@@ -29,26 +29,7 @@ static void my_application_activate(GApplication* application) {
   // if future cases occur).
   gboolean use_header_bar = TRUE;
 
-  // 统一深色标题栏（与客户端深藏青配色一致）
-  GtkCssProvider* css_provider = gtk_css_provider_new();
-  gtk_css_provider_load_from_data(css_provider,
-      "headerbar {"
-      "  background-image: none;"
-      "  background-color: #0B1130;"
-      "  color: #E8ECF8;"
-      "  border-bottom: 1px solid rgba(255,255,255,0.06);"
-      "  box-shadow: none;"
-      "}"
-      "headerbar .title { color: #E8ECF8; font-weight: 600; }"
-      "decoration { background-color: #0B1130; box-shadow: none; }"
-      "headerbar:backdrop { background-color: #0B1130; color: #E8ECF8; }"
-      "window { background-color: #080D20; }",
-      -1, nullptr);
-  gtk_style_context_add_provider_for_screen(
-      gdk_screen_get_default(), GTK_STYLE_PROVIDER(css_provider),
-      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  g_object_unref(css_provider);
-
+  // 标题栏交给系统主题渲染，跟随明暗模式，避免与客户端配色打架
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
