@@ -1,5 +1,9 @@
 allprojects {
     repositories {
+        // 镜像优先，CI 上偶发 Maven Central 429
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/central")
+        maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
     }
