@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.5';
+    public const VERSION = '1.5.6';
 
 
     /** 插件配置缓存（本请求内） */
@@ -207,6 +207,55 @@ class UpdateController extends Controller
         );
     }
 
+
+    // ------------------------------------------------------------------
+    // 文件缓存（不依赖 Redis）
+    // ------------------------------------------------------------------
+
+    private function cachePath(string $key): string
+    {
+        return $this->mirrorDir() . '/.cache-' . preg_replace('/[^a-z0-9_]/i', '', $key) . '.json';
+    }
+
+    private function cacheGet(string $key)
+    {
+        $path = $this->cachePath($key);
+        if (!is_file($path)) {
+            return null;
+        }
+        $raw = @file_get_contents($path);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data) || !isset($data['expires'])) {
+            return null;
+        }
+        if ((int) $data['expires'] < time()) {
+            return null;
+        }
+        return $data['value'] ?? null;
+    }
+
+    private function cachePut(string $key, $value, int $ttl): void
+    {
+        $payload = json_encode(
+            ['expires' => time() + max(1, $ttl), 'value' => $value],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($payload === false) {
+            return;
+        }
+        $path = $this->cachePath($key);
+        @file_put_contents($path . '.tmp', $payload, LOCK_EX);
+        @rename($path . '.tmp', $path);
+    }
+
+    private function cacheForget(): void
+    {
+        @unlink($this->cachePath(self::CACHE_KEY));
+    }
+
     /** 把一个包缓存到本地，已存在且大小一致就跳过 */
     private function cacheAsset(string $name, string $url, int $expectedSize): bool
     {
@@ -336,9 +385,10 @@ class UpdateController extends Controller
 
     private function mirrorDir(): string
     {
-        $dir = trim((string) $this->getConfig('mirror_dir', ''));
+        // 注意：这里不能再读 getConfig，否则 settingsPath → mirrorDir → getConfig 会递归
+        $dir = trim((string) getenv('XBONE_MIRROR_DIR'));
         if ($dir === '') {
-            $dir = storage_path('app/xbone-updates');
+            $dir = (string) storage_path('app/xbone-updates');
         }
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
