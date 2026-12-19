@@ -273,8 +273,8 @@ class XbMePage extends ConsumerWidget {
                       colorA: const Color(0xFFC084FC),
                       colorB: const Color(0xFF7C3AED),
                       title: context.xb('联系客服', 'Contact support'),
-                      subtitle: context.xb('提交工单，人工跟进', 'Open a ticket'),
-                      onTap: () => context.push('/ticket'),
+                      subtitle: context.xb('工单或在线客服', 'Ticket or live chat'),
+                      onTap: () => context.push('/contact'),
                     ),
                     _divider(),
                     XbRow(

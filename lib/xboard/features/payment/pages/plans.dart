@@ -18,9 +18,87 @@ class PlansView extends ConsumerStatefulWidget {
   ConsumerState<PlansView> createState() => _PlansViewState();
 }
 
+enum _PlanCategory { all, recurring, onetime }
+
 class _PlansViewState extends ConsumerState<PlansView> {
   DomainPlan? _selectedPlan; // 桌面端选中的套餐
   bool _hasCheckedUrlParams = false; // 标记是否已检查URL参数
+  _PlanCategory _category = _PlanCategory.all; // 套餐分类：全部 / 周期 / 一次性
+
+  /// 周期性订阅：月付 / 季付 / 半年付 / 年付 / 两年 / 三年
+  bool _isRecurring(DomainPlan plan) =>
+      plan.monthlyPrice != null ||
+      plan.quarterlyPrice != null ||
+      plan.halfYearlyPrice != null ||
+      plan.yearlyPrice != null ||
+      plan.twoYearPrice != null ||
+      plan.threeYearPrice != null;
+
+  /// 一次性购买（按量/买断）
+  bool _isOnetime(DomainPlan plan) => plan.onetimePrice != null;
+
+  List<DomainPlan> _filterPlans(List<DomainPlan> plans) {
+    switch (_category) {
+      case _PlanCategory.all:
+        return plans;
+      case _PlanCategory.recurring:
+        return plans.where(_isRecurring).toList();
+      case _PlanCategory.onetime:
+        return plans.where(_isOnetime).toList();
+    }
+  }
+
+  Widget _buildCategoryBar() {
+    const items = [
+      (_PlanCategory.all, '全部', 'All'),
+      (_PlanCategory.recurring, '周期性订阅', 'Recurring'),
+      (_PlanCategory.onetime, '一次性', 'One-time'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: XbColors.outline,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            for (final item in items)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _category = item.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _category == item.$1
+                          ? XbColors.brand
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      context.xb(item.$2, item.$3),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: _category == item.$1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _category == item.$1
+                            ? Colors.white
+                            : XbColors.textSub,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -371,30 +449,67 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   }
                   final screenWidth = MediaQuery.of(context).size.width;
                   final isDesktop = screenWidth > 768;
+                  final filtered = _filterPlans(plans);
                   if (isDesktop) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 16,
-                        runSpacing: 16,
-                        children: plans.map((plan) {
-                          return SizedBox(
-                            width: 350, // 固定宽度
-                            child: _buildPlanCard(plan),
-                          );
-                        }).toList(),
-                      ),
+                    return Column(
+                      children: [
+                        _buildCategoryBar(),
+                        Expanded(
+                          child: filtered.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    context.xb(
+                                        '该分类暂无套餐', 'No plans in this category'),
+                                    style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: XbColors.textSub),
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Wrap(
+                                    spacing: 16,
+                                    runSpacing: 16,
+                                    children: filtered.map((plan) {
+                                      return SizedBox(
+                                        width: 350, // 固定宽度
+                                        child: _buildPlanCard(plan),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                        ),
+                      ],
                     );
                   } else {
-                    return ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: plans.length,
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildPlanCard(plans[index]),
-                        );
-                      },
+                    return Column(
+                      children: [
+                        _buildCategoryBar(),
+                        Expanded(
+                          child: filtered.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    context.xb(
+                                        '该分类暂无套餐', 'No plans in this category'),
+                                    style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: XbColors.textSub),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, index) {
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: _buildPlanCard(filtered[index]),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     );
                   }
                 },

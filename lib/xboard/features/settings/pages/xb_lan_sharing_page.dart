@@ -35,19 +35,68 @@ class _XbLanSharingPageState extends ConsumerState<XbLanSharingPage> {
     super.dispose();
   }
 
+  /// 蜂窝 / 虚拟网卡（TUN、PPP、运营商 NAT）不是局域网地址，要排除
+  static const _skipInterfaceHints = [
+    'tun',
+    'utun',
+    'ppp',
+    'rmnet',
+    'ccmni',
+    'clat',
+    'v4-',
+    'v6-',
+    'dummy',
+    'ipsec',
+    'pdp',
+  ];
+
+  static bool _isPrivateIPv4(String ip) {
+    final parts = ip.split('.');
+    if (parts.length != 4) return false;
+    final nums = parts.map(int.tryParse).toList();
+    if (nums.contains(null)) return false;
+    final a = nums[0]!, b = nums[1]!;
+    if (a == 10) return true; // 10.0.0.0/8
+    if (a == 192 && b == 168) return true; // 192.168.0.0/16
+    if (a == 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    return false;
+  }
+
+  /// 只取真正的局域网地址：优先 Wi-Fi / 有线网卡，按网段排序
   Future<void> _loadAddresses() async {
     try {
       final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4,
         includeLoopback: false,
       );
-      final list = <String>[];
+      final scored = <({int score, String ip})>[];
       for (final item in interfaces) {
+        final name = item.name.toLowerCase();
+        if (_skipInterfaceHints.any(name.contains)) continue;
         for (final addr in item.addresses) {
+          final ip = addr.address;
           if (addr.isLoopback) continue;
-          list.add(addr.address);
+          if (!_isPrivateIPv4(ip)) continue;
+          var score = 0;
+          if (name.contains('wlan') ||
+              name.contains('wifi') ||
+              name.contains('swlan') ||
+              name.contains('ap')) {
+            score += 40;
+          }
+          if (name.contains('eth')) score += 30;
+          if (ip.startsWith('192.168.')) {
+            score += 20;
+          } else if (ip.startsWith('172.')) {
+            score += 15;
+          } else {
+            score += 5;
+          }
+          scored.add((score: score, ip: ip));
         }
       }
+      scored.sort((a, b) => b.score.compareTo(a.score));
+      final list = scored.map((e) => e.ip).toSet().toList();
       if (mounted) setState(() => _addresses = list);
     } catch (_) {}
   }
@@ -156,7 +205,23 @@ class _XbLanSharingPageState extends ConsumerState<XbLanSharingPage> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                XbSectionTitle(context.xb('其他设备这样填', 'Use on other devices')),
+                XbSectionTitle(
+                  context.xb('其他设备这样填', 'Use on other devices'),
+                  trailing: GestureDetector(
+                    onTap: _loadAddresses,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.refresh_rounded,
+                            size: 14, color: XbColors.textSub),
+                        const SizedBox(width: 3),
+                        Text(context.xb('重新检测', 'Rescan'),
+                            style: TextStyle(
+                                fontSize: 11.5, color: XbColors.textSub)),
+                      ],
+                    ),
+                  ),
+                ),
                 XbCard(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -172,6 +237,17 @@ class _XbLanSharingPageState extends ConsumerState<XbLanSharingPage> {
                           enabled
                               ? context.xb('已开启', 'Enabled')
                               : context.xb('未开启', 'Disabled')),
+                      if (_addresses.isEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          context.xb(
+                            '没取到局域网地址：请先连上 Wi-Fi（蜂窝网络、VPN/TUN 地址不能给其他设备用），再点右上角「重新检测」。',
+                            'No LAN address found: connect to Wi-Fi first (cellular and VPN/TUN addresses cannot be used by other devices), then tap "Rescan" above.',
+                          ),
+                          style: TextStyle(
+                              fontSize: 11, height: 1.5, color: XbColors.warn),
+                        ),
+                      ],
                     ],
                   ),
                 ),

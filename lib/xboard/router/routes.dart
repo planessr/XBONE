@@ -9,6 +9,7 @@ import 'package:fl_clash/xboard/features/payment/pages/plans.dart';
 import 'package:fl_clash/xboard/features/payment/pages/plan_purchase_page.dart';
 import 'package:fl_clash/xboard/features/payment/pages/payment_gateway_page.dart';
 import 'package:fl_clash/xboard/features/online_support/pages/online_support_page.dart';
+import 'package:fl_clash/xboard/features/support/pages/xb_contact_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/ticket_list_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/ticket_detail_page.dart';
 import 'package:fl_clash/xboard/features/ticket/pages/create_ticket_page.dart';
@@ -282,6 +283,15 @@ final List<RouteBase> routes = [
     name: 'feedback',
     pageBuilder: (context, state) => const MaterialPage(
       child: XbFeedbackPage(),
+    ),
+  ),
+
+  // 联系客服（二级页：工单 / 在线客服）
+  GoRoute(
+    path: '/contact',
+    name: 'contact',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbContactPage(),
     ),
   ),
 
