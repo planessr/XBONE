@@ -1,13 +1,13 @@
 {
   "name": "XBONE Update",
   "code": "XboneUpdate",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "发布页：站点地址 + /APP　客户端接口：站点地址 + /APP/manifest",
   "author": "XBONE",
   "config": {
     "version_show": {
       "type": "string",
-      "default": "v1.5.1",
+      "default": "v1.5.2",
       "description": "当前插件版本（只读，用于确认装的是哪一版）"
     },
     "admin_token": {

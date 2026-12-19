@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.1';
+    public const VERSION = '1.5.2';
 
 
     /** 插件配置缓存（本请求内） */
@@ -739,6 +739,7 @@ class UpdateController extends Controller
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
             . '<div class="card"><h2>地址</h2><table>'
+            . '<tr><td class="v">当前版本</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
             . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
             . '<tr><td class="v">客户端接口</td><td class="mono">'
