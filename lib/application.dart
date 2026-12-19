@@ -20,6 +20,7 @@ import 'xboard/xboard.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
 import 'package:fl_clash/xboard/router/app_router.dart' as xboard_router;
 import 'package:fl_clash/xboard/features/initialization/initialization.dart';
+import 'package:fl_clash/xboard/features/update_check/services/update_repository.dart';
 
 class Application extends ConsumerStatefulWidget {
   const Application({
@@ -154,35 +155,73 @@ class ApplicationState extends ConsumerState<Application> {
 
   /// 检查应用更新
   void _checkForUpdates() {
-    // 延迟5秒后检查更新，确保应用完全启动
+    // 延迟 5 秒后检查：只认面板插件下发的清单，不直连 GitHub
     Future.delayed(const Duration(seconds: 5), () async {
       try {
-        debugPrint('[Application] 开始自动检查更新...');
-        final updateNotifier = ref.read(updateCheckProvider.notifier);
-        await updateNotifier.checkForUpdates();
-
-        // 检查是否有更新
-        final updateState = ref.read(updateCheckProvider);
-        if (updateState.hasUpdate && mounted) {
-          final currentContext = globalState.navigatorKey.currentContext;
-          if (currentContext != null) {
-            debugPrint('[Application] 发现新版本，显示更新弹窗');
-            // 显示更新弹窗
-            showDialog(
-              context: currentContext,
-              barrierDismissible: !updateState.forceUpdate, // 强制更新时不能取消
-              builder: (context) => UpdateDialog(state: updateState),
-            );
-          }
-        } else if (updateState.error != null) {
-          debugPrint('[Application] 自动更新检查失败，忽略错误: ${updateState.error}');
-          // 自动检查失败时静默处理，不打扰用户
-        } else {
+        debugPrint('[Application] 开始检查更新（面板插件）');
+        final manifest = await ref.read(updateRepositoryProvider).load();
+        final hasUpdate = manifest.hasUpdate;
+        if (!hasUpdate || !mounted) {
           debugPrint('[Application] 已是最新版本');
+          return;
         }
+        final ctx = globalState.navigatorKey.currentContext;
+        if (ctx == null) return;
+        final latest = manifest.latest;
+        debugPrint('[Application] 发现新版本: ${latest?.version}');
+        showDialog(
+          context: ctx,
+          barrierDismissible: !manifest.force,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF1A1F36),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: Text(
+              '发现新版本 ${latest?.version ?? ''}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFE8ECF8),
+              ),
+            ),
+            content: Text(
+              (latest?.notes ?? '').trim().isEmpty
+                  ? '面板已发布新版本，建议立即更新。'
+                  : (latest!.notes.trim().split('\n').take(6).join('\n')),
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.6,
+                color: Color(0xFF8E9AB8),
+              ),
+            ),
+            actions: [
+              if (!manifest.force)
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text(
+                    '以后再说',
+                    style: TextStyle(color: Color(0xFF6C7896)),
+                  ),
+                ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  final router = globalState.navigatorKey.currentContext;
+                  if (router != null) {
+                    GoRouter.of(router).push('/update');
+                  }
+                },
+                child: const Text(
+                  '去更新',
+                  style: TextStyle(color: Color(0xFF596DEB)),
+                ),
+              ),
+            ],
+          ),
+        );
       } catch (e) {
-        debugPrint('[Application] 自动更新检查异常: $e');
-        // 自动检查异常时静默处理，不影响应用正常使用
+        debugPrint('[Application] 检查更新失败（静默）: $e');
       }
     });
   }

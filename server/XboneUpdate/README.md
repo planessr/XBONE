@@ -1,41 +1,67 @@
 # XBONE Update（Xboard 插件）
 
-给 XBONE 客户端做在线更新的服务端插件：从 GitHub Releases 拉取安装包清单，按平台/架构下发给客户端；版本号用**提交短哈希**（和客户端「版本与更新」页一致），更新历史来自仓库提交记录。
+给 XBONE 客户端做在线更新的服务端插件。**所有检测都由你在后台手动点一下触发**，客户端只认本插件的清单和下载地址，永远不访问 GitHub。
 
-## 它能干什么
+## 工作方式
 
-- `GET /api/v1/xbone/update/manifest` —— 返回最新构建、更新说明、各平台下载地址、历史版本
-- `GET /api/v1/xbone/update/history` —— 只返回历史列表
-- `GET /api/v1/xbone/update/download/{文件名}` —— 下载通道：默认 302 跳 GitHub（可拼加速前缀），也可切成服务器中转并透传 Range
-- 带缓存（默认 300 秒）和过期兜底：GitHub 抽风时继续返回上一次成功的清单
+1. 你在后台点「检测更新」→ 插件去 GitHub 读最新 Release（`planessr/XBONE`，tag `latest`）。
+2. 插件把最新构建的安装包**下载到你自己的服务器**（`storage/app/xbone-updates`）。
+3. 插件自动写一条发布记录：哈希（文件名里的 7 位短哈希）、发布时间、更新说明（取该提交的 commit message，没有就用 Release 说明）、各平台本地下载地址。
+4. 客户端只请求你的 `/api/v1/xbone/update/manifest`，拿到版本哈希 + 更新说明 + 你服务器上的下载地址，直接下载。
+
+只有第 1、2 步会碰 GitHub，而且只在你点击按钮时发生。客户端访问清单不会触发任何 GitHub 请求。
+
+## 接口
+
+- `GET /api/v1/xbone/update/manifest?build=<客户端当前哈希>&os=android&arch=arm64` —— 最新构建 + 历史 + 下载地址；`force` 表示是否强制更新
+- `GET /api/v1/xbone/update/history` —— 只有历史列表
+- `GET /api/v1/xbone/update/download/{文件名}` —— 从你服务器发文件，支持 Range（断点续传）
+- `GET /api/v1/xbone/update/admin?token=...` —— 发布后台
+- `POST /api/v1/xbone/update/admin/check?token=...` —— 检测更新 + 下载到服务器 + 自动写记录（后台那个按钮）
+- `GET /api/v1/xbone/update/admin/sync?token=...` —— 只取版本信息，不下载
+- `POST /api/v1/xbone/update/admin/save?token=...` —— 手填/改一条发布记录
+- `POST /api/v1/xbone/update/admin/mirror?token=...` —— 把 Release 里所有 XBONE 包拉到服务器（含历史构建）
+
+清单有缓存（默认 300 秒）并带过期兜底：GitHub 或服务器临时出错时，客户端拿到的是上一次成功的清单，不会因此报错。
 
 ## 安装
 
-1. 把本目录整个拷到 Xboard 根目录的 `plugins/` 下，并确认目录名是 `XboneUpdate`：
+1. 把本目录整个拷到 Xboard 根目录的 `plugins/` 下，目录名必须是 `XboneUpdate`：
 
 ```bash
 cp -r XboneUpdate /path/to/xboard/plugins/
 chown -R www-data:www-data /path/to/xboard/plugins/XboneUpdate
 ```
 
-2. 在 Xboard 后台 → 插件 → 找到「XBONE Update」→ 安装 / 启用。
-3. 点进配置，按需填写：
+2. 后台 → 插件 → 找到「XBONE Update」→ 安装 / 启用。
+3. 配置项：
    - `repo`：`planessr/XBONE`
-   - `github_token`：强烈建议填（不然 GitHub API 只有 60 次/小时，多人同时检查更新容易打满）
-   - `download_mode`：`redirect`（默认，省带宽）或 `proxy`（服务器中转）
-   - `proxy_prefix`：默认 `https://gh-proxy.com/`，留空则直连
-   - `min_supported`：填某个构建哈希，低于它的版本会被标记为强制更新
+   - `github_token`：建议填（不填 GitHub API 只有 60 次/小时）
+   - `release_tag`：`latest`
+   - `proxy_prefix`：拉不动 GitHub 时的加速前缀，留空直连；**只在服务器端使用**
+   - `cache_ttl`：清单缓存秒数，默认 300
+   - `min_supported`：填一个构建哈希，比它旧的客户端会被要求强制更新
+   - `notes_map`：可选，`{"哈希":"自定义说明"}` 覆盖自动取的说明
+   - `mirror_dir`：包存放目录，默认 `storage/app/xbone-updates`
+   - `admin_token`：后台口令，必须填，否则后台和检测接口都拒绝访问
 4. 验证：
 
 ```bash
 curl -s "https://你的面板域名/api/v1/xbone/update/manifest" | head -c 600
 ```
 
-看到 `latest` / `history` 就通了。
+## 后台怎么用
 
-## 产物命名约定（重要）
+打开 `https://你的面板域名/api/v1/xbone/update/admin?token=你填的admin_token`：
 
-插件靠文件名识别构建，Release 里的安装包必须形如：
+- **检测更新（下载到服务器）**：一键完成"查 GitHub → 下包到服务器 → 填好哈希和说明"。首次会等几十秒到一两分钟（看包大小）。
+- **只取版本信息（不下载）**：只看最新哈希和说明，占带宽少。
+- **保存并下发**：手改说明、或换成自己的 CDN 直链后发布。
+- 下方列表是已发布的版本，最新的排最前。
+
+## 产物命名约定（必须遵守）
+
+插件靠文件名识别构建：
 
 ```
 XBONE-<7位提交哈希>-<平台>-<架构>.<扩展名>
@@ -45,29 +71,12 @@ XBONE-<7位提交哈希>-<平台>-<架构>.<扩展名>
     XBONE-be4aab9-macos-arm64.dmg
 ```
 
-平台取值：`android` / `windows` / `macos` / `linux` / `router`。
-架构取值：`amd64` / `arm64` / `arm` / `armv7` / `arm64-v8a` 等，客户端会先用 `平台-架构` 精确匹配，匹配不到再退到 `平台`。
+平台：`android` / `windows` / `macos` / `linux` / `router`。
+扩展名：`apk` / `exe` / `zip` / `deb` / `rpm` / `AppImage` / `dmg` / `ipk`。
 
-## 后台在线发布（像萤讯后台那样）
+## 常见问题
 
-1. 插件配置里填一个 `admin_token`（随机字符串）。
-2. 打开 `https://你的域名/api/v1/xbone/update/admin?token=你填的token`：
-   - **版本哈希**：填 7 位提交短哈希（客户端显示的就是它）
-   - **更新说明**：一行一条，客户端会按行渲染成要点
-   - **各平台安装包地址**：留空会自动用 GitHub 上同名包，也可以填自己的 CDN 直链
-   - 「从 GitHub 拉取最新」：自动把最新构建的哈希、时间、说明、各平台地址填进表单
-   - 「把包缓到服务器」：立刻把 Release 里所有 XBONE 包下载到 `storage/app/xbone-updates`，之后客户端走 `mirror` 从你服务器下载
-3. 保存后清单缓存立刻失效，客户端下次检查就能拿到新版本。
-
-手填的版本优先级高于 GitHub 自动解析：发布记录存在 `storage/app/xbone-updates/admin_releases.json`，删掉该文件即回到全自动模式。
-
-## 客户端怎么用
-
-客户端拉 `/api/v1/xbone/update/manifest?os=android&arch=arm64&build=<当前哈希>&channel=stable`，
-对比 `latest.version`（哈希）与本地构建哈希；不同且 `published_at` 比本地构建时间新，就显示「发现新版本」。
-
-## 排错
-
-- 返回 `update source unavailable`：服务器访问不了 api.github.com，检查出网 / 配 `github_token`。
-- `history` 为空：仓库是私有仓库或 token 没权限。
-- 下载 404：Release 里没有符合命名约定的文件，先看 `assets` 字段里插件识别到了什么。
+- **检测报 `github http 403/429`**：没填 token 或额度用完，填 `github_token`。
+- **检测报 `curl failed`**：服务器出网被限制，填 `proxy_prefix`（如 `https://gh-proxy.com/`）。
+- **客户端一直显示旧版本**：清单缓存还在（最多 5 分钟），或客户端本地缓存了清单；重进「版本与更新」页会刷新。
+- **下载 502**：服务器还没缓存这个包且拉取失败，先在后台点一次「检测更新」。

@@ -1,8 +1,8 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.2.0",
-  "description": "XBONE 客户端在线更新：从 GitHub Releases 拉取版本清单并下发（版本号 = 提交短哈希）",
+  "version": "1.3.0",
+  "description": "XBONE 客户端在线更新：后台手动检测 GitHub → 自动拉包到你服务器 → 自动填哈希与说明；客户端只取本插件清单与包",
   "author": "XBONE",
   "require": {
     "xboard": ">=1.0.0"
@@ -26,23 +26,17 @@
       "label": "Release 标签",
       "description": "客户端安装包所在的 Release 标签，默认 latest"
     },
-    "download_mode": {
-      "type": "string",
-      "default": "redirect",
-      "label": "下载模式",
-      "description": "redirect=302 跳到 GitHub（不占带宽）；proxy=服务器实时中转（支持断点续传）；mirror=服务器先拉一份存本地，之后所有客户端都从服务器下"
-    },
     "proxy_prefix": {
       "type": "string",
       "default": "https://gh-proxy.com/",
       "label": "加速前缀",
-      "description": "redirect 模式下拼在 GitHub 地址前面的加速源，留空表示直连"
+      "description": "拉不动 GitHub 时用的加速前缀，留空直连（只在服务器端使用）"
     },
     "cache_ttl": {
       "type": "number",
       "default": 300,
       "label": "缓存秒数",
-      "description": "版本清单缓存时间，默认 300 秒"
+      "description": "清单缓存秒数（客户端问得太频繁时降低 GitHub 压力）"
     },
     "min_supported": {
       "type": "string",
@@ -67,6 +61,11 @@
       "default": "",
       "label": "后台发布 token",
       "description": "填一串随机字符，访问 /api/v1/xbone/update/admin?token=它 即可在线填哈希和更新说明"
+    },
+    "manual_check_only": {
+      "type": "switch",
+      "default": "1",
+      "description": "固定为手动：只有后台点「检测更新」才会去 GitHub 拉包，客户端访问不会触发"
     }
   }
 }

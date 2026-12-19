@@ -63,92 +63,29 @@ class UpdateController extends PluginController
             $this->sendFile($local, $name, $request);
             return response('', 500);
         }
-
-        $release = $this->fetchRelease();
+        // 后台还没手动点过「检测更新」时，服务端补拉一次（客户端依旧只访问本服务器）
+        try {
+            $release = $this->fetchRelease();
+        } catch (\Throwable $e) {
+            return response('update source unavailable', 502);
+        }
         $target = null;
-        $asset = null;
+        $size = 0;
         foreach (($release['assets'] ?? []) as $item) {
             if (($item['name'] ?? '') === $name) {
-                $asset = $item;
-                $target = $item['browser_download_url'] ?? null;
+                $target = (string) ($item['browser_download_url'] ?? '');
+                $size = (int) ($item['size'] ?? 0);
                 break;
             }
         }
-        if (!$target) {
+        if ($target === null || $target === '') {
             return response('asset not found', 404);
         }
-
-        $mode = (string) $this->getConfig('download_mode', 'redirect');
-        if ($mode === 'mirror') {
-            $this->mirror($name, $target, isset($asset) ? (int) ($asset['size'] ?? 0) : 0, $request);
-            return response('', 500);
+        if (!$this->cacheAsset($name, $target, $size)) {
+            return response('mirror failed', 502);
         }
-        if ($mode !== 'proxy') {
-            $prefix = (string) $this->getConfig('proxy_prefix', '');
-            $url = ($prefix !== '' ? rtrim($prefix, '/') . '/' : '') . $target;
-            return redirect()->away($url, 302, [
-                'Cache-Control' => 'no-store',
-            ]);
-        }
-
-        return $this->stream($target, $name, $request);
-    }
-
-    private function stream(string $url, string $name, Request $request)
-    {
-        $headers = [
-            'User-Agent: XBONE-Update-Plugin',
-            'Accept: application/octet-stream',
-        ];
-        $range = $request->header('Range');
-        if ($range) {
-            $headers[] = 'Range: ' . $range;
-        }
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
-            CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_TIMEOUT => 3600,
-            CURLOPT_HEADER => false,
-        ]);
-
-        $begin = false;
-        curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $line) use (&$begin, $name) {
-            $trim = trim($line);
-            if ($trim === '') {
-                if ($begin) {
-                    return strlen($line);
-                }
-                $begin = true;
-                $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) ?: 200;
-                http_response_code($code === 206 ? 206 : 200);
-                header('Content-Type: application/vnd.android.package-archive');
-                header('Content-Disposition: attachment; filename="' . $name . '"');
-                header('Accept-Ranges: bytes');
-                header('X-Accel-Buffering: no');
-                return strlen($line);
-            }
-            if (stripos($trim, 'content-length:') === 0 ||
-                stripos($trim, 'content-range:') === 0) {
-                header($trim);
-            }
-            return strlen($line);
-        });
-        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) {
-            echo $chunk;
-            @ob_flush();
-            flush();
-            return strlen($chunk);
-        });
-
-        while (ob_get_level() > 0) {
-            @ob_end_flush();
-        }
-        curl_exec($ch);
-        curl_close($ch);
-        exit;
+        $this->sendFile($local, $name, $request);
+        return response('', 500);
     }
 
     /**
@@ -215,6 +152,36 @@ class UpdateController extends PluginController
             exit;
         }
         $this->sendFile($file, $name, $request);
+    }
+
+    /** 把一个包缓存到本地，已存在且大小一致就跳过 */
+    private function cacheAsset(string $name, string $url, int $expectedSize): bool
+    {
+        $local = $this->mirrorDir() . '/' . $name;
+        if (is_file($local) && ($expectedSize <= 0 || filesize($local) === $expectedSize)) {
+            return true;
+        }
+        $lock = @fopen($local . '.lock', 'c');
+        if ($lock !== false && flock($lock, LOCK_EX)) {
+            try {
+                if (!is_file($local) ||
+                    ($expectedSize > 0 && filesize($local) !== $expectedSize)) {
+                    $tmp = $local . '.part';
+                    if ($this->downloadTo($url, $tmp)) {
+                        @rename($tmp, $local);
+                    } else {
+                        @unlink($tmp);
+                    }
+                }
+            } finally {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        } elseif ($lock !== false) {
+            fclose($lock);
+        }
+        return is_file($local) &&
+            ($expectedSize <= 0 || filesize($local) === $expectedSize);
     }
 
     private function downloadTo(string $url, string $dest): bool
@@ -524,9 +491,9 @@ class UpdateController extends PluginController
             . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
             . $inputs
             . '<div class="bar">'
-            . '<button class="primary" type="submit">保存并发布</button>'
-            . '<button class="ghost" type="button" onclick="sync()">从 GitHub 拉取最新</button>'
-            . '<button class="ghost" type="button" onclick="mirror()">把包缓到服务器</button>'
+            . '<button class="primary" type="submit">保存并下发</button>'
+            . '<button class="ghost" type="button" onclick="check()">检测更新（下载到服务器）</button>'
+            . '<button class="ghost" type="button" onclick="meta()">只取版本信息（不下载）</button>'
             . '</div>'
             . '<div class="tip" id="tip"></div>'
             . '</form>'
@@ -534,18 +501,24 @@ class UpdateController extends PluginController
             . '</div><script>'
             . 'const token=' . json_encode($token) . ';'
             . 'function tip(t){document.getElementById("tip").textContent=t}'
-            . 'async function sync(){tip("正在拉取 GitHub…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync?token="+encodeURIComponent(token));'
-            . 'const j=await r.json();const d=j.data||{};const l=d.latest||{};'
+            . 'function fill(l){if(!l)return;'
             . 'if(l.version){document.querySelector("[name=version]").value=l.version;'
             . 'document.querySelector("[name=published_at]").value=l.published_at||"";'
             . 'document.querySelector("[name=notes]").value=l.notes||"";}'
-            . 'const files=(l.downloads||{});for(const k in files){const el=document.querySelector("[name=\'files["+k+"]\']");'
-            . 'if(el&&!el.value){el.value=files[k];}}'
-            . 'tip("已填入最新构建 "+(l.version||""));}catch(e){tip("拉取失败: "+e)}}'
-            . 'async function mirror(){tip("正在下载到服务器…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/mirror?token="+encodeURIComponent(token),{method:"POST"});'
-            . 'const j=await r.json();tip("完成: "+JSON.stringify(j.data||j));}catch(e){tip("失败: "+e)}}'
+            . 'const files=(l.downloads||{});for(const k in files){'
+            . 'const el=document.querySelector("[name=\'files["+k+"]\']");if(el){el.value=files[k];}}}'
+            . 'async function meta(){tip("正在检测 GitHub…");'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync?token="+encodeURIComponent(token));'
+            . 'const j=await r.json();const d=j.data||{};fill(d.latest);'
+            . 'tip("检测到最新构建 "+((d.latest&&d.latest.version)||"（无）"));}catch(e){tip("检测失败: "+e)}}'
+            . 'async function check(){tip("正在检测并下载包到服务器，大文件可能要一两分钟…");'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/check?token="+encodeURIComponent(token),{method:"POST"});'
+            . 'const j=await r.json();const d=j.data||{};'
+            . 'if(j.code!==200){tip("检测失败: "+(j.message||""));return}'
+            . 'fill({version:d.build,published_at:d.published_at,notes:d.notes,downloads:d.files});'
+            . 'tip("已检测到 "+d.build+"，服务器已缓存 "+((d.mirrored||[]).length)+" 个包"'
+            . '+(((d.failed||[]).length)?"，失败: "+d.failed.join(", "):"")+"\\n目录: "+(d.dir||""));'
+            . '}catch(e){tip("检测失败: "+e)}}'
             . '</script></body></html>';
 
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
@@ -611,6 +584,116 @@ class UpdateController extends PluginController
             return response()->json(['code' => 200, 'data' => $data]);
         } catch (\Throwable $e) {
             return response()->json(['code' => 500, 'message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * 后台「检测更新」：手动点一下才执行
+     * 1. 拉 GitHub 最新 Release，取出最新构建（文件名里的哈希）
+     * 2. 把该构建的包下载到本服务器
+     * 3. 自动写一条发布记录（哈希 + 更新说明 + 本地下载地址）
+     */
+    public function adminCheck(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response()->json(['code' => 403, 'message' => 'forbidden', 'data' => null]);
+        }
+        try {
+            Cache::forget(self::CACHE_KEY);
+            $release = $this->fetchRelease();
+            $build = '';
+            $files = [];
+            $mirrored = [];
+            $failed = [];
+            foreach (($release['assets'] ?? []) as $asset) {
+                $name = (string) ($asset['name'] ?? '');
+                if (!preg_match(
+                    '/^XBONE-([0-9a-fA-F]{7,40})-([a-z0-9]+)-([A-Za-z0-9._-]+?)\.'
+                    . '(apk|exe|zip|deb|rpm|AppImage|dmg|ipk)$/',
+                    $name,
+                    $m
+                )) {
+                    continue;
+                }
+                $hash = strtolower($m[1]);
+                if ($build === '') {
+                    $build = $hash;
+                }
+                if ($hash !== $build) {
+                    continue;
+                }
+                $url = (string) ($asset['browser_download_url'] ?? '');
+                if ($url === '') {
+                    continue;
+                }
+                if ($this->cacheAsset($name, $url, (int) ($asset['size'] ?? 0))) {
+                    $mirrored[] = $name;
+                } else {
+                    $failed[] = $name;
+                }
+                $files[strtolower($m[2]) . '-' . strtolower($m[3])] =
+                    url('/api/v1/xbone/update/download/' . rawurlencode($name));
+            }
+            if ($build === '') {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Release 里没有形如 XBONE-<hash>-<os>-<arch> 的包',
+                    'data' => null,
+                ]);
+            }
+
+            $notes = '';
+            foreach ($this->safeCommits() as $item) {
+                $sha = strtolower(substr((string) ($item['sha'] ?? ''), 0, 7));
+                if ($sha === $build) {
+                    $notes = trim(explode("\n", (string) ($item['commit']['message'] ?? ''))[0]);
+                    break;
+                }
+            }
+            if ($notes === '') {
+                $notes = trim((string) ($release['body'] ?? ''));
+            }
+            $publishedAt = (string) ($release['published_at'] ?? '');
+            if ($publishedAt === '') {
+                $publishedAt = gmdate('c');
+            }
+
+            $kept = [];
+            foreach ($this->loadAdminReleases() as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if ((string) ($item['version'] ?? '') === $build) {
+                    if (empty($files) && !empty($item['files'])) {
+                        $files = $item['files'];
+                    }
+                    continue;
+                }
+                $kept[] = $item;
+            }
+            array_unshift($kept, [
+                'version' => $build,
+                'published_at' => $publishedAt,
+                'notes' => $notes,
+                'files' => $files,
+            ]);
+            $this->saveAdminReleases(array_slice($kept, 0, 50));
+            Cache::forget(self::CACHE_KEY);
+
+            return response()->json([
+                'code' => 200,
+                'data' => [
+                    'build' => $build,
+                    'notes' => $notes,
+                    'published_at' => $publishedAt,
+                    'files' => $files,
+                    'mirrored' => $mirrored,
+                    'failed' => $failed,
+                    'dir' => $this->mirrorDir(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['code' => 500, 'message' => $e->getMessage(), 'data' => null]);
         }
     }
 
