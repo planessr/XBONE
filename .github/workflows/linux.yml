@@ -32,6 +32,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
+          # arm64 runner 需要显式指定 SDK 架构，否则 action 无法解析版本
+          architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
           cache: true
       - name: Install Linux system deps
         shell: bash
