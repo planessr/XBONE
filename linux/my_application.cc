@@ -28,15 +28,7 @@ static void my_application_activate(GApplication* application) {
   // If running on Wayland assume the header bar will work (may need changing
   // if future cases occur).
   gboolean use_header_bar = TRUE;
-#ifdef GDK_WINDOWING_X11
-  GdkScreen* screen = gtk_window_get_screen(window);
-  if (GDK_IS_X11_SCREEN(screen)) {
-    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
-    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
-      use_header_bar = FALSE;
-    }
-  }
-#endif
+
   // 统一深色标题栏（与客户端深藏青配色一致）
   GtkCssProvider* css_provider = gtk_css_provider_new();
   gtk_css_provider_load_from_data(css_provider,
@@ -48,6 +40,8 @@ static void my_application_activate(GApplication* application) {
       "  box-shadow: none;"
       "}"
       "headerbar .title { color: #E8ECF8; font-weight: 600; }"
+      "decoration { background-color: #0B1130; box-shadow: none; }"
+      "headerbar:backdrop { background-color: #0B1130; color: #E8ECF8; }"
       "window { background-color: #080D20; }",
       -1, nullptr);
   gtk_style_context_add_provider_for_screen(
