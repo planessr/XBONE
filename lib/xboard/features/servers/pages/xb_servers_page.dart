@@ -62,7 +62,10 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
     setState(() => _testing = true);
     try {
       final result = await ref.read(latencyServiceProvider).testNodes(nodes);
-      if (mounted) setState(() => _tested.addAll(result));
+      if (mounted) {
+        setState(() => _tested.addAll(result));
+        _syncGroupDelays();
+      }
     } finally {
       if (mounted) setState(() => _testing = false);
     }
@@ -74,7 +77,10 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
     setState(() => _testingNames.add(proxy.name));
     try {
       final result = await ref.read(latencyServiceProvider).testNodes([proxy]);
-      if (mounted) setState(() => _tested.addAll(result));
+      if (mounted) {
+        setState(() => _tested.addAll(result));
+        _syncGroupDelays();
+      }
     } finally {
       if (mounted) setState(() => _testingNames.remove(proxy.name));
     }
@@ -83,6 +89,45 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
   Future<void> _refresh() async {
     await ref.read(xboardUserProvider.notifier).refreshSubscriptionInfo();
     await globalState.appController.updateGroups();
+  }
+
+  /// 分组自身的延迟写回全局延迟表。
+  /// 首页「服务器」卡显示的是分组名（如「自动选择」），此前只写回了节点名，
+  /// 所以首页一直停在旧值。这里按「分组当前选中的节点 → 该组最快节点」推出分组延迟。
+  void _syncGroupDelays() {
+    final groups = ref.read(currentGroupsStateProvider).value;
+    if (groups == null || groups.isEmpty) return;
+    final url = ref.read(appSettingProvider).testUrl;
+
+    int? lookup(String name, int depth) {
+      if (depth > 6) return null;
+      final group = groups.getGroup(name);
+      if (group == null) return _tested[name];
+      final now = group.now;
+      if (now != null && now.isNotEmpty) {
+        final d = lookup(now, depth + 1);
+        if (d != null && d > 0) return d;
+      }
+      int? min;
+      for (final proxy in group.all) {
+        final d = lookup(proxy.name, depth + 1);
+        if (d != null && d > 0 && (min == null || d < min)) {
+          min = d;
+        }
+      }
+      return min;
+    }
+
+    final delays = <Delay>[];
+    for (final group in groups) {
+      final d = lookup(group.name, 0);
+      if (d == null) continue;
+      delays.add(Delay(name: group.name, url: url, value: d));
+    }
+    if (delays.isEmpty) return;
+    try {
+      globalState.appController.setDelays(delays);
+    } catch (_) {}
   }
 
   void _selectNode(Group group, Proxy proxy) {

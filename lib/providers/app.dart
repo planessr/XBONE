@@ -360,6 +360,21 @@ class DelayDataSource extends _$DelayDataSource with AutoDisposeNotifierMixin {
     );
   }
 
+  /// 批量写入：一次重建整张表，避免逐条 setDelay 触发多次重绘
+  setDelays(Iterable<Delay> delays) {
+    final DelayMap newDelayMap = Map.from(state);
+    var changed = false;
+    for (final delay in delays) {
+      if (newDelayMap[delay.url]?[delay.name] == delay.value) continue;
+      newDelayMap[delay.url] ??= {};
+      newDelayMap[delay.url]![delay.name] = delay.value;
+      changed = true;
+    }
+    if (changed) {
+      state = newDelayMap;
+    }
+  }
+
   setDelay(Delay delay) {
     if (state[delay.url]?[delay.name] != delay.value) {
       final DelayMap newDelayMap = Map.from(state);
