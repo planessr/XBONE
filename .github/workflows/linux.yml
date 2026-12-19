@@ -1,4 +1,4 @@
-name: Linux (amd64 + arm64)
+name: Linux (amd64)
 on:
   workflow_dispatch:
 env:
@@ -18,11 +18,8 @@ jobs:
             runner: ubuntu-latest
             fver: 'any'
             farch: x64
-          # 软路由 / ARM 设备用 arm64；用 GitHub 原生 arm64 runner，原生编译最稳
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-            fver: '3.32.8'
-            farch: arm64
+          # 说明：Flutter 官方未发布 Linux arm64 引擎，桌面端无法出 arm64；
+          # ARM 软路由/ARM 设备请用 router-panel（Go，amd64/arm64/armv7 + ipk）。
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
