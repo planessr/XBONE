@@ -2,8 +2,9 @@
 
 namespace Plugin\XboneUpdate\Controllers;
 
-use App\Http\Controllers\PluginController;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 
 /**
  * XBONE 客户端在线更新
@@ -12,8 +13,78 @@ use Illuminate\Http\Request;
  * 清单来源：GitHub Release 的产物文件名 XBONE-<hash>-<os>-<arch>.<ext>
  * 历史来源：仓库提交记录（每一条提交即一次构建）
  */
-class UpdateController extends PluginController
+class UpdateController extends Controller
 {
+
+    /** 插件配置缓存（本请求内） */
+    private static array $cfgCache = [];
+
+    private function getConfig(string $key, $default = null)
+    {
+        if (self::$cfgCache === []) {
+            self::$cfgCache = $this->loadPluginConfig();
+        }
+        $value = self::$cfgCache[$key] ?? null;
+        if ($value === null || $value === '') {
+            $env = getenv('XBONE_' . strtoupper($key));
+            if ($env !== false && $env !== '') {
+                $value = $env;
+            }
+        }
+        if ($value === null || $value === '') {
+            $file = base_path('plugins/XboneUpdate/config.json');
+            if (!is_file($file)) {
+                $file = __DIR__ . '/../config.json';
+            }
+            if (is_file($file)) {
+                $json = json_decode((string) @file_get_contents($file), true);
+                $defaults = is_array($json) ? ($json['config'] ?? []) : [];
+                if (isset($defaults[$key]['default'])) {
+                    $value = $defaults[$key]['default'];
+                }
+            }
+        }
+        return ($value === null || $value === '') ? $default : $value;
+    }
+
+    /** 从面板插件表里读用户填的配置 */
+    private function loadPluginConfig(): array
+    {
+        $out = [];
+        foreach (['XboneUpdate', 'xbone_update', 'xbone-update'] as $code) {
+            try {
+                $row = DB::table('plugins')->where('code', $code)->first();
+            } catch (\Throwable $e) {
+                return $out;
+            }
+            if ($row === null) {
+                continue;
+            }
+            $raw = $row->config ?? null;
+            if (is_string($raw) && $raw !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    /** @var array<string, mixed> $decoded */
+                    $out = $decoded;
+                }
+            } elseif (is_array($raw)) {
+                $out = $raw;
+            }
+            break;
+        }
+        return $out;
+    }
+
+    private function success($data, string $message = 'ok')
+    {
+        return response()->json(['code' => 200, 'message' => $message, 'data' => $data]);
+    }
+
+    private function fail(string $message, int $code = 500)
+    {
+        return response()->json(['code' => $code, 'message' => $message, 'data' => null]);
+    }
+
     private const CACHE_KEY = 'xbone_update_manifest_v1';
     private const BACKUP_KEY = 'xbone_update_manifest_backup_v1';
 
@@ -1062,12 +1133,4 @@ class UpdateController extends PluginController
         return $decoded;
     }
 
-    private function fail(string $message)
-    {
-        $payload = ['message' => $message];
-        if (method_exists($this, 'error')) {
-            return $this->error($message);
-        }
-        return response()->json(['code' => 500, 'message' => $message, 'data' => null], 200);
-    }
 }
