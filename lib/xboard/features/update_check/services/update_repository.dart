@@ -207,9 +207,14 @@ class UpdateRepository {
         if (e != null) history.add(e);
       }
     }
-    String? url = downloads['$_os-$_arch'] ??
-        downloads['$_os'] ??
-        (downloads.isNotEmpty ? downloads.values.first : null);
+    String? url = downloads['$_os-$_arch'];
+    // 后端命名可能是 arm64-v8a / amd64-setup 之类，按前缀兜底
+    url ??= downloads.entries
+        .where((e) => e.key.startsWith('$_os-'))
+        .map((e) => e.value)
+        .firstOrNull;
+    url ??= downloads['$_os'];
+    url ??= downloads.isNotEmpty ? downloads.values.first : null;
     url ??= data['download_url']?.toString();
     return UpdateManifest(
       currentVersion: version,
