@@ -419,9 +419,38 @@ class UpdateController extends Controller
         return $base;
     }
 
+
+    /** 口令来源：服务器文件 > 插件配置 > 环境变量；可在页面上自己设一次，不依赖面板配置 */
+    private function adminToken(): string
+    {
+        $file = $this->mirrorDir() . '/.admin_token';
+        if (is_file($file)) {
+            $val = trim((string) @file_get_contents($file));
+            if ($val !== '') {
+                return $val;
+            }
+        }
+        $cfg = trim((string) $this->getConfig('admin_token', ''));
+        if ($cfg !== '') {
+            return $cfg;
+        }
+        $env = getenv('XBONE_ADMIN_TOKEN');
+        return $env !== false ? trim($env) : '';
+    }
+
+    private function setAdminToken(string $token): bool
+    {
+        $file = $this->mirrorDir() . '/.admin_token';
+        if (@file_put_contents($file, $token . "\n", LOCK_EX) === false) {
+            return false;
+        }
+        @chmod($file, 0600);
+        return true;
+    }
+
     private function adminAuthorized(Request $request): bool
     {
-        $token = trim((string) $this->getConfig('admin_token', ''));
+        $token = $this->adminToken();
         if ($token === '') {
             // 没设口令时只认面板里已登录的管理员，避免裸奔
             return $this->panelAdmin();
@@ -482,10 +511,31 @@ class UpdateController extends Controller
     /** 用口令登录一次，之后靠 cookie 免输 */
     public function adminLogin(Request $request)
     {
-        $token = trim((string) $this->getConfig('admin_token', ''));
+        $token = $this->adminToken();
         $given = trim((string) $request->input('token', ''));
+        // 还没有口令时，这个表单用于「设置口令」
+        if ($token === '') {
+            if (strlen($given) < 8) {
+                return redirect($this->basePath() . '/admin?e=2');
+            }
+            if (!$this->setAdminToken($given)) {
+                return redirect($this->basePath() . '/admin?e=3');
+            }
+            $cookie = cookie(
+                'xbone_admin',
+                $this->adminCookieValue($given),
+                60 * 24 * 30,
+                '/',
+                null,
+                $request->isSecure(),
+                true,
+                false,
+                'lax'
+            );
+            return redirect($this->basePath() . '/admin')->withCookie($cookie);
+        }
         if ($token === '' || $given === '' || !hash_equals($token, $given)) {
-            return redirect('/api/v1/xbone/update/admin?e=1');
+            return redirect($this->basePath() . '/admin?e=1');
         }
         $cookie = cookie(
             'xbone_admin',
@@ -498,14 +548,17 @@ class UpdateController extends Controller
             false,
             'lax'
         );
-        return redirect('/api/v1/xbone/update/admin')->withCookie($cookie);
+        return redirect($this->basePath() . '/admin')->withCookie($cookie);
     }
 
     /** 后台页面：填哈希 + 更新说明 + 各平台包地址 */
     public function admin(Request $request)
     {
         if (!$this->adminAuthorized($request)) {
-            return $this->renderLogin((string) $request->query('e', '') === '1');
+            return $this->renderLogin(
+                (string) $request->query('e', ''),
+                $this->adminToken() === ''
+            );
         }
         $token = (string) $request->query('token', '');
         $q = $token !== '' ? '?token=' . rawurlencode($token) : '';
@@ -613,31 +666,43 @@ class UpdateController extends Controller
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
     }
 
-    /** 首次进入时的口令输入页 */
-    private function renderLogin(bool $wrong)
+    /** 口令页：没有口令时用来设置，有口令时用来登录 */
+    private function renderLogin(string $error = '', bool $setup = false)
     {
-        $msg = $wrong ? '口令不对，再试一次' : '第一次进入需要输入一次口令，之后这台设备会记住';
+        $errors = [
+            '1' => '口令不对，再试一次',
+            '2' => '口令至少 8 位',
+            '3' => '写入失败：storage 目录没有写权限',
+        ];
+        $errText = $errors[$error] ?? '';
+        $title = $setup ? '设置进入口令' : '输入口令';
+        $sub = $setup
+            ? '这个页面还没有口令。设一个（至少 8 位），以后就用它进入。'
+            : '输入发布页口令，这台设备会记住 30 天';
+        $placeholder = $setup ? '设一个至少 8 位的口令' : '你的发布页口令';
+        $button = $setup ? '设置并进入' : '进入发布页';
+
         $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>XBONE 更新发布</title><style>'
             . 'body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
-            . 'background:#080D20;color:#E8ECF8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+            . 'background:#080D20;color:#E8ECF8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif}'
             . '.box{width:min(380px,88vw);background:#1A1F36;border:1px solid rgba(255,255,255,.07);'
             . 'border-radius:18px;padding:24px}'
-            . 'h1{font-size:18px;margin:0 0 6px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:18px}'
+            . 'h1{font-size:18px;margin:0 0 6px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:16px}'
             . 'input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.04);'
             . 'border:1px solid rgba(255,255,255,.08);border-radius:10px;color:#E8ECF8;'
-            . 'padding:11px 12px;font:13px/1.5 inherit;outline:none;margin-bottom:12px}'
+            . 'padding:11px 12px;font:14px/1.5 inherit;outline:none;margin-bottom:12px}'
             . 'button{width:100%;cursor:pointer;border:0;border-radius:10px;padding:11px;font-size:13px;'
             . 'font-weight:600;background:linear-gradient(90deg,#596DEB,#4A3FC8);color:#fff}'
             . '.err{color:#FF9B9B;font-size:12px;margin-bottom:10px}'
             . '</style></head><body><div class="box">'
             . '<h1>XBONE 更新发布</h1>'
-            . '<div class="sub">' . htmlspecialchars($msg, ENT_QUOTES) . '</div>'
-            . ($wrong ? '<div class="err">口令不正确</div>' : '')
-            . '<form method="post" action="/api/v1/xbone/update/admin/login">'
-            . '<input name="token" type="password" placeholder="插件配置里的 admin_token" autofocus>'
-            . '<button type="submit">进入发布页</button>'
+            . '<div class="sub">' . htmlspecialchars($sub, ENT_QUOTES) . '</div>'
+            . ($errText !== '' ? '<div class="err">' . htmlspecialchars($errText, ENT_QUOTES) . '</div>' : '')
+            . '<form method="post" action="' . htmlspecialchars($this->basePath() . '/admin/login', ENT_QUOTES) . '">'
+            . '<input name="token" type="password" placeholder="' . htmlspecialchars($placeholder, ENT_QUOTES) . '" autofocus>'
+            . '<button type="submit">' . htmlspecialchars($button, ENT_QUOTES) . '</button>'
             . '</form></div></body></html>';
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
     }
@@ -688,7 +753,7 @@ class UpdateController extends Controller
             return response('保存失败，检查 storage 目录权限', 500);
         }
         $token = (string) $request->query('token', '');
-        $back = '/api/v1/xbone/update/admin';
+        $back = $this->basePath() . '/admin';
         if ($token !== '') {
             $back .= '?token=' . rawurlencode($token);
         }

@@ -20,6 +20,13 @@ class Plugin extends AbstractPlugin
 
         // 备用路由组：不经过插件那套路由中间件，直接挂到 api 组上。
         // 面板插件路由如果因为中间件（在线校验、授权检查）卡住，这里不受影响。
+        Route::get('/api/v1/xbone-u', function () {
+            return redirect('/api/v1/xbone-u/admin');
+        });
+        Route::get('/api/v1/xbone/update', function () {
+            return redirect('/api/v1/xbone/update/admin');
+        });
+
         Route::group(['prefix' => 'api/v1/xbone-u'], function () {
             Route::get('/ping', [PingController::class, 'index']);
             Route::get('/manifest', [UpdateController::class, 'manifest']);

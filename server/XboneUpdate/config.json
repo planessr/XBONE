@@ -1,8 +1,8 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.4.1",
-  "description": "XBONE 在线更新 v1.4.1：控制器不再继承插件基类（基类导致 30 秒卡死），自带配置读取；入口 /api/v1/xbone-u 或 /api/v1/xbone/update",
+  "version": "1.4.2",
+  "description": "XBONE 在线更新 v1.4.2｜发布页：/api/v1/xbone-u/admin （第一次打开自己设口令）",
   "author": "XBONE",
   "require": {
     "xboard": ">=1.0.0"
