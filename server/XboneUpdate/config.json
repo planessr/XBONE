@@ -1,0 +1,60 @@
+{
+  "name": "XBONE Update",
+  "code": "xbone_update",
+  "version": "1.0.0",
+  "description": "XBONE 客户端在线更新：从 GitHub Releases 拉取版本清单并下发（版本号 = 提交短哈希）",
+  "author": "XBONE",
+  "require": {
+    "xboard": ">=1.0.0"
+  },
+  "config": {
+    "repo": {
+      "type": "string",
+      "default": "planessr/XBONE",
+      "label": "GitHub 仓库",
+      "description": "格式 owner/repo，插件从这里拉取 Release 与提交历史"
+    },
+    "github_token": {
+      "type": "string",
+      "default": "",
+      "label": "GitHub Token",
+      "description": "可选。填了可把 API 限额从 60 次/小时提到 5000 次/小时"
+    },
+    "release_tag": {
+      "type": "string",
+      "default": "latest",
+      "label": "Release 标签",
+      "description": "客户端安装包所在的 Release 标签，默认 latest"
+    },
+    "download_mode": {
+      "type": "string",
+      "default": "redirect",
+      "label": "下载模式",
+      "description": "redirect=302 跳到 GitHub（不占带宽）；proxy=服务器中转（支持断点续传）"
+    },
+    "proxy_prefix": {
+      "type": "string",
+      "default": "https://gh-proxy.com/",
+      "label": "加速前缀",
+      "description": "redirect 模式下拼在 GitHub 地址前面的加速源，留空表示直连"
+    },
+    "cache_ttl": {
+      "type": "number",
+      "default": 300,
+      "label": "缓存秒数",
+      "description": "版本清单缓存时间，默认 300 秒"
+    },
+    "min_supported": {
+      "type": "string",
+      "default": "",
+      "label": "强制更新阈值",
+      "description": "留空不强制。填某个构建哈希后，低于它的版本会被标记为必须更新"
+    },
+    "notes_map": {
+      "type": "json",
+      "default": {},
+      "label": "版本说明覆盖",
+      "description": "可选。形如 {\"be4aab9\":\"本次更新内容\"}，用于覆盖提交信息"
+    }
+  }
+}

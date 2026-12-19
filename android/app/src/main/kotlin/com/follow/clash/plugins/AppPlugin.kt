@@ -216,9 +216,71 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(true)
             }
 
+            "canInstallPackages" -> {
+                result.success(canInstallPackages())
+            }
+
+            "installApk" -> {
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.success(false)
+                } else {
+                    result.success(installApk(path))
+                }
+            }
+
+            "openInstallPermissionSettings" -> {
+                openInstallPermissionSettings()
+                result.success(true)
+            }
+
             else -> {
                 result.notImplemented()
             }
+        }
+    }
+
+    private fun canInstallPackages(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return true
+        }
+        return FlClashApplication.getAppContext().packageManager.canRequestPackageInstalls()
+    }
+
+    private fun installApk(path: String): Boolean {
+        return try {
+            val context = FlClashApplication.getAppContext()
+            val file = File(path)
+            if (!file.exists()) return false
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileProvider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun openInstallPermissionSettings() {
+        try {
+            val context = FlClashApplication.getAppContext()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:${context.packageName}")
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
+        } catch (_: Exception) {
         }
     }
 

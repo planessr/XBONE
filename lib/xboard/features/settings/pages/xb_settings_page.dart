@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/xboard/features/update_check/providers/update_check_provider.dart';
+import 'package:fl_clash/xboard/core/build_info.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
@@ -204,13 +205,9 @@ class XbSettingsPage extends ConsumerWidget {
                         icon: Icons.system_update_rounded,
                         colorA: const Color(0xFF2DD4BF),
                         colorB: const Color(0xFF0D9488),
-                        title: context.xb('检查更新', 'Check for Updates'),
-                        subtitle: 'v2.6.1',
-                        onTap: () async {
-                          await ref
-                              .read(updateCheckProvider.notifier)
-                              .refresh();
-                        },
+                        title: context.xb('版本与更新', 'Version & Updates'),
+                        subtitle: XbBuild.label('v2.6.1'),
+                        onTap: () => context.push('/update'),
                       ),
                       _divider(),
                       XbRow(
@@ -218,7 +215,7 @@ class XbSettingsPage extends ConsumerWidget {
                         colorA: const Color(0xFF94A3B8),
                         colorB: const Color(0xFF475569),
                         title: context.xb('关于 XBONE', 'About XBONE'),
-                        subtitle: 'v2.6.1 · wk.xbone.fyi',
+                        subtitle: '${XbBuild.label('v2.6.1')} · wk.xbone.fyi',
                         onTap: () => _showAbout(context),
                       ),
                     ],
@@ -294,8 +291,8 @@ class XbSettingsPage extends ConsumerWidget {
             Text('XBONE', style: TextStyle(fontSize: 16, color: XbColors.text)),
         content: Text(
           dialogContext.xb(
-            '版本 v2.6.1\n官网：wk.xbone.fyi\n节点与订阅由 subscriberaddress.xbone.fyi 下发',
-            'Version v2.6.1\nWebsite: wk.xbone.fyi\nNodes & subscription served by subscriberaddress.xbone.fyi',
+            '版本 ${XbBuild.label('v2.6.1')}\n官网：wk.xbone.fyi\n节点与订阅由 subscriberaddress.xbone.fyi 下发',
+            'Version ${XbBuild.label('v2.6.1')}\nWebsite: wk.xbone.fyi\nNodes & subscription served by subscriberaddress.xbone.fyi',
           ),
           style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
         ),

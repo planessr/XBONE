@@ -23,6 +23,7 @@ import 'package:fl_clash/xboard/features/settings/pages/xb_lan_sharing_page.dart
 import 'package:fl_clash/xboard/features/settings/pages/xb_routing_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_feedback_page.dart';
 import 'package:fl_clash/xboard/features/settings/pages/xb_connection_mode_page.dart';
+import 'package:fl_clash/xboard/features/update_check/pages/xb_update_page.dart';
 import 'package:fl_clash/xboard/features/help/pages/knowledge_detail_page.dart';
 import 'package:fl_clash/xboard/features/help/providers/knowledge_provider.dart';
 import 'package:fl_clash/xboard/features/auth/pages/login_page.dart';
@@ -229,6 +230,15 @@ final List<RouteBase> routes = [
     name: 'settings',
     pageBuilder: (context, state) => const MaterialPage(
       child: XbSettingsPage(),
+    ),
+  ),
+
+  // 版本与更新页面
+  GoRoute(
+    path: '/update',
+    name: 'update',
+    pageBuilder: (context, state) => const MaterialPage(
+      child: XbUpdatePage(),
     ),
   ),
 
