@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.6';
+    public const VERSION = '1.5.7';
 
 
     /** 插件配置缓存（本请求内） */
@@ -207,6 +207,24 @@ class UpdateController extends Controller
         );
     }
 
+
+    /**
+     * 版本探针：重复刷新可以判断后端是不是多实例、代码版本是否一致。
+     */
+    public function ver()
+    {
+        return response()->json([
+            'ok' => true,
+            'version' => self::VERSION,
+            'host' => gethostname() ?: '',
+            'pid' => getmypid(),
+            'php' => PHP_VERSION,
+            'sapi' => PHP_SAPI,
+            'opcache' => function_exists('opcache_get_status') ? (bool) @opcache_get_status(false) : false,
+            'file_mtime' => date('c', (int) @filemtime(__FILE__)),
+            'time' => date('c'),
+        ]);
+    }
 
     // ------------------------------------------------------------------
     // 文件缓存（不依赖 Redis）

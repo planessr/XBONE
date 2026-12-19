@@ -36,6 +36,7 @@ class Plugin extends AbstractPlugin
         Route::get('/APP/history', [UpdateController::class, 'history']);
         Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
         Route::get('/APP/ping', [PingController::class, 'index']);
+        Route::get('/APP/ver', [UpdateController::class, 'ver']);
         Route::get('/APP/{key}', [UpdateController::class, 'adminKey'])
             ->where('key', '[A-Za-z0-9_-]{4,64}');
 
@@ -51,12 +52,14 @@ class Plugin extends AbstractPlugin
         Route::get('/app/history', [UpdateController::class, 'history']);
         Route::get('/app/download/{name}', [UpdateController::class, 'download']);
         Route::get('/app/ping', [PingController::class, 'index']);
+        Route::get('/app/ver', [UpdateController::class, 'ver']);
         Route::get('/app/{key}', [UpdateController::class, 'adminKey'])
             ->where('key', '[A-Za-z0-9_-]{4,64}');
 
         // 备用入口：面板插件路由或 /APP 出问题时可切到这套
         Route::group(['prefix' => 'api/v1/xbone-u'], function () {
             Route::get('/ping', [PingController::class, 'index']);
+            Route::get('/ver', [UpdateController::class, 'ver']);
             Route::get('/manifest', [UpdateController::class, 'manifest']);
             Route::get('/history', [UpdateController::class, 'history']);
             Route::get('/download/{name}', [UpdateController::class, 'download']);
