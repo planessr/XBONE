@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.11';
+    public const VERSION = '1.5.12';
 
 
     /** 插件配置缓存（本请求内） */
@@ -224,6 +224,37 @@ class UpdateController extends Controller
             'file_mtime' => date('c', (int) @filemtime(__FILE__)),
             'time' => date('c'),
         ]);
+    }
+
+    // ------------------------------------------------------------------
+    // 时间：库里一律存 UTC，页面上一律显示北京时间
+    // ------------------------------------------------------------------
+
+    private const TZ = 'Asia/Shanghai';
+
+    private function toLocalInput(string $iso): string
+    {
+        $ts = strtotime($iso);
+        if ($ts === false) {
+            return '';
+        }
+        $dt = new \DateTime('@' . $ts);
+        $dt->setTimezone(new \DateTimeZone(self::TZ));
+        return $dt->format('Y-m-d H:i');
+    }
+
+    private function fromLocalInput(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return gmdate('c');
+        }
+        $dt = date_create($value, new \DateTimeZone(self::TZ));
+        if ($dt === false) {
+            return gmdate('c');
+        }
+        $dt->setTimezone(new \DateTimeZone('UTC'));
+        return $dt->format('c');
     }
 
     // ------------------------------------------------------------------
@@ -839,7 +870,7 @@ class UpdateController extends Controller
         $version = htmlspecialchars((string) ($latest['version'] ?? ''), ENT_QUOTES);
         $notes = htmlspecialchars((string) ($latest['notes'] ?? ''), ENT_QUOTES);
         $published = htmlspecialchars(
-            (string) ($latest['published_at'] ?? gmdate('c')),
+            $this->toLocalInput((string) ($latest['published_at'] ?? gmdate('c'))),
             ENT_QUOTES
         );
 
@@ -895,8 +926,8 @@ class UpdateController extends Controller
             . '<h2>发布一个版本</h2>'
             . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
             . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
-            . '<label class="field"><span>发布时间（UTC，留空=现在）</span>'
-            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-19T14:00:00Z"'
+            . '<label class="field"><span>发布时间（北京时间，留空=现在）</span>'
+            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-20 03:06"'
             . ' oninput="pubLocal()"></label>'
             . '<div class="tip" id="publocal"></div>'
             . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
@@ -930,10 +961,12 @@ class UpdateController extends Controller
             . 'localize();'
             . 'function pubLocal(){const el=document.querySelector("[name=published_at]");'
             . 'const t=document.getElementById("publocal");if(!el||!t)return;'
-            . 'const d=new Date((el.value||"").trim());'
+            . 'const raw=(el.value||"").trim().replace(" ","T");'
+            . 'const d=new Date(raw);'
             . 'if(isNaN(d.getTime())){t.textContent="";return}'
-            . 't.textContent="本地时间："+d.toLocaleString("zh-CN",{hour12:false,year:"numeric",month:"2-digit",'
-            . 'day:"2-digit",hour:"2-digit",minute:"2-digit"});}'
+            . 'const p=function(n){return (n<10?"0":"")+n};'
+            . 't.textContent="存库换算成 UTC："+d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate())'
+            . '+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());}'
             . 'pubLocal();'
             . 'function setProg(p,msg){const box=document.getElementById("prog");'
             . 'box.classList.add("on");'
@@ -1049,10 +1082,7 @@ class UpdateController extends Controller
             return response('version required', 422);
         }
         $notes = (string) $request->input('notes', '');
-        $published = trim((string) $request->input('published_at', ''));
-        if ($published === '') {
-            $published = gmdate('c');
-        }
+        $published = $this->fromLocalInput((string) $request->input('published_at', ''));
         $files = [];
         $rawFiles = $request->input('files', []);
         if (is_array($rawFiles)) {
