@@ -533,6 +533,20 @@ class UpdateController extends PluginController
             Cache::forget(self::CACHE_KEY);
             $release = $this->fetchRelease();
             $build = '';
+            $latestTs = 0;
+            foreach (($release['assets'] ?? []) as $asset) {
+                $name = (string) ($asset['name'] ?? '');
+                if (!preg_match('/^XBONE-([0-9a-fA-F]{7,40})-/i', $name, $m0)) {
+                    continue;
+                }
+                $ts = strtotime(
+                    (string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')
+                ) ?: 0;
+                if ($ts >= $latestTs) {
+                    $latestTs = $ts;
+                    $build = strtolower($m0[1]);
+                }
+            }
             $files = [];
             $mirrored = [];
             $failed = [];
@@ -547,9 +561,6 @@ class UpdateController extends PluginController
                     continue;
                 }
                 $hash = strtolower($m[1]);
-                if ($build === '') {
-                    $build = $hash;
-                }
                 if ($hash !== $build) {
                     continue;
                 }
@@ -796,8 +807,18 @@ class UpdateController extends PluginController
         }
 
         $latestBuild = '';
-        if (!empty($assetsByBuild)) {
-            $latestBuild = (string) array_key_first($assetsByBuild);
+        $latestTs = 0;
+        foreach (($release['assets'] ?? []) as $asset) {
+            $name = (string) ($asset['name'] ?? '');
+            if (!preg_match('/^XBONE-([0-9a-fA-F]{7,40})-/i', $name, $m)) {
+                continue;
+            }
+            $ts = strtotime((string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')) ?: 0;
+            $hash = strtolower($m[1]);
+            if ($ts >= $latestTs) {
+                $latestTs = $ts;
+                $latestBuild = $hash;
+            }
         }
 
         $notesMap = $this->getConfig('notes_map', []);
