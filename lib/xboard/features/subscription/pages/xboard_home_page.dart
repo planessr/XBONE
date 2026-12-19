@@ -20,7 +20,7 @@ import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import '../widgets/xboard_connect_button.dart';
-import 'package:fl_clash/xboard/features/servers/region_flag.dart';
+import 'package:fl_clash/xboard/ui/xb_region.dart';
 
 class XBoardHomePage extends ConsumerStatefulWidget {
   const XBoardHomePage({super.key});
@@ -253,8 +253,18 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
 }
 
 /// 首页通用卡片（复刻原版：左侧渐变图标块 + 两行文案 + 右侧动作）
+String _stripFlag(String name, String flag) {
+  var out = name;
+  for (final f in const ['🇭🇰', '🇹🇼', '🇯🇵', '🇸🇬', '🇺🇸', '🇰🇷', '🇩🇪', '🇬🇧']) {
+    out = out.replaceAll(f, '');
+  }
+  out = out.replaceAll(flag, '');
+  return out.trim();
+}
+
 class _XbHomeCard extends StatelessWidget {
   final IconData icon;
+  final Widget? iconWidget;
   final List<Color> iconColors;
   final String label;
   final String value;
@@ -264,6 +274,7 @@ class _XbHomeCard extends StatelessWidget {
 
   const _XbHomeCard({
     required this.icon,
+    this.iconWidget,
     required this.iconColors,
     required this.label,
     required this.value,
@@ -300,7 +311,7 @@ class _XbHomeCard extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: XbDeco.icon(iconColors[0], iconColors[1]),
-              child: Icon(icon, size: 19, color: Colors.white),
+              child: iconWidget ?? Icon(icon, size: 19, color: Colors.white),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -385,16 +396,18 @@ class _XbHomeServerCard extends ConsumerWidget {
         ? (group.now ?? node)
         : node;
     final isBuiltin = picked.isEmpty || _builtin.contains(picked.toUpperCase());
-    final region = XbRegion.of(isBuiltin ? null : picked);
+    final region =
+        isBuiltin ? null : XbRegion.of(picked);
+    final hasRegion = region != null && region != XbRegion.unknown;
     final isAuto = entry?.type == GroupType.URLTest ||
         entry?.type == GroupType.Fallback;
     final text = isBuiltin
         ? (running
             ? context.xb('自动选择节点中', 'Selecting a server')
             : context.xb('连接后选择服务器', 'Connect to switch servers'))
-        : (region != null
-            ? '${region.emoji} ${region.label} · ${XbRegion.cleanName(picked)}'
-            : XbRegion.cleanName(picked));
+        : (hasRegion
+            ? '${region.labelIn(context)} · ${_stripFlag(picked, region.flag)}'
+            : picked);
 
     final delay = isBuiltin
         ? null
@@ -405,6 +418,9 @@ class _XbHomeServerCard extends ConsumerWidget {
 
     return _XbHomeCard(
       icon: Icons.public_rounded,
+      iconWidget: hasRegion
+          ? Text(region.flag, style: const TextStyle(fontSize: 21))
+          : null,
       iconColors: [XbColors.brandSoft, XbColors.purple],
       label: isAuto
           ? context.xb('服务器 · 自动选择', 'Server · Auto select')

@@ -209,14 +209,37 @@ class UpdateRepository {
   Future<UpdateManifest> _fetchRemote(String version) async {
     final sdk = await _ref.read(xboardSdkProvider.future);
     final builtAt = XbBuild.builtAt?.toUtc().toIso8601String() ?? '';
-    final path =
-        '/api/v1/xbone/update/manifest?os=$_os&arch=$_arch&build=${Uri.encodeComponent(version)}&built_at=${Uri.encodeComponent(builtAt)}&channel=stable';
-    _logger.info('GET $path');
-    final res = await sdk.httpService.getRequest(path);
-    final data = res['data'];
-    if (data is! Map) {
-      throw Exception('malformed manifest');
+    final query =
+        'os=$_os&arch=$_arch&build=${Uri.encodeComponent(version)}&built_at=${Uri.encodeComponent(builtAt)}&channel=stable';
+    // 三条路径都试：插件新接口 → 发布页清单 → 备用组，任一成功即可
+    final paths = <String>[
+      '/api/v1/xbone/update/manifest?$query',
+      '/APP/manifest',
+      '/api/v1/xbone-u/manifest?$query',
+    ];
+    Object? lastError;
+    for (final path in paths) {
+      try {
+        _logger.info('GET $path');
+        final res = await sdk.httpService.getRequest(path);
+        final manifest = _parse(res, version);
+        if (manifest != null) return manifest;
+        lastError = Exception('malformed manifest: $path');
+      } catch (e) {
+        _logger.warning('清单拉取失败 $path: $e');
+        lastError = e;
+      }
     }
+    throw lastError ?? Exception('manifest unavailable');
+  }
+
+  UpdateManifest? _parse(Map<String, dynamic> res, String version) {
+    var data = res['data'];
+    if (data is! Map) {
+      // 有的实现直接把清单放顶层
+      data = res.containsKey('latest') ? res : null;
+    }
+    if (data is! Map) return null;
     final latestRaw = data['latest'];
     final latest = UpdateEntry.fromJson(latestRaw);
     final downloads = <String, String>{};
@@ -234,7 +257,6 @@ class UpdateRepository {
       }
     }
     String? url = downloads['$_os-$_arch'];
-    // 后端命名可能是 arm64-v8a / amd64-setup 之类，按前缀兜底
     url ??= downloads.entries
         .where((e) => e.key.startsWith('$_os-'))
         .map((e) => e.value)

@@ -41,7 +41,9 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
           )
         : null;
     final latest = state.latest;
-    final hasUpdate = state.manifest?.hasUpdate ?? false;
+    // 拉取失败时不要装作“已是最新”，直接把错误顶上来
+    final hasUpdate =
+        state.error == null && (state.manifest?.hasUpdate ?? false);
     final latestSize =
         latest?.sizeText.isNotEmpty == true ? latest!.sizeText : '';
 
@@ -97,6 +99,13 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
                     },
                     onCancel: controller.cancel,
                   ),
+                  if (state.error != null) ...[
+                    const SizedBox(height: 12),
+                    _ErrorBox(
+                      message: state.error!,
+                      onRetry: () => controller.load(),
+                    ),
+                  ],
                   const SizedBox(height: 22),
                   _HistoryHeader(count: state.entries.length),
                   const SizedBox(height: 10),
@@ -109,11 +118,6 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
                           color: XbColors.brandSoft,
                         ),
                       ),
-                    )
-                  else if (state.error != null && !state.checked)
-                    _ErrorBox(
-                      message: state.error!,
-                      onRetry: () => controller.load(),
                     )
                   else
                     for (var i = 0; i < state.entries.length; i++)

@@ -264,41 +264,52 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                       ),
                     ),
                   )
-                : ListView(
+                : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-                    children: [
-                      for (final group in groups) ...[
-                        _GroupCard(
-                          group: group,
-                          isActive: group.name == activeName,
-                          count: realNodesOf[group.name]?.length ?? 0,
-                          selectedName: group.now ?? '',
-                          testUrl: testUrl,
-                          tested: _tested,
-                          expanded: _expanded == group.name,
-                          onTap: () => setState(() {
-                            _expanded =
-                                _expanded == group.name ? null : group.name;
-                          }),
-                        ),
-                        if (_expanded == group.name)
-                          for (final node
-                              in realNodesOf[group.name] ?? const <Proxy>[])
-                            Padding(
-                              padding: const EdgeInsets.only(left: 14, top: 8),
-                              child: _NodeCard(
-                                proxy: node,
-                                selected: group.now == node.name,
-                                testUrl: testUrl,
-                                tested: _tested,
-                                testing: _testingNames.contains(node.name),
-                                onTestDelay: () => _testOne(node),
-                                onTap: () => _selectNode(group, node),
-                              ),
+                    itemCount: groups.length,
+                    itemBuilder: (context, index) {
+                      final group = groups[index];
+                      final nodes = realNodesOf[group.name] ?? const <Proxy>[];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          RepaintBoundary(
+                            child: _GroupCard(
+                              group: group,
+                              isActive: group.name == activeName,
+                              count: nodes.length,
+                              selectedName: group.now ?? '',
+                              testUrl: testUrl,
+                              tested: _tested,
+                              expanded: _expanded == group.name,
+                              onTap: () => setState(() {
+                                _expanded =
+                                    _expanded == group.name ? null : group.name;
+                              }),
                             ),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
+                          ),
+                          if (_expanded == group.name)
+                            for (final node in nodes)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.only(left: 14, top: 8),
+                                child: RepaintBoundary(
+                                  child: _NodeCard(
+                                    proxy: node,
+                                    selected: group.now == node.name,
+                                    testUrl: testUrl,
+                                    tested: _tested,
+                                    testing:
+                                        _testingNames.contains(node.name),
+                                    onTestDelay: () => _testOne(node),
+                                    onTap: () => _selectNode(group, node),
+                                  ),
+                                ),
+                              ),
+                          const SizedBox(height: 10),
+                        ],
+                      );
+                    },
                   ),
           ),
         ],

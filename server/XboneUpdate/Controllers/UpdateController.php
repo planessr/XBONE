@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.12';
+    public const VERSION = '1.5.13';
 
 
     /** 插件配置缓存（本请求内） */
@@ -198,8 +198,16 @@ class UpdateController extends Controller
         }
         $local = $this->mirrorDir() . '/' . $name;
         if (is_file($local)) {
-            $this->sendFile($local, $name, $request);
-            return response('', 500);
+            // 交给框架的 BinaryFileResponse：自带 Range/断点续传，不会出现手工 header 冲突
+            return response()->download(
+                $local,
+                $name,
+                [
+                    'Content-Type' => 'application/vnd.android.package-archive',
+                    'Cache-Control' => 'public, max-age=86400',
+                ],
+                'attachment'
+            );
         }
         return response(
             '这个包还没同步到服务器：请在面板后台点一次「检测更新」',
