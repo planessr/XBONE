@@ -1,14 +1,14 @@
-display_name: Flclash
+display_name: XBONE
 
 icon: ./assets/images/icon.png
 
 keywords:
-  - Flclash
+  - XBONE
   - Clash
   - ClashMeta
   - Proxy
 
-generic_name: Flclash
+generic_name: XBONE
 
 categories:
   - Network

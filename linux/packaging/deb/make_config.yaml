@@ -1,8 +1,8 @@
-display_name: Flclash
-package_name: Flclash
+display_name: XBONE
+package_name: xbone
 maintainer:
-  name: chen08209
-  email: chen08209@gmail.com
+  name: XBONE
+  email: support@xbone.fyi
 
 priority: optional
 section: x11
@@ -11,16 +11,19 @@ essential: false
 icon: ./assets/images/icon.png
 
 dependencies:
-  - libayatana-appindicator3-dev
-  - libkeybinder-3.0-dev
+  - libgtk-3-0
+  - libayatana-appindicator3-1
+  - libkeybinder-3.0-0
+  - libblkid1
+  - liblzma5
 
 keywords:
-  - Flclash
+  - XBONE
   - Clash
   - ClashMeta
   - Proxy
 
-generic_name: Flclash
+generic_name: XBONE
 
 categories:
   - Network
