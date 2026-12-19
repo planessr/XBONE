@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.0';
+    public const VERSION = '1.5.1';
 
 
     /** 插件配置缓存（本请求内） */
@@ -111,8 +111,12 @@ class UpdateController extends Controller
             if (is_string($raw) && $raw !== '') {
                 $decoded = json_decode($raw, true);
                 if (is_array($decoded)) {
-                    /** @var array<string, mixed> $decoded */
-                    $out = $decoded;
+                    foreach ($decoded as $k => $v) {
+                        if (is_array($v) && array_key_exists('value', $v)) {
+                            $v = $v['value'];
+                        }
+                        $out[$k] = $v;
+                    }
                 }
             } elseif (is_array($raw)) {
                 $out = $raw;
@@ -635,6 +639,11 @@ class UpdateController extends Controller
         }
         $token = (string) $request->query('token', '');
         $q = $token !== '' ? '?token=' . rawurlencode($token) : '';
+        try {
+            $origin = $request->getSchemeAndHttpHost();
+        } catch (\Throwable $e) {
+            $origin = '';
+        }
         $releases = $this->loadAdminReleases();
         $latest = $releases[0] ?? [];
         $files = is_array($latest['files'] ?? null) ? $latest['files'] : [];
@@ -692,7 +701,7 @@ class UpdateController extends Controller
             . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
             . '.empty{color:#6C7896;text-align:center;padding:18px 0}'
             . '.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}'
-            . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}'
+            . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}'
             . '</style></head><body><div class="wrap">'
             . '<h1>XBONE 更新发布 <span class="ver">v' . self::VERSION . '</span></h1>'
             . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只从这里取版本和包。</div>'
@@ -729,6 +738,12 @@ class UpdateController extends Controller
             . '<div class="tip" id="tip"></div>'
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
+            . '<div class="card"><h2>地址</h2><table>'
+            . '<tr><td class="v">发布页</td><td class="mono">'
+            . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
+            . '<tr><td class="v">客户端接口</td><td class="mono">'
+            . htmlspecialchars($origin . '/APP/manifest', ENT_QUOTES) . '</td></tr>'
+            . '</table></div>'
             . '</div><script>'
             . 'const q=' . json_encode($q) . ';'
             . 'function tip(t){document.getElementById("tip").textContent=t}'

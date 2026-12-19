@@ -1,8 +1,29 @@
 {
   "name": "XBONE Update",
   "code": "XboneUpdate",
-  "version": "1.5.0",
-  "description": "XBONE 客户端在线更新。发布页：站点地址 + /APP（第一次打开自己设口令）。插件无需任何配置。",
+  "version": "1.5.1",
+  "description": "发布页：站点地址 + /APP　客户端接口：站点地址 + /APP/manifest",
   "author": "XBONE",
-  "config": {}
+  "config": {
+    "version_show": {
+      "type": "string",
+      "default": "v1.5.1",
+      "description": "当前插件版本（只读，用于确认装的是哪一版）"
+    },
+    "admin_token": {
+      "type": "password",
+      "default": "",
+      "description": "发布页口令（至少 8 位）。填了之后打开 /APP 就用它登录；留空则在 /APP 页面上自己设"
+    },
+    "admin_path": {
+      "type": "string",
+      "default": "/APP",
+      "description": "后台路径，浏览器打开：https://你的域名/APP"
+    },
+    "api_path": {
+      "type": "string",
+      "default": "/APP/manifest",
+      "description": "客户端更新接口，填进 APP 的地址：https://你的域名/APP/manifest"
+    }
+  }
 }
