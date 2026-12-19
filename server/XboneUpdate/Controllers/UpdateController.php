@@ -58,6 +58,12 @@ class UpdateController extends PluginController
         if (!preg_match('/^XBONE-[0-9a-fA-F]{7,40}-[A-Za-z0-9._-]+$/i', $name)) {
             return response('bad name', 400);
         }
+        $local = $this->mirrorDir() . '/' . $name;
+        if (is_file($local)) {
+            $this->sendFile($local, $name, $request);
+            return response('', 500);
+        }
+
         $release = $this->fetchRelease();
         $target = null;
         $asset = null;
@@ -304,6 +310,350 @@ class UpdateController extends PluginController
         exit;
     }
 
+    // ------------------------------------------------------------------
+    // 后台在线发布：手动填哈希 / 更新说明 / 各平台安装包地址
+    // ------------------------------------------------------------------
+
+    private function mirrorDir(): string
+    {
+        $dir = trim((string) $this->getConfig('mirror_dir', ''));
+        if ($dir === '') {
+            $dir = storage_path('app/xbone-updates');
+        }
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        return rtrim($dir, '/');
+    }
+
+    private function adminReleasesPath(): string
+    {
+        return $this->mirrorDir() . '/admin_releases.json';
+    }
+
+    private function loadAdminReleases(): array
+    {
+        $path = $this->adminReleasesPath();
+        if (!is_file($path)) {
+            return [];
+        }
+        $raw = @file_get_contents($path);
+        if ($raw === false || $raw === '') {
+            return [];
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            return [];
+        }
+        $list = $data['releases'] ?? [];
+        return is_array($list) ? $list : [];
+    }
+
+    private function saveAdminReleases(array $releases): bool
+    {
+        $path = $this->adminReleasesPath();
+        $json = json_encode(
+            ['releases' => array_values($releases)],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+        );
+        if ($json === false) {
+            return false;
+        }
+        $tmp = $path . '.tmp';
+        if (@file_put_contents($tmp, $json) === false) {
+            return false;
+        }
+        @chmod($tmp, 0640);
+        return @rename($tmp, $path);
+    }
+
+    private function mergeAdminReleases(array $base, array $ghDownloads): array
+    {
+        $admin = $this->loadAdminReleases();
+        if (empty($admin)) {
+            return $base;
+        }
+        $history = [];
+        $seen = [];
+        foreach ($admin as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $version = trim((string) ($item['version'] ?? ''));
+            if ($version === '' || isset($seen[$version])) {
+                continue;
+            }
+            $seen[$version] = true;
+            $files = [];
+            if (isset($item['files']) && is_array($item['files'])) {
+                foreach ($item['files'] as $k => $v) {
+                    $v = trim((string) $v);
+                    if ($v !== '') {
+                        $files[(string) $k] = $v;
+                    }
+                }
+            }
+            $entry = [
+                'version' => $version,
+                'build' => $version,
+                'published_at' => (string) ($item['published_at'] ?? ''),
+                'notes' => (string) ($item['notes'] ?? ''),
+                'size' => isset($item['size']) ? (int) $item['size'] : null,
+                'sha256' => isset($item['sha256']) ? (string) $item['sha256'] : null,
+                'downloads' => $files,
+                'manual' => true,
+            ];
+            $history[] = $entry;
+        }
+        foreach (($base['history'] ?? []) as $item) {
+            $version = (string) ($item['version'] ?? '');
+            if ($version === '' || isset($seen[$version])) {
+                continue;
+            }
+            $seen[$version] = true;
+            $history[] = $item;
+        }
+        if (empty($history)) {
+            return $base;
+        }
+        // 手工记录排最前（发布即生效），其余按原顺序
+        $latest = $history[0];
+        if (empty($latest['downloads'])) {
+            $latest['downloads'] = $ghDownloads;
+        }
+        $base['latest'] = $latest;
+        $base['history'] = $history;
+        if (!empty($latest['downloads']['android-arm64'])) {
+            $base['download_url'] = $latest['downloads']['android-arm64'];
+        }
+        return $base;
+    }
+
+    private function adminAuthorized(Request $request): bool
+    {
+        $token = trim((string) $this->getConfig('admin_token', ''));
+        if ($token === '') {
+            return false;
+        }
+        $given = (string) $request->query('token', '');
+        if ($given === '') {
+            $given = (string) $request->header('X-Admin-Token', '');
+        }
+        return $given !== '' && hash_equals($token, $given);
+    }
+
+    /** 后台页面：填哈希 + 更新说明 + 各平台包地址 */
+    public function admin(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response(
+                'XboneUpdate 后台未授权：请在插件配置里填写 admin_token，然后访问 ?token=你的token',
+                403
+            );
+        }
+        $token = (string) $request->query('token', '');
+        $releases = $this->loadAdminReleases();
+        $latest = $releases[0] ?? [];
+        $files = is_array($latest['files'] ?? null) ? $latest['files'] : [];
+        $rows = '';
+        foreach ($releases as $item) {
+            $v = htmlspecialchars((string) ($item['version'] ?? ''), ENT_QUOTES);
+            $d = htmlspecialchars((string) ($item['published_at'] ?? ''), ENT_QUOTES);
+            $n = htmlspecialchars((string) ($item['notes'] ?? ''), ENT_QUOTES);
+            $rows .= '<tr><td class="v">' . $v . '</td><td>' . $d
+                . '</td><td class="notes">' . nl2br($n) . '</td></tr>';
+        }
+        if ($rows === '') {
+            $rows = '<tr><td colspan="3" class="empty">还没有手工发布的版本</td></tr>';
+        }
+        $platforms = [
+            'android-arm64' => 'Android arm64 (apk)',
+            'windows-amd64' => 'Windows amd64 (exe/zip)',
+            'macos-arm64' => 'macOS Apple 芯片 (dmg)',
+            'macos-amd64' => 'macOS Intel (dmg)',
+            'linux-amd64' => 'Linux amd64 (deb/AppImage)',
+            'router' => '软路由面板',
+        ];
+        $inputs = '';
+        foreach ($platforms as $key => $label) {
+            $val = htmlspecialchars((string) ($files[$key] ?? ''), ENT_QUOTES);
+            $inputs .= '<label class="field"><span>' . $label . '</span>'
+                . '<input name="files[' . $key . ']" value="' . $val . '"'
+                . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
+        }
+        $version = htmlspecialchars((string) ($latest['version'] ?? ''), ENT_QUOTES);
+        $notes = htmlspecialchars((string) ($latest['notes'] ?? ''), ENT_QUOTES);
+        $published = htmlspecialchars(
+            (string) ($latest['published_at'] ?? gmdate('c')),
+            ENT_QUOTES
+        );
+        $tokenHtml = htmlspecialchars($token, ENT_QUOTES);
+
+        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>XBONE 更新发布</title><style>'
+            . 'body{margin:0;background:#080D20;color:#E8ECF8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+            . '.wrap{max-width:820px;margin:0 auto;padding:28px 18px 60px}'
+            . 'h1{font-size:20px;margin:0 0 4px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:20px}'
+            . '.card{background:#1A1F36;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:16px;margin-bottom:16px}'
+            . '.card h2{font-size:14px;margin:0 0 12px;color:#E8ECF8}'
+            . 'label.field{display:block;margin-bottom:10px}'
+            . 'label.field span{display:block;color:#8E9AB8;font-size:12px;margin-bottom:5px}'
+            . 'input,textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);'
+            . 'border-radius:10px;color:#E8ECF8;padding:9px 11px;font:13px/1.5 inherit;outline:none}'
+            . 'textarea{min-height:110px;resize:vertical}'
+            . 'button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600}'
+            . '.primary{background:linear-gradient(90deg,#596DEB,#4A3FC8);color:#fff}'
+            . '.ghost{background:rgba(255,255,255,.06);color:#E8ECF8;border:1px solid rgba(255,255,255,.08)}'
+            . 'table{width:100%;border-collapse:collapse;font-size:12.5px}'
+            . 'td{border-top:1px solid rgba(255,255,255,.06);padding:8px 6px;vertical-align:top;color:#C6CDF0}'
+            . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
+            . '.empty{color:#6C7896;text-align:center;padding:18px 0}'
+            . '.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}'
+            . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}'
+            . '</style></head><body><div class="wrap">'
+            . '<h1>XBONE 更新发布</h1>'
+            . '<div class="sub">填写哈希与更新说明即可让所有客户端收到更新；安装包地址留空会自动取 GitHub 上的同名包。</div>'
+            . '<form class="card" method="post" action="/api/v1/xbone/update/admin/save?token=' . $tokenHtml . '">'
+            . '<h2>发布一个版本</h2>'
+            . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
+            . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
+            . '<label class="field"><span>发布时间</span>'
+            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-19T14:00:00Z"></label>'
+            . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
+            . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
+            . $inputs
+            . '<div class="bar">'
+            . '<button class="primary" type="submit">保存并发布</button>'
+            . '<button class="ghost" type="button" onclick="sync()">从 GitHub 拉取最新</button>'
+            . '<button class="ghost" type="button" onclick="mirror()">把包缓到服务器</button>'
+            . '</div>'
+            . '<div class="tip" id="tip"></div>'
+            . '</form>'
+            . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
+            . '</div><script>'
+            . 'const token=' . json_encode($token) . ';'
+            . 'function tip(t){document.getElementById("tip").textContent=t}'
+            . 'async function sync(){tip("正在拉取 GitHub…");'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync?token="+encodeURIComponent(token));'
+            . 'const j=await r.json();const d=j.data||{};const l=d.latest||{};'
+            . 'if(l.version){document.querySelector("[name=version]").value=l.version;'
+            . 'document.querySelector("[name=published_at]").value=l.published_at||"";'
+            . 'document.querySelector("[name=notes]").value=l.notes||"";}'
+            . 'const files=(l.downloads||{});for(const k in files){const el=document.querySelector("[name=\'files["+k+"]\']");'
+            . 'if(el&&!el.value){el.value=files[k];}}'
+            . 'tip("已填入最新构建 "+(l.version||""));}catch(e){tip("拉取失败: "+e)}}'
+            . 'async function mirror(){tip("正在下载到服务器…");'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/mirror?token="+encodeURIComponent(token),{method:"POST"});'
+            . 'const j=await r.json();tip("完成: "+JSON.stringify(j.data||j));}catch(e){tip("失败: "+e)}}'
+            . '</script></body></html>';
+
+        return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    public function adminSave(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response('forbidden', 403);
+        }
+        $version = trim((string) $request->input('version', ''));
+        if ($version === '') {
+            return response('version required', 422);
+        }
+        $notes = (string) $request->input('notes', '');
+        $published = trim((string) $request->input('published_at', ''));
+        if ($published === '') {
+            $published = gmdate('c');
+        }
+        $files = [];
+        $rawFiles = $request->input('files', []);
+        if (is_array($rawFiles)) {
+            foreach ($rawFiles as $k => $v) {
+                $v = trim((string) $v);
+                if ($v !== '') {
+                    $files[(string) $k] = $v;
+                }
+            }
+        }
+        $releases = $this->loadAdminReleases();
+        $kept = [];
+        foreach ($releases as $item) {
+            if (is_array($item) && (string) ($item['version'] ?? '') !== $version) {
+                $kept[] = $item;
+            }
+        }
+        array_unshift($kept, [
+            'version' => $version,
+            'published_at' => $published,
+            'notes' => $notes,
+            'files' => $files,
+        ]);
+        if (count($kept) > 50) {
+            $kept = array_slice($kept, 0, 50);
+        }
+        $ok = $this->saveAdminReleases($kept);
+        Cache::forget(self::CACHE_KEY);
+        $token = (string) $request->query('token', '');
+        if (!$ok) {
+            return response('保存失败，检查 storage 目录权限', 500);
+        }
+        return redirect('/api/v1/xbone/update/admin?token=' . rawurlencode($token));
+    }
+
+    public function adminSync(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response()->json(['code' => 403, 'message' => 'forbidden']);
+        }
+        try {
+            Cache::forget(self::CACHE_KEY);
+            $data = $this->compose();
+            return response()->json(['code' => 200, 'data' => $data]);
+        } catch (\Throwable $e) {
+            return response()->json(['code' => 500, 'message' => $e->getMessage()]);
+        }
+    }
+
+    public function adminMirror(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response()->json(['code' => 403, 'message' => 'forbidden']);
+        }
+        $done = [];
+        $failed = [];
+        try {
+            $release = $this->fetchRelease();
+            foreach (($release['assets'] ?? []) as $asset) {
+                $name = (string) ($asset['name'] ?? '');
+                if (!str_starts_with($name, 'XBONE-')) {
+                    continue;
+                }
+                $url = (string) ($asset['browser_download_url'] ?? '');
+                if ($url === '') {
+                    continue;
+                }
+                $dest = $this->mirrorDir() . '/' . $name;
+                if (is_file($dest) && filesize($dest) === (int) ($asset['size'] ?? 0)) {
+                    $done[] = $name;
+                    continue;
+                }
+                if ($this->downloadTo($url, $dest . '.part')) {
+                    @rename($dest . '.part', $dest);
+                    $done[] = $name;
+                } else {
+                    @unlink($dest . '.part');
+                    $failed[] = $name;
+                }
+            }
+        } catch (\Throwable $e) {
+            return response()->json(['code' => 500, 'message' => $e->getMessage()]);
+        }
+        return response()->json([
+            'code' => 200,
+            'data' => ['mirrored' => $done, 'failed' => $failed, 'dir' => $this->mirrorDir()],
+        ]);
+    }
+
     private function isForce(string $current, array $manifest): bool
     {
         $min = trim((string) $this->getConfig('min_supported', ''));
@@ -429,12 +779,14 @@ class UpdateController extends PluginController
             $latest['downloads'] = $downloads;
         }
 
-        return [
+        $result = [
             'latest' => $latest,
             'history' => $history,
             'assets' => $assetsByBuild,
             'download_url' => $downloads['android-arm64'] ?? null,
         ];
+
+        return $this->mergeAdminReleases($result, $downloads);
     }
 
     private function fetchRelease(): array

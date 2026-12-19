@@ -48,6 +48,19 @@ XBONE-<7位提交哈希>-<平台>-<架构>.<扩展名>
 平台取值：`android` / `windows` / `macos` / `linux` / `router`。
 架构取值：`amd64` / `arm64` / `arm` / `armv7` / `arm64-v8a` 等，客户端会先用 `平台-架构` 精确匹配，匹配不到再退到 `平台`。
 
+## 后台在线发布（像萤讯后台那样）
+
+1. 插件配置里填一个 `admin_token`（随机字符串）。
+2. 打开 `https://你的域名/api/v1/xbone/update/admin?token=你填的token`：
+   - **版本哈希**：填 7 位提交短哈希（客户端显示的就是它）
+   - **更新说明**：一行一条，客户端会按行渲染成要点
+   - **各平台安装包地址**：留空会自动用 GitHub 上同名包，也可以填自己的 CDN 直链
+   - 「从 GitHub 拉取最新」：自动把最新构建的哈希、时间、说明、各平台地址填进表单
+   - 「把包缓到服务器」：立刻把 Release 里所有 XBONE 包下载到 `storage/app/xbone-updates`，之后客户端走 `mirror` 从你服务器下载
+3. 保存后清单缓存立刻失效，客户端下次检查就能拿到新版本。
+
+手填的版本优先级高于 GitHub 自动解析：发布记录存在 `storage/app/xbone-updates/admin_releases.json`，删掉该文件即回到全自动模式。
+
 ## 客户端怎么用
 
 客户端拉 `/api/v1/xbone/update/manifest?os=android&arch=arm64&build=<当前哈希>&channel=stable`，

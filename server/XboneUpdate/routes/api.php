@@ -7,4 +7,10 @@ Route::group(['prefix' => 'api/v1/xbone/update'], function () {
     Route::get('/manifest', [UpdateController::class, 'manifest']);
     Route::get('/history', [UpdateController::class, 'history']);
     Route::get('/download/{name}', [UpdateController::class, 'download']);
+
+    // 后台在线发布（token 保护，见插件配置 admin_token）
+    Route::get('/admin', [UpdateController::class, 'admin']);
+    Route::post('/admin/save', [UpdateController::class, 'adminSave']);
+    Route::get('/admin/sync', [UpdateController::class, 'adminSync']);
+    Route::post('/admin/mirror', [UpdateController::class, 'adminMirror']);
 });
