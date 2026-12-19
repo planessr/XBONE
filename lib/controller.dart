@@ -540,7 +540,9 @@ class AppController {
         globalState.getCoreState(),
       );
     }
-    await applyProfile();
+    // 启动阶段 UI 还没挂载，非 silence 的 applyProfile 会直接 return，
+    // 导致内核里没有节点（表现为“必须手动刷新订阅”）。这里必须用 silence。
+    await applyProfile(silence: true);
   }
 
   init() async {
