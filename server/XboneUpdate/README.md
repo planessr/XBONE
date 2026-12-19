@@ -90,3 +90,14 @@ XBONE-<7位提交哈希>-<平台>-<架构>.<扩展名>
 - **检测报 `curl failed`**：服务器出网被限制，填 `proxy_prefix`（如 `https://gh-proxy.com/`）。
 - **客户端一直显示旧版本**：清单缓存还在（最多 5 分钟），或客户端本地缓存了清单；重进「版本与更新」页会刷新。
 - **下载 502**：服务器还没缓存这个包且拉取失败，先在后台点一次「检测更新」。
+
+## 打不开发布页怎么办
+
+按现象对号入座：
+
+- **404**：路由没注册。依次检查：插件是否「已启用」；目录名是否正好是 `plugins/XboneUpdate`；改完文件后在面板清一次缓存（或服务器执行 `php artisan optimize:clear`）。
+- **卡 30 秒后 503 / upstream connect error**：旧版插件在等 GitHub（服务器出不了网）或等 Redis。换 v1.3.2 起，清单和发布页完全不联网。
+- **能打开但很慢**：服务器到 GitHub 慢，点「检测更新」时耐心等一次，之后客户端都从你服务器拿。
+
+完全不想碰面板路由时，用仓库里的 `server/standalone/xbone-admin.php`：
+放到面板 `public/` 下，访问 `https://你的域名/xbone-admin.php`，第一次设置口令即可。它和插件读写同一份 `storage/app/xbone-updates`。
