@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.10';
+    public const VERSION = '1.5.11';
 
 
     /** 插件配置缓存（本请求内） */
@@ -896,7 +896,9 @@ class UpdateController extends Controller
             . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
             . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
             . '<label class="field"><span>发布时间（UTC，留空=现在）</span>'
-            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-19T14:00:00Z"></label>'
+            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-19T14:00:00Z"'
+            . ' oninput="pubLocal()"></label>'
+            . '<div class="tip" id="publocal"></div>'
             . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
             . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
             . $inputs
@@ -926,6 +928,13 @@ class UpdateController extends Controller
             . 'el.textContent=d.toLocaleString("zh-CN",{hour12:false,year:"numeric",month:"2-digit",'
             . 'day:"2-digit",hour:"2-digit",minute:"2-digit"});});}'
             . 'localize();'
+            . 'function pubLocal(){const el=document.querySelector("[name=published_at]");'
+            . 'const t=document.getElementById("publocal");if(!el||!t)return;'
+            . 'const d=new Date((el.value||"").trim());'
+            . 'if(isNaN(d.getTime())){t.textContent="";return}'
+            . 't.textContent="本地时间："+d.toLocaleString("zh-CN",{hour12:false,year:"numeric",month:"2-digit",'
+            . 'day:"2-digit",hour:"2-digit",minute:"2-digit"});}'
+            . 'pubLocal();'
             . 'function setProg(p,msg){const box=document.getElementById("prog");'
             . 'box.classList.add("on");'
             . 'document.getElementById("progfill").style.width=Math.max(2,Math.min(100,p))+"%";'
@@ -941,6 +950,7 @@ class UpdateController extends Controller
             . 'function fill(l){if(!l)return;'
             . 'if(l.version){document.querySelector("[name=version]").value=l.version;'
             . 'document.querySelector("[name=published_at]").value=l.published_at||"";'
+            . 'pubLocal();'
             . 'document.querySelector("[name=notes]").value=l.notes||"";}'
             . 'const files=(l.downloads||{});for(const k in files){'
             . 'const el=document.querySelector("[name=\'files["+k+"]\']");if(el){el.value=files[k];}}}'
@@ -1192,7 +1202,11 @@ class UpdateController extends Controller
             if ($notes === '') {
                 $notes = trim((string) ($release['body'] ?? ''));
             }
-            $publishedAt = (string) ($release['published_at'] ?? '');
+            // 时间取「这个包」的构建时间；Release 的 published_at 是首次发布那条的时间，会串版本
+            $publishedAt = $latestTs > 0 ? gmdate('c', $latestTs) : '';
+            if ($publishedAt === '') {
+                $publishedAt = (string) ($release['published_at'] ?? '');
+            }
             if ($publishedAt === '') {
                 $publishedAt = gmdate('c');
             }
@@ -1382,6 +1396,7 @@ class UpdateController extends Controller
         $downloads = [];
         $sizes = [];
         $digests = [];
+        $times = [];
         foreach (($release['assets'] ?? []) as $asset) {
             $name = (string) ($asset['name'] ?? '');
             if (!preg_match(
@@ -1399,6 +1414,10 @@ class UpdateController extends Controller
                 $this->basePath() . '/download/' . rawurlencode($name)
             );
             $sizes[$build] = max($sizes[$build] ?? 0, (int) ($asset['size'] ?? 0));
+            $assetTs = strtotime((string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')) ?: 0;
+            if ($assetTs > ($times[$build] ?? 0)) {
+                $times[$build] = $assetTs;
+            }
             $digest = (string) ($asset['digest'] ?? '');
             if (str_starts_with($digest, 'sha256:')) {
                 $digests[$build] = substr($digest, 7);
@@ -1459,7 +1478,9 @@ class UpdateController extends Controller
             array_unshift($history, [
                 'version' => $latestBuild,
                 'build' => $latestBuild,
-                'published_at' => (string) ($release['published_at'] ?? ''),
+                'published_at' => !empty($times[$latestBuild])
+                    ? gmdate('c', $times[$latestBuild])
+                    : (string) ($release['published_at'] ?? ''),
                 'notes' => trim((string) ($release['body'] ?? '')),
                 'size' => $sizes[$latestBuild] ?? null,
                 'sha256' => $digests[$latestBuild] ?? null,
