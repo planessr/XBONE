@@ -63,95 +63,10 @@ class UpdateController extends PluginController
             $this->sendFile($local, $name, $request);
             return response('', 500);
         }
-        // 后台还没手动点过「检测更新」时，服务端补拉一次（客户端依旧只访问本服务器）
-        try {
-            $release = $this->fetchRelease();
-        } catch (\Throwable $e) {
-            return response('update source unavailable', 502);
-        }
-        $target = null;
-        $size = 0;
-        foreach (($release['assets'] ?? []) as $item) {
-            if (($item['name'] ?? '') === $name) {
-                $target = (string) ($item['browser_download_url'] ?? '');
-                $size = (int) ($item['size'] ?? 0);
-                break;
-            }
-        }
-        if ($target === null || $target === '') {
-            return response('asset not found', 404);
-        }
-        if (!$this->cacheAsset($name, $target, $size)) {
-            return response('mirror failed', 502);
-        }
-        $this->sendFile($local, $name, $request);
-        return response('', 500);
-    }
-
-    /**
-     * mirror 模式：服务器把 GitHub 上的包拉一遍落到本地，之后所有客户端都从服务器下。
-     * 支持断点续传、并发去重（flock）、大小校验。
-     */
-    private function mirror(string $name, string $target, int $expectedSize, Request $request): void
-    {
-        $dir = trim((string) $this->getConfig('mirror_dir', ''));
-        if ($dir === '') {
-            $dir = storage_path('app/xbone-updates');
-        }
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-        $file = rtrim($dir, '/') . '/' . $name;
-
-        $needFetch = !is_file($file);
-        if (!$needFetch && $expectedSize > 0 && filesize($file) !== $expectedSize) {
-            $needFetch = true;
-        }
-        if ($needFetch) {
-            $lockPath = $file . '.lock';
-            $lock = @fopen($lockPath, 'c');
-            if ($lock === false || !flock($lock, LOCK_EX)) {
-                if ($lock) {
-                    fclose($lock);
-                }
-                http_response_code(503);
-                header('Retry-After: 5');
-                echo 'mirror busy';
-                exit;
-            }
-            try {
-                $stillNeed = !is_file($file) ||
-                    ($expectedSize > 0 && filesize($file) !== $expectedSize);
-                if ($stillNeed) {
-                    $tmp = $file . '.part';
-                    if (!$this->downloadTo($target, $tmp)) {
-                        @unlink($tmp);
-                        flock($lock, LOCK_UN);
-                        fclose($lock);
-                        http_response_code(502);
-                        echo 'mirror download failed';
-                        exit;
-                    }
-                    @rename($tmp, $file);
-                }
-            } catch (\Throwable $e) {
-                @unlink($file . '.part');
-                flock($lock, LOCK_UN);
-                fclose($lock);
-                http_response_code(502);
-                echo 'mirror error: ' . $e->getMessage();
-                exit;
-            }
-            flock($lock, LOCK_UN);
-            fclose($lock);
-        }
-
-        if (!is_file($file)) {
-            http_response_code(502);
-            echo 'mirror missing';
-            exit;
-        }
-        $this->sendFile($file, $name, $request);
+        return response(
+            '这个包还没同步到服务器：请在面板后台点一次「检测更新」',
+            404
+        );
     }
 
     /** 把一个包缓存到本地，已存在且大小一致就跳过 */
@@ -779,13 +694,73 @@ class UpdateController extends PluginController
 
     private function buildManifest(): array
     {
-        $ttl = (int) $this->getConfig('cache_ttl', 300);
-        $ttl = $ttl > 0 ? $ttl : 300;
-        $data = Cache::remember(self::CACHE_KEY, $ttl, function () {
-            return $this->compose();
-        });
+        $cached = Cache::get(self::CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
+        // 没有缓存时只用后台手动检测留下的记录 + 服务器上已有的包，绝不主动访问 GitHub
+        $scan = $this->scanMirror();
+        $base = [
+            'latest' => null,
+            'history' => [],
+            'assets' => [],
+            'download_url' => $scan['downloads']['android-arm64'] ?? null,
+        ];
+        $data = $this->mergeAdminReleases($base, $scan['downloads']);
+        if (empty($data['history']) && $scan['build'] !== '') {
+            $data['latest'] = [
+                'version' => $scan['build'],
+                'build' => $scan['build'],
+                'published_at' => $scan['mtime'],
+                'notes' => '',
+                'size' => $scan['size'],
+                'sha256' => null,
+                'downloads' => $scan['downloads'],
+                'is_latest' => true,
+            ];
+            $data['history'] = [$data['latest']];
+            $data['download_url'] = $scan['downloads']['android-arm64'] ?? null;
+        }
+        Cache::put(self::CACHE_KEY, $data, 120);
         Cache::put(self::BACKUP_KEY, $data, 86400);
         return $data;
+    }
+
+    /** 扫描服务器上已缓存的包，按最新构建整理出下载地址 */
+    private function scanMirror(): array
+    {
+        $downloads = [];
+        $size = 0;
+        $build = '';
+        $mtime = '';
+        foreach (glob($this->mirrorDir() . '/XBONE-*') ?: [] as $file) {
+            $base = basename($file);
+            if (!preg_match(
+                '/^XBONE-([0-9a-fA-F]{7,40})-([a-z0-9]+)-([A-Za-z0-9._-]+?)\.'
+                . '(apk|exe|zip|deb|rpm|AppImage|dmg|ipk)$/',
+                $base,
+                $m
+            )) {
+                continue;
+            }
+            $hash = strtolower($m[1]);
+            if ($build === '') {
+                $build = $hash;
+                $mtime = gmdate('c', (int) @filemtime($file));
+            }
+            if ($hash !== $build) {
+                continue;
+            }
+            $downloads[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
+                url('/api/v1/xbone/update/download/' . rawurlencode($base));
+            $size = max($size, (int) @filesize($file));
+        }
+        return [
+            'build' => $build,
+            'downloads' => $downloads,
+            'size' => $size > 0 ? $size : null,
+            'mtime' => $mtime,
+        ];
     }
 
     private function compose(): array
