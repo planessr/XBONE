@@ -82,6 +82,8 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
                     version: current,
                     entry: currentEntry,
                   ),
+                  const SizedBox(height: 8),
+                  _ManifestLine(state: state),
                   const SizedBox(height: 12),
                   _LatestCard(
                     state: state,
@@ -134,6 +136,50 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 一行自检信息：清单是不是真的从服务器拉的、什么时候拉的
+class _ManifestLine extends StatelessWidget {
+  final UpdatePageState state;
+  const _ManifestLine({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final at = state.manifest?.fetchedAt;
+    final String text;
+    if (state.error != null) {
+      text = context.xb('清单：拉取失败', 'Manifest: failed');
+    } else if (at == null) {
+      text = context.xb('清单：本地缓存', 'Manifest: cache');
+    } else {
+      final t = _fmtDate(at);
+      text = context.xb(
+        '清单：服务器直连 · $t · ${state.entries.length} 条',
+        'Manifest: live · $t · ${state.entries.length}',
+      );
+    }
+    final color = state.error != null ? XbColors.danger : XbColors.textDim;
+    return Row(
+      children: [
+        Icon(
+          state.error != null
+              ? Icons.error_outline_rounded
+              : Icons.cloud_done_rounded,
+          size: 13,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: color),
+          ),
+        ),
+      ],
     );
   }
 }

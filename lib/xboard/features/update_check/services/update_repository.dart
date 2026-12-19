@@ -36,7 +36,7 @@ class UpdateManifest {
   bool get isFresh {
     final at = fetchedAt;
     if (at == null) return false;
-    return DateTime.now().difference(at).inMinutes < 30;
+    return DateTime.now().difference(at).inMinutes < 5;
   }
 
   bool get hasUpdate {
@@ -240,6 +240,10 @@ class UpdateRepository {
       data = res.containsKey('latest') ? res : null;
     }
     if (data is! Map) return null;
+    // 空清单（没 latest 也没 history）是后端异常态，不能当真：既不能落盘，也不能当“已是最新”
+    final rawHist = data['history'];
+    final hasHist = rawHist is List && rawHist.isNotEmpty;
+    if (data['latest'] == null && !hasHist) return null;
     final latestRaw = data['latest'];
     final latest = UpdateEntry.fromJson(latestRaw);
     final downloads = <String, String>{};

@@ -66,6 +66,14 @@ class UpdateController extends StateNotifier<UpdatePageState> {
     state = state.copyWith(loading: true, error: null);
     try {
       final manifest = await _repository.load();
+      if (manifest.latest == null && manifest.history.length <= 1) {
+        // 服务器给的是空清单：当成失败，别让它冒充“已是最新”
+        state = state.copyWith(
+          loading: false,
+          error: '服务器清单为空（latest 缺失）',
+        );
+        return;
+      }
       state = state.copyWith(loading: false, manifest: manifest);
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());

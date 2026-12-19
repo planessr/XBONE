@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.13';
+    public const VERSION = '1.5.14';
 
 
     /** 插件配置缓存（本请求内） */
@@ -636,6 +636,18 @@ class UpdateController extends Controller
                     }
                 }
             }
+            // 手工记录的下载地址必须真的有对应文件，否则就是幽灵版本（会让客户端反复提示更新）
+            $hasFile = false;
+            foreach ($files as $v) {
+                $base = basename(parse_url($v, PHP_URL_PATH) ?: '');
+                if ($base !== '' && is_file($this->mirrorDir() . '/' . $base)) {
+                    $hasFile = true;
+                    break;
+                }
+            }
+            if (!$hasFile) {
+                continue;
+            }
             $entry = [
                 'version' => $version,
                 'build' => $version,
@@ -1101,6 +1113,27 @@ class UpdateController extends Controller
                 }
             }
         }
+        if (!empty($files)) {
+            $missing = [];
+            $okFile = false;
+            foreach ($files as $v) {
+                $base = basename(parse_url($v, PHP_URL_PATH) ?: '');
+                if ($base === '') {
+                    continue;
+                }
+                if (is_file($this->mirrorDir() . '/' . $base)) {
+                    $okFile = true;
+                } else {
+                    $missing[] = $base;
+                }
+            }
+            if (!$okFile) {
+                return response()->json([
+                    'code' => 422,
+                    'message' => '包还没同步到服务器，先点「检测更新」把包拉下来：' . implode(', ', $missing),
+                ], 422);
+            }
+        }
         $releases = $this->loadAdminReleases();
         $kept = [];
         foreach ($releases as $item) {
@@ -1382,6 +1415,10 @@ class UpdateController extends Controller
             ];
             $data['history'] = [$data['latest']];
             $data['download_url'] = $scan['downloads']['android-arm64'] ?? null;
+        }
+        if (empty($data['history']) && empty($data['latest'])) {
+            // 空清单不要缓存，否则 120 秒内所有客户端都会拿到“什么都没有”
+            return $data;
         }
         $this->cachePut(self::CACHE_KEY, $data, 120);
         $this->cachePut(self::BACKUP_KEY, $data, 86400);
