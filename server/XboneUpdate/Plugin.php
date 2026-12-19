@@ -19,8 +19,8 @@ class Plugin extends AbstractPlugin
     {
         // 客户端可自动发现的两个地址
         $this->filter('guest_comm_config', function ($config) {
-            $config['xbone_update_base'] = '/APP';
-            $config['xbone_update_base_alt'] = '/api/v1/xbone-u';
+            $config['xbone_update_base'] = '/api/v1/xbone/update';
+            $config['xbone_update_base_alt'] = '/APP';
             return $config;
         });
 
