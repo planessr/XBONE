@@ -68,3 +68,5 @@ app.*.map.json
 # 证书目录：保留占位文件，真实证书如需打包再放入
 assets/cer/*
 !assets/cer/.gitkeep
+
+dist_local/
