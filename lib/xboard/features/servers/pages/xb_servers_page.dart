@@ -56,6 +56,8 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
 
   /// 正在测速的节点名（单条测速按钮转圈用）
   final Set<String> _testingNames = {};
+  /// 刚点下的节点：核心回包前先用它做选中态，避免点击后没反馈
+  final Map<String, String> _localSelected = {};
 
   Future<void> _testAll(List<Proxy> nodes) async {
     if (_testing || nodes.isEmpty) return;
@@ -143,9 +145,19 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
     final next = group.type.isComputedSelected
         ? (current == proxy.name ? '' : proxy.name)
         : proxy.name;
-    globalState.appController.updateCurrentSelectedMap(group.name, next);
-    globalState.appController.changeProxyDebounce(group.name, next);
-    setState(() {});
+    // 先给本地即时反馈：换节点时不让界面等核心回包
+    setState(() => _localSelected[group.name] = next);
+    // 换节点不要 600ms 防抖：点完立刻让核心切换
+    globalState.appController.changeProxyDebounce(
+      group.name,
+      next,
+      duration: Duration.zero,
+    );
+    // 选中记忆延后写库：setProfile 会触发整棵树重建，挡住点击手感
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      globalState.appController.updateCurrentSelectedMap(group.name, next);
+    });
   }
 
   @override
@@ -278,7 +290,7 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                               group: group,
                               isActive: group.name == activeName,
                               count: nodes.length,
-                              selectedName: group.now ?? '',
+                              selectedName: _localSelected[group.name] ?? group.now ?? '',
                               testUrl: testUrl,
                               tested: _tested,
                               expanded: _expanded == group.name,
@@ -296,7 +308,7 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                                 child: RepaintBoundary(
                                   child: _NodeCard(
                                     proxy: node,
-                                    selected: group.now == node.name,
+                                    selected: (_localSelected[group.name] ?? group.now) == node.name,
                                     testUrl: testUrl,
                                     tested: _tested,
                                     testing:

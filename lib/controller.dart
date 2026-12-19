@@ -63,7 +63,11 @@ class AppController {
     debouncer.call(FunctionTag.savePreferences, savePreferences);
   }
 
-  changeProxyDebounce(String groupName, String proxyName) {
+  changeProxyDebounce(
+    String groupName,
+    String proxyName, {
+    Duration duration = const Duration(milliseconds: 600),
+  }) {
     debouncer.call(FunctionTag.changeProxy,
         (String groupName, String proxyName) async {
       await changeProxy(
@@ -71,7 +75,7 @@ class AppController {
         proxyName: proxyName,
       );
       await updateGroups();
-    }, args: [groupName, proxyName]);
+    }, args: [groupName, proxyName], duration: duration);
   }
 
   restartCore() async {

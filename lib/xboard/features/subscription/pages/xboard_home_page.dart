@@ -310,7 +310,16 @@ class _XbHomeCard extends StatelessWidget {
             Container(
               width: 38,
               height: 38,
-              decoration: XbDeco.icon(iconColors[0], iconColors[1]),
+              alignment: Alignment.center,
+              decoration: iconWidget == null
+                  ? XbDeco.icon(iconColors[0], iconColors[1])
+                  : BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
               child: iconWidget ?? Icon(icon, size: 19, color: Colors.white),
             ),
             const SizedBox(width: 12),
@@ -363,12 +372,21 @@ class _XbHomeServerCard extends ConsumerWidget {
 
   /// 从入口分组往下钻，直到落到真正的节点名
   static String _resolveNode(List<Group> groups, Group? entry) {
+    final seen = <String>{};
     var name = entry?.now ?? '';
-    for (var i = 0; i < 6; i++) {
+    if (name.isEmpty) return '';
+    for (var i = 0; i < 8; i++) {
       final sub = groups.getGroup(name);
-      if (sub == null || sub.name == name) break;
-      final next = sub.now ?? '';
-      if (next.isEmpty) break;
+      if (sub == null) return name; // 真节点
+      if (!seen.add(sub.name)) break;
+      var next = sub.now ?? '';
+      if (next.isEmpty || next == sub.name) {
+        // url-test / fallback 的 now 没回来时，用组内第一个真实节点兜底
+        next = sub.all
+            .map((p) => p.name)
+            .firstWhere((n) => groups.getGroup(n) == null, orElse: () => '');
+      }
+      if (next.isEmpty) return '';
       name = next;
     }
     return name;
@@ -389,18 +407,19 @@ class _XbHomeServerCard extends ConsumerWidget {
         ? (groups.getGroup(activeName) ?? groups.getGroup('GLOBAL'))
         : (real.getGroup(activeName) ?? (real.isNotEmpty ? real.first : null));
 
-    final node = _resolveNode(groups, entry);
-    // 自动选择（url-test/fallback）时 now 可能还是分组名，往下再取一层真实节点
-    final group = groups.getGroup(node);
-    final picked = group != null && group.name != (node)
-        ? (group.now ?? node)
-        : node;
+    final picked = _resolveNode(groups, entry);
     final isBuiltin = picked.isEmpty || _builtin.contains(picked.toUpperCase());
     final region =
         isBuiltin ? null : XbRegion.of(picked);
     final hasRegion = region != null && region != XbRegion.unknown;
+    // 入口可能是 Selector（组里挂着「自动选择」子组），一起算成自动模式
+    final childGroup = groups.getGroup(entry?.now ?? '');
     final isAuto = entry?.type == GroupType.URLTest ||
-        entry?.type == GroupType.Fallback;
+        entry?.type == GroupType.Fallback ||
+        entry?.type == GroupType.LoadBalance ||
+        childGroup?.type == GroupType.URLTest ||
+        childGroup?.type == GroupType.Fallback ||
+        childGroup?.type == GroupType.LoadBalance;
     final text = isBuiltin
         ? (running
             ? context.xb('自动选择节点中', 'Selecting a server')
@@ -419,7 +438,8 @@ class _XbHomeServerCard extends ConsumerWidget {
     return _XbHomeCard(
       icon: Icons.public_rounded,
       iconWidget: hasRegion
-          ? Text(region.flag, style: const TextStyle(fontSize: 21))
+          ? Text(region.flag,
+              style: const TextStyle(fontSize: 20, height: 1.0))
           : null,
       iconColors: [XbColors.brandSoft, XbColors.purple],
       label: isAuto
