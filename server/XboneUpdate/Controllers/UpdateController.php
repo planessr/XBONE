@@ -260,6 +260,17 @@ class UpdateController extends PluginController
     }
 
     /** 架构别名归一，保证客户端能精确命中 os-arch */
+    /** 当前请求走的是哪套前缀（正式组或备用组） */
+    private function basePath(): string
+    {
+        try {
+            $path = (string) request()->getPathInfo();
+        } catch (\Throwable $e) {
+            $path = '';
+        }
+        return str_starts_with($path, '/api/v1/xbone-u') ? '/api/v1/xbone-u' : '/api/v1/xbone/update';
+    }
+
     private function normArch(string $arch): string
     {
         $a = strtolower($arch);
@@ -683,7 +694,7 @@ class UpdateController extends PluginController
                     $failed[] = $name;
                 }
                 $files[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
-                    url('/api/v1/xbone/update/download/' . rawurlencode($name));
+                    url($this->basePath() . '/download/' . rawurlencode($name));
             }
             if ($build === '') {
                 return response()->json([
@@ -872,7 +883,7 @@ class UpdateController extends PluginController
                 continue;
             }
             $downloads[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
-                url('/api/v1/xbone/update/download/' . rawurlencode($base));
+                url($this->basePath() . '/download/' . rawurlencode($base));
             $size = max($size, (int) @filesize($file));
         }
         return [
@@ -906,7 +917,7 @@ class UpdateController extends PluginController
             $arch = strtolower($m[3]);
             $assetsByBuild[$build][] = $name;
             $downloads[$platform . '-' . $this->normArch($arch)] = url(
-                '/api/v1/xbone/update/download/' . rawurlencode($name)
+                $this->basePath() . '/download/' . rawurlencode($name)
             );
             $sizes[$build] = max($sizes[$build] ?? 0, (int) ($asset['size'] ?? 0));
             $digest = (string) ($asset['digest'] ?? '');
