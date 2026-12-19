@@ -37,6 +37,19 @@ class Plugin extends AbstractPlugin
         Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
         Route::get('/APP/ping', [PingController::class, 'index']);
 
+        // 小写入口，避免手机浏览器自动小写
+        Route::get('/app', [UpdateController::class, 'admin']);
+        Route::post('/app/login', [UpdateController::class, 'adminLogin']);
+        Route::post('/app/save', [UpdateController::class, 'adminSave']);
+        Route::post('/app/settings', [UpdateController::class, 'adminSettings']);
+        Route::post('/app/check', [UpdateController::class, 'adminCheck']);
+        Route::get('/app/sync', [UpdateController::class, 'adminSync']);
+        Route::post('/app/mirror', [UpdateController::class, 'adminMirror']);
+        Route::get('/app/manifest', [UpdateController::class, 'manifest']);
+        Route::get('/app/history', [UpdateController::class, 'history']);
+        Route::get('/app/download/{name}', [UpdateController::class, 'download']);
+        Route::get('/app/ping', [PingController::class, 'index']);
+
         // 备用入口：面板插件路由或 /APP 出问题时可切到这套
         Route::group(['prefix' => 'api/v1/xbone-u'], function () {
             Route::get('/ping', [PingController::class, 'index']);
