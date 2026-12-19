@@ -1,71 +1,8 @@
 {
   "name": "XBONE Update",
-  "code": "xbone_update",
-  "version": "1.4.2",
-  "description": "XBONE 在线更新 v1.4.2｜发布页：/api/v1/xbone-u/admin （第一次打开自己设口令）",
+  "code": "XboneUpdate",
+  "version": "1.5.0",
+  "description": "XBONE 客户端在线更新。发布页：站点地址 + /APP（第一次打开自己设口令）。插件无需任何配置。",
   "author": "XBONE",
-  "require": {
-    "xboard": ">=1.0.0"
-  },
-  "config": {
-    "repo": {
-      "type": "string",
-      "default": "planessr/XBONE",
-      "label": "GitHub 仓库",
-      "description": "格式 owner/repo，插件从这里拉取 Release 与提交历史"
-    },
-    "github_token": {
-      "type": "string",
-      "default": "",
-      "label": "GitHub Token",
-      "description": "可选。填了可把 API 限额从 60 次/小时提到 5000 次/小时"
-    },
-    "release_tag": {
-      "type": "string",
-      "default": "latest",
-      "label": "Release 标签",
-      "description": "客户端安装包所在的 Release 标签，默认 latest"
-    },
-    "proxy_prefix": {
-      "type": "string",
-      "default": "https://gh-proxy.com/",
-      "label": "加速前缀",
-      "description": "拉不动 GitHub 时用的加速前缀，留空直连（只在服务器端使用）"
-    },
-    "cache_ttl": {
-      "type": "number",
-      "default": 300,
-      "label": "缓存秒数",
-      "description": "清单缓存秒数（客户端问得太频繁时降低 GitHub 压力）"
-    },
-    "min_supported": {
-      "type": "string",
-      "default": "",
-      "label": "强制更新阈值",
-      "description": "留空不强制。填某个构建哈希后，低于它的版本会被标记为必须更新"
-    },
-    "notes_map": {
-      "type": "json",
-      "default": {},
-      "label": "版本说明覆盖",
-      "description": "可选。形如 {\"be4aab9\":\"本次更新内容\"}，用于覆盖提交信息"
-    },
-    "mirror_dir": {
-      "type": "string",
-      "default": "",
-      "label": "镜像目录",
-      "description": "mirror 模式下的落盘目录，留空用 storage/app/xbone-updates"
-    },
-    "admin_token": {
-      "type": "string",
-      "default": "",
-      "label": "后台发布 token",
-      "description": "发布页口令。打开发布页：面板域名 + /api/v1/xbone/update/admin —— 在面板里已登录可直接进，否则输一次这个口令（记住 30 天）。"
-    },
-    "manual_check_only": {
-      "type": "switch",
-      "default": "1",
-      "description": "固定为手动：只有后台点「检测更新」才会去 GitHub 拉包，客户端访问不会触发"
-    }
-  }
+  "config": {}
 }

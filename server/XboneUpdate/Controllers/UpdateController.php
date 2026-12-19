@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
+    public const VERSION = '1.5.0';
+
 
     /** 插件配置缓存（本请求内） */
     private static array $cfgCache = [];
@@ -22,7 +24,7 @@ class UpdateController extends Controller
     private function getConfig(string $key, $default = null)
     {
         if (self::$cfgCache === []) {
-            self::$cfgCache = $this->loadPluginConfig();
+            self::$cfgCache = array_merge($this->defaultConfig(), $this->loadPluginConfig());
         }
         $value = self::$cfgCache[$key] ?? null;
         if ($value === null || $value === '') {
@@ -45,6 +47,51 @@ class UpdateController extends Controller
             }
         }
         return ($value === null || $value === '') ? $default : $value;
+    }
+
+
+    /** 不依赖面板配置的内建默认值 */
+    private function defaultConfig(): array
+    {
+        return [
+            'repo' => 'planessr/XBONE',
+            'release_tag' => 'latest',
+            'proxy_prefix' => 'https://gh-proxy.com/',
+            'cache_ttl' => 60,
+            'mirror_dir' => '',
+            'min_supported' => '',
+            'notes_map' => [],
+            'admin_token' => '',
+        ];
+    }
+
+    private function settingsPath(): string
+    {
+        return $this->mirrorDir() . '/settings.json';
+    }
+
+    private function loadSettings(): array
+    {
+        $path = $this->settingsPath();
+        if (!is_file($path)) {
+            return [];
+        }
+        $data = json_decode((string) @file_get_contents($path), true);
+        return is_array($data) ? $data : [];
+    }
+
+    private function saveSettings(array $data): bool
+    {
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        if ($json === false) {
+            return false;
+        }
+        $path = $this->settingsPath();
+        if (@file_put_contents($path . '.tmp', $json, LOCK_EX) === false) {
+            return false;
+        }
+        @chmod($path . '.tmp', 0640);
+        return @rename($path . '.tmp', $path);
     }
 
     /** 从面板插件表里读用户填的配置 */
@@ -71,6 +118,12 @@ class UpdateController extends Controller
                 $out = $raw;
             }
             break;
+        }
+        $page = $this->loadSettings();
+        foreach ($page as $k => $v) {
+            if ($v !== '' && $v !== null) {
+                $out[$k] = $v;
+            }
         }
         return $out;
     }
@@ -339,7 +392,27 @@ class UpdateController extends Controller
         } catch (\Throwable $e) {
             $path = '';
         }
-        return str_starts_with($path, '/api/v1/xbone-u') ? '/api/v1/xbone-u' : '/api/v1/xbone/update';
+        if (str_starts_with($path, '/APP')) {
+            return '/APP';
+        }
+        return str_starts_with($path, '/api/v1/xbone-u')
+            ? '/api/v1/xbone-u'
+            : '/api/v1/xbone/update';
+    }
+
+
+    /** 发布页地址（/APP 就是页面本身） */
+    private function pagePath(): string
+    {
+        $base = $this->basePath();
+        return $base === '/APP' ? '/APP' : $base . '/admin';
+    }
+
+    /** 动作地址（save/check/login...） */
+    private function actionPath(string $name): string
+    {
+        $base = $this->basePath();
+        return $base === '/APP' ? '/APP/' . $name : $base . '/admin/' . $name;
     }
 
     private function normArch(string $arch): string
@@ -516,10 +589,10 @@ class UpdateController extends Controller
         // 还没有口令时，这个表单用于「设置口令」
         if ($token === '') {
             if (strlen($given) < 8) {
-                return redirect($this->basePath() . '/admin?e=2');
+                return redirect($this->pagePath() . '?e=2');
             }
             if (!$this->setAdminToken($given)) {
-                return redirect($this->basePath() . '/admin?e=3');
+                return redirect($this->pagePath() . '?e=3');
             }
             $cookie = cookie(
                 'xbone_admin',
@@ -532,10 +605,10 @@ class UpdateController extends Controller
                 false,
                 'lax'
             );
-            return redirect($this->basePath() . '/admin')->withCookie($cookie);
+            return redirect($this->pagePath())->withCookie($cookie);
         }
         if ($token === '' || $given === '' || !hash_equals($token, $given)) {
-            return redirect($this->basePath() . '/admin?e=1');
+            return redirect($this->pagePath() . '?e=1');
         }
         $cookie = cookie(
             'xbone_admin',
@@ -548,7 +621,7 @@ class UpdateController extends Controller
             false,
             'lax'
         );
-        return redirect($this->basePath() . '/admin')->withCookie($cookie);
+        return redirect($this->pagePath())->withCookie($cookie);
     }
 
     /** 后台页面：填哈希 + 更新说明 + 各平台包地址 */
@@ -603,7 +676,7 @@ class UpdateController extends Controller
             . '<title>XBONE 更新发布</title><style>'
             . 'body{margin:0;background:#080D20;color:#E8ECF8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
             . '.wrap{max-width:820px;margin:0 auto;padding:28px 18px 60px}'
-            . 'h1{font-size:20px;margin:0 0 4px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:20px}'
+            . 'h1{font-size:20px;margin:0 0 4px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:20px}.ver{font-size:11px;color:#F2C14E;border:1px solid rgba(242,193,78,.4);border-radius:999px;padding:1px 8px;vertical-align:middle;margin-left:6px}'
             . '.card{background:#1A1F36;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:16px;margin-bottom:16px}'
             . '.card h2{font-size:14px;margin:0 0 12px;color:#E8ECF8}'
             . 'label.field{display:block;margin-bottom:10px}'
@@ -621,9 +694,25 @@ class UpdateController extends Controller
             . '.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}'
             . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}'
             . '</style></head><body><div class="wrap">'
-            . '<h1>XBONE 更新发布</h1>'
-            . '<div class="sub">填写哈希与更新说明即可让所有客户端收到更新；安装包地址留空会自动取 GitHub 上的同名包。</div>'
-            . '<form class="card" method="post" action="/api/v1/xbone/update/admin/save' . $q . '">'
+            . '<h1>XBONE 更新发布 <span class="ver">v' . self::VERSION . '</span></h1>'
+            . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只从这里取版本和包。</div>'
+            . '<form class="card" method="post" action="' . $this->actionPath('settings') . $q . '">'
+            . '<h2>拉取设置</h2>'
+            . '<label class="field"><span>GitHub 仓库</span><input name="repo" value="'
+            . htmlspecialchars((string) $this->getConfig('repo', 'planessr/XBONE'), ENT_QUOTES)
+            . '"></label>'
+            . '<label class="field"><span>Release 标签</span><input name="release_tag" value="'
+            . htmlspecialchars((string) $this->getConfig('release_tag', 'latest'), ENT_QUOTES)
+            . '"></label>'
+            . '<label class="field"><span>加速前缀（服务器拉不动 GitHub 时用）</span><input name="proxy_prefix" value="'
+            . htmlspecialchars((string) $this->getConfig('proxy_prefix', ''), ENT_QUOTES)
+            . '"></label>'
+            . '<label class="field"><span>GitHub Token（可选）</span><input name="github_token" value="'
+            . htmlspecialchars((string) $this->getConfig('github_token', ''), ENT_QUOTES)
+            . '"></label>'
+            . '<div class="bar"><button class="ghost" type="submit">保存设置</button></div>'
+            . '</form>'
+            . '<form class="card" method="post" action="' . $this->actionPath('save') . $q . '">'
             . '<h2>发布一个版本</h2>'
             . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
             . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
@@ -650,11 +739,11 @@ class UpdateController extends Controller
             . 'const files=(l.downloads||{});for(const k in files){'
             . 'const el=document.querySelector("[name=\'files["+k+"]\']");if(el){el.value=files[k];}}}'
             . 'async function meta(){tip("正在检测 GitHub…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync"+q);'
+            . 'try{const r=await fetch("' . $this->actionPath('sync') . '"+q);'
             . 'const j=await r.json();const d=j.data||{};fill(d.latest);'
             . 'tip("检测到最新构建 "+((d.latest&&d.latest.version)||"（无）"));}catch(e){tip("检测失败: "+e)}}'
             . 'async function check(){tip("正在检测并下载包到服务器，大文件可能要一两分钟…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/check"+q,{method:"POST"});'
+            . 'try{const r=await fetch("' . $this->actionPath('check') . '"+q,{method:"POST"});'
             . 'const j=await r.json();const d=j.data||{};'
             . 'if(j.code!==200){tip("检测失败: "+(j.message||""));return}'
             . 'fill({version:d.build,published_at:d.published_at,notes:d.notes,downloads:d.files});'
@@ -700,11 +789,29 @@ class UpdateController extends Controller
             . '<h1>XBONE 更新发布</h1>'
             . '<div class="sub">' . htmlspecialchars($sub, ENT_QUOTES) . '</div>'
             . ($errText !== '' ? '<div class="err">' . htmlspecialchars($errText, ENT_QUOTES) . '</div>' : '')
-            . '<form method="post" action="' . htmlspecialchars($this->basePath() . '/admin/login', ENT_QUOTES) . '">'
+            . '<form method="post" action="' . htmlspecialchars($this->actionPath('login'), ENT_QUOTES) . '">'
             . '<input name="token" type="password" placeholder="' . htmlspecialchars($placeholder, ENT_QUOTES) . '" autofocus>'
             . '<button type="submit">' . htmlspecialchars($button, ENT_QUOTES) . '</button>'
             . '</form></div></body></html>';
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
+    }
+
+
+    /** 页面里保存仓库/加速/Token（不依赖面板配置） */
+    public function adminSettings(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response('forbidden', 403);
+        }
+        $data = $this->loadSettings();
+        foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token'] as $key) {
+            if ($request->has($key)) {
+                $data[$key] = trim((string) $request->input($key));
+            }
+        }
+        $this->saveSettings($data);
+        self::$cfgCache = [];
+        return redirect($this->pagePath() . '?s=1');
     }
 
     public function adminSave(Request $request)
@@ -753,7 +860,7 @@ class UpdateController extends Controller
             return response('保存失败，检查 storage 目录权限', 500);
         }
         $token = (string) $request->query('token', '');
-        $back = $this->basePath() . '/admin';
+        $back = $this->pagePath();
         if ($token !== '') {
             $back .= '?token=' . rawurlencode($token);
         }

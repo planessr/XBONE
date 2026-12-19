@@ -7,26 +7,37 @@ use Illuminate\Support\Facades\Route;
 use Plugin\XboneUpdate\Controllers\PingController;
 use Plugin\XboneUpdate\Controllers\UpdateController;
 
+/**
+ * XBONE 在线更新插件
+ *
+ * 插件本身只做两件事：把发布页挂到 /APP，把清单和下载接口挂出来。
+ * 设置、检测、发布都在 /APP 页面里完成，面板配置不需要填任何东西。
+ */
 class Plugin extends AbstractPlugin
 {
     public function boot(): void
     {
-        // 把更新接口地址暴露到公共配置里，客户端可自动发现（可选）
+        // 客户端可自动发现的两个地址
         $this->filter('guest_comm_config', function ($config) {
-            $config['xbone_update_base'] = '/api/v1/xbone/update';
+            $config['xbone_update_base'] = '/APP';
             $config['xbone_update_base_alt'] = '/api/v1/xbone-u';
             return $config;
         });
 
-        // 备用路由组：不经过插件那套路由中间件，直接挂到 api 组上。
-        // 面板插件路由如果因为中间件（在线校验、授权检查）卡住，这里不受影响。
-        Route::get('/api/v1/xbone-u', function () {
-            return redirect('/api/v1/xbone-u/admin');
-        });
-        Route::get('/api/v1/xbone/update', function () {
-            return redirect('/api/v1/xbone/update/admin');
-        });
+        // 主入口：打开 /APP 就是发布页
+        Route::get('/APP', [UpdateController::class, 'admin']);
+        Route::post('/APP/login', [UpdateController::class, 'adminLogin']);
+        Route::post('/APP/save', [UpdateController::class, 'adminSave']);
+        Route::post('/APP/settings', [UpdateController::class, 'adminSettings']);
+        Route::post('/APP/check', [UpdateController::class, 'adminCheck']);
+        Route::get('/APP/sync', [UpdateController::class, 'adminSync']);
+        Route::post('/APP/mirror', [UpdateController::class, 'adminMirror']);
+        Route::get('/APP/manifest', [UpdateController::class, 'manifest']);
+        Route::get('/APP/history', [UpdateController::class, 'history']);
+        Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
+        Route::get('/APP/ping', [PingController::class, 'index']);
 
+        // 备用入口：面板插件路由或 /APP 出问题时可切到这套
         Route::group(['prefix' => 'api/v1/xbone-u'], function () {
             Route::get('/ping', [PingController::class, 'index']);
             Route::get('/manifest', [UpdateController::class, 'manifest']);
@@ -35,6 +46,7 @@ class Plugin extends AbstractPlugin
             Route::get('/admin', [UpdateController::class, 'admin']);
             Route::post('/admin/login', [UpdateController::class, 'adminLogin']);
             Route::post('/admin/save', [UpdateController::class, 'adminSave']);
+            Route::post('/admin/settings', [UpdateController::class, 'adminSettings']);
             Route::post('/admin/check', [UpdateController::class, 'adminCheck']);
             Route::get('/admin/sync', [UpdateController::class, 'adminSync']);
             Route::post('/admin/mirror', [UpdateController::class, 'adminMirror']);
