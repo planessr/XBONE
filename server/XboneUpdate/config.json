@@ -1,7 +1,7 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "XBONE 客户端在线更新：从 GitHub Releases 拉取版本清单并下发（版本号 = 提交短哈希）",
   "author": "XBONE",
   "require": {
@@ -30,7 +30,7 @@
       "type": "string",
       "default": "redirect",
       "label": "下载模式",
-      "description": "redirect=302 跳到 GitHub（不占带宽）；proxy=服务器中转（支持断点续传）"
+      "description": "redirect=302 跳到 GitHub（不占带宽）；proxy=服务器实时中转（支持断点续传）；mirror=服务器先拉一份存本地，之后所有客户端都从服务器下"
     },
     "proxy_prefix": {
       "type": "string",
@@ -55,6 +55,12 @@
       "default": {},
       "label": "版本说明覆盖",
       "description": "可选。形如 {\"be4aab9\":\"本次更新内容\"}，用于覆盖提交信息"
+    },
+    "mirror_dir": {
+      "type": "string",
+      "default": "",
+      "label": "镜像目录",
+      "description": "mirror 模式下的落盘目录，留空用 storage/app/xbone-updates"
     }
   }
 }

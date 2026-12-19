@@ -1,0 +1,21 @@
+name: Plugin lint
+
+on:
+  push:
+    paths:
+      - 'server/**'
+  workflow_dispatch:
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: Lint plugin
+        run: |
+          set -e
+          find server -name '*.php' -print0 | xargs -0 -n1 php -l

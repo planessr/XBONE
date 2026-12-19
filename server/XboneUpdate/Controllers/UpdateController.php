@@ -60,9 +60,11 @@ class UpdateController extends PluginController
         }
         $release = $this->fetchRelease();
         $target = null;
-        foreach (($release['assets'] ?? []) as $asset) {
-            if (($asset['name'] ?? '') === $name) {
-                $target = $asset['browser_download_url'] ?? null;
+        $asset = null;
+        foreach (($release['assets'] ?? []) as $item) {
+            if (($item['name'] ?? '') === $name) {
+                $asset = $item;
+                $target = $item['browser_download_url'] ?? null;
                 break;
             }
         }
@@ -71,6 +73,10 @@ class UpdateController extends PluginController
         }
 
         $mode = (string) $this->getConfig('download_mode', 'redirect');
+        if ($mode === 'mirror') {
+            $this->mirror($name, $target, isset($asset) ? (int) ($asset['size'] ?? 0) : 0, $request);
+            return response('', 500);
+        }
         if ($mode !== 'proxy') {
             $prefix = (string) $this->getConfig('proxy_prefix', '');
             $url = ($prefix !== '' ? rtrim($prefix, '/') . '/' : '') . $target;
@@ -136,6 +142,165 @@ class UpdateController extends PluginController
         }
         curl_exec($ch);
         curl_close($ch);
+        exit;
+    }
+
+    /**
+     * mirror 模式：服务器把 GitHub 上的包拉一遍落到本地，之后所有客户端都从服务器下。
+     * 支持断点续传、并发去重（flock）、大小校验。
+     */
+    private function mirror(string $name, string $target, int $expectedSize, Request $request): void
+    {
+        $dir = trim((string) $this->getConfig('mirror_dir', ''));
+        if ($dir === '') {
+            $dir = storage_path('app/xbone-updates');
+        }
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $file = rtrim($dir, '/') . '/' . $name;
+
+        $needFetch = !is_file($file);
+        if (!$needFetch && $expectedSize > 0 && filesize($file) !== $expectedSize) {
+            $needFetch = true;
+        }
+        if ($needFetch) {
+            $lockPath = $file . '.lock';
+            $lock = @fopen($lockPath, 'c');
+            if ($lock === false || !flock($lock, LOCK_EX)) {
+                if ($lock) {
+                    fclose($lock);
+                }
+                http_response_code(503);
+                header('Retry-After: 5');
+                echo 'mirror busy';
+                exit;
+            }
+            try {
+                $stillNeed = !is_file($file) ||
+                    ($expectedSize > 0 && filesize($file) !== $expectedSize);
+                if ($stillNeed) {
+                    $tmp = $file . '.part';
+                    if (!$this->downloadTo($target, $tmp)) {
+                        @unlink($tmp);
+                        flock($lock, LOCK_UN);
+                        fclose($lock);
+                        http_response_code(502);
+                        echo 'mirror download failed';
+                        exit;
+                    }
+                    @rename($tmp, $file);
+                }
+            } catch (\Throwable $e) {
+                @unlink($file . '.part');
+                flock($lock, LOCK_UN);
+                fclose($lock);
+                http_response_code(502);
+                echo 'mirror error: ' . $e->getMessage();
+                exit;
+            }
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+
+        if (!is_file($file)) {
+            http_response_code(502);
+            echo 'mirror missing';
+            exit;
+        }
+        $this->sendFile($file, $name, $request);
+    }
+
+    private function downloadTo(string $url, string $dest): bool
+    {
+        $fp = @fopen($dest, 'wb');
+        if ($fp === false) {
+            return false;
+        }
+        $prefix = trim((string) $this->getConfig('proxy_prefix', ''));
+        $sources = [$url];
+        if ($prefix !== '') {
+            $sources[] = rtrim($prefix, '/') . '/' . $url;
+        }
+        foreach ($sources as $src) {
+            $ch = curl_init($src);
+            curl_setopt_array($ch, [
+                CURLOPT_FILE => $fp,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 8,
+                CURLOPT_TIMEOUT => 1800,
+                CURLOPT_USERAGENT => 'XBONE-Update-Plugin',
+            ]);
+            $ok = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            curl_close($ch);
+            if ($ok !== false && $code >= 200 && $code < 300) {
+                fclose($fp);
+                return true;
+            }
+            ftruncate($fp, 0);
+            rewind($fp);
+        }
+        fclose($fp);
+        return false;
+    }
+
+    /** 带 Range 的文件输出（自己实现，避免依赖框架版本的 sendfile 行为） */
+    private function sendFile(string $path, string $name, Request $request): void
+    {
+        $size = (int) filesize($path);
+        $start = 0;
+        $end = $size > 0 ? $size - 1 : 0;
+        $code = 200;
+        $range = (string) $request->header('Range', '');
+        if ($range !== '' && preg_match('/bytes=(\d*)-(\d*)/', $range, $m)) {
+            if ($m[1] !== '') {
+                $start = (int) $m[1];
+            }
+            if ($m[2] !== '') {
+                $end = (int) $m[2];
+            }
+            if ($end >= $size) {
+                $end = $size - 1;
+            }
+            if ($start > $end) {
+                http_response_code(416);
+                header('Content-Range: bytes */' . $size);
+                exit;
+            }
+            $code = 206;
+        }
+
+        $length = $end - $start + 1;
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+        http_response_code($code);
+        header('Content-Type: application/vnd.android.package-archive');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        header('Accept-Ranges: bytes');
+        header('Content-Length: ' . $length);
+        header('X-Accel-Buffering: no');
+        if ($code === 206) {
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+        }
+
+        $fp = @fopen($path, 'rb');
+        if ($fp === false) {
+            exit;
+        }
+        fseek($fp, $start);
+        $left = $length;
+        while ($left > 0 && !feof($fp)) {
+            $chunk = fread($fp, min(262144, $left));
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            echo $chunk;
+            $left -= strlen($chunk);
+            flush();
+        }
+        fclose($fp);
         exit;
     }
 
