@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/clash/clash.dart';
@@ -21,6 +23,7 @@ import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
 import 'package:fl_clash/xboard/router/app_router.dart' as xboard_router;
 import 'package:fl_clash/xboard/features/initialization/initialization.dart';
 import 'package:fl_clash/xboard/features/update_check/services/update_repository.dart';
+import 'package:fl_clash/xboard/features/update_check/providers/update_controller.dart';
 
 class Application extends ConsumerStatefulWidget {
   const Application({
@@ -38,6 +41,11 @@ class ApplicationState extends ConsumerState<Application> {
 
   Timer? _autoUpdateGroupTaskTimer;
   Timer? _autoUpdateProfilesTaskTimer;
+
+  /// 进入应用自动检测更新（仅安卓）
+  bool _updateChecking = false;
+  DateTime? _lastUpdateCheckAt;
+  AppLifecycleListener? _updateLifecycleListener;
 
   /// 设置里改了内核相关配置（DNS/路由/端口/模式/TUN…）后的重新应用定时器
   Timer? _applyConfigTimer;
@@ -91,6 +99,19 @@ class ApplicationState extends ConsumerState<Application> {
         }
       });
     });
+
+    _updateLifecycleListener = AppLifecycleListener(
+      onResume: () {
+        if (!mounted) return;
+        final last = _lastUpdateCheckAt;
+        if (last != null &&
+            DateTime.now().difference(last) <
+                const Duration(minutes: 10)) {
+          return;
+        }
+        _checkForUpdates();
+      },
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       final currentContext = globalState.navigatorKey.currentContext;
@@ -153,75 +174,47 @@ class ApplicationState extends ConsumerState<Application> {
     });
   }
 
-  /// 检查应用更新
+  /// 检查应用更新：进入应用自动检测，发现新版本直接跳「版本与更新」页并开始下载。
+  /// 只认面板插件下发的清单，不直连 GitHub。仅安卓端生效。
   void _checkForUpdates() {
-    // 延迟 5 秒后检查：只认面板插件下发的清单，不直连 GitHub
-    Future.delayed(const Duration(seconds: 5), () async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (_updateChecking) return;
+    _updateChecking = true;
+
+    Future.delayed(const Duration(seconds: 2), () async {
       try {
         debugPrint('[Application] 开始检查更新（面板插件）');
         final manifest = await ref.read(updateRepositoryProvider).load();
-        final hasUpdate = manifest.hasUpdate;
-        if (!hasUpdate || !mounted) {
+        _lastUpdateCheckAt = DateTime.now();
+        final latest = manifest.latest;
+        if (!manifest.hasUpdate || !mounted) {
           debugPrint('[Application] 已是最新版本');
           return;
         }
         final ctx = globalState.navigatorKey.currentContext;
         if (ctx == null) return;
-        final latest = manifest.latest;
-        debugPrint('[Application] 发现新版本: ${latest?.version}');
-        showDialog(
-          context: ctx,
-          barrierDismissible: !manifest.force,
-          builder: (dialogContext) => AlertDialog(
-            backgroundColor: const Color(0xFF1A1F36),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Text(
-              '发现新版本 ${latest?.version ?? ''}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFE8ECF8),
-              ),
-            ),
-            content: Text(
-              (latest?.notes ?? '').trim().isEmpty
-                  ? '面板已发布新版本，建议立即更新。'
-                  : (latest!.notes.trim().split('\n').take(6).join('\n')),
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.6,
-                color: Color(0xFF8E9AB8),
-              ),
-            ),
-            actions: [
-              if (!manifest.force)
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text(
-                    '以后再说',
-                    style: TextStyle(color: Color(0xFF6C7896)),
-                  ),
-                ),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  final router = globalState.navigatorKey.currentContext;
-                  if (router != null) {
-                    GoRouter.of(router).push('/update');
-                  }
-                },
-                child: const Text(
-                  '去更新',
-                  style: TextStyle(color: Color(0xFF596DEB)),
-                ),
-              ),
-            ],
-          ),
-        );
+
+        debugPrint('[Application] 发现新版本: ${latest?.version}，跳转更新页并下载');
+        // ignore: use_build_context_synchronously
+        GoRouter.of(ctx).push('/update');
+
+        // 等更新页挂载后再触发下载（页面上有进度和取消）
+        Future.delayed(const Duration(milliseconds: 700), () async {
+          if (!mounted) return;
+          try {
+            final controller = ref.read(updateControllerProvider.notifier);
+            await controller.load();
+            final state = ref.read(updateControllerProvider);
+            if (state.downloadedPath != null || state.downloading) return;
+            await controller.download();
+          } catch (e) {
+            debugPrint('[Application] 自动下载失败: $e');
+          }
+        });
       } catch (e) {
         debugPrint('[Application] 检查更新失败（静默）: $e');
+      } finally {
+        _updateChecking = false;
       }
     });
   }
@@ -438,6 +431,7 @@ class ApplicationState extends ConsumerState<Application> {
 
   @override
   Future<void> dispose() async {
+    _updateLifecycleListener?.dispose();
     try {
       linkManager.destroy();
       _autoUpdateGroupTaskTimer?.cancel();
