@@ -334,6 +334,22 @@ class UpdateController extends PluginController
         return @rename($tmp, $path);
     }
 
+    /** 架构别名归一，保证客户端能精确命中 os-arch */
+    private function normArch(string $arch): string
+    {
+        $a = strtolower($arch);
+        $map = [
+            'arm64-v8a' => 'arm64',
+            'aarch64' => 'arm64',
+            'x86_64' => 'amd64',
+            'x64' => 'amd64',
+            'armv7' => 'arm',
+            'armv7l' => 'arm',
+            'arm' => 'arm',
+        ];
+        return $map[$a] ?? $a;
+    }
+
     private function mergeAdminReleases(array $base, array $ghDownloads): array
     {
         $admin = $this->loadAdminReleases();
@@ -631,7 +647,7 @@ class UpdateController extends PluginController
                 } else {
                     $failed[] = $name;
                 }
-                $files[strtolower($m[2]) . '-' . strtolower($m[3])] =
+                $files[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
                     url('/api/v1/xbone/update/download/' . rawurlencode($name));
             }
             if ($build === '') {
@@ -794,7 +810,7 @@ class UpdateController extends PluginController
             $platform = strtolower($m[2]);
             $arch = strtolower($m[3]);
             $assetsByBuild[$build][] = $name;
-            $downloads[$platform . '-' . $arch] = url(
+            $downloads[$platform . '-' . $this->normArch($arch)] = url(
                 '/api/v1/xbone/update/download/' . rawurlencode($name)
             );
             $sizes[$build] = max($sizes[$build] ?? 0, (int) ($asset['size'] ?? 0));
