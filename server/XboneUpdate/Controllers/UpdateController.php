@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.7';
+    public const VERSION = '1.5.8';
 
 
     /** 插件配置缓存（本请求内） */
@@ -227,6 +227,54 @@ class UpdateController extends Controller
     }
 
     // ------------------------------------------------------------------
+    // 进度（检测/下载时页面轮询这个）
+    // ------------------------------------------------------------------
+
+    /** @var array{0:int,1:int}|null 当前文件在整体进度里占的区间 */
+    private $progressSpan = null;
+
+    private function progressPath(): string
+    {
+        return $this->mirrorDir() . '/.progress.json';
+    }
+
+    private function progressWrite(int $percent, string $message, bool $running = true, ?string $error = null): void
+    {
+        $state = [
+            'running' => $running,
+            'percent' => max(0, min(100, $percent)),
+            'message' => $message,
+            'error' => $error,
+            'updated_at' => gmdate('c'),
+        ];
+        $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json !== false) {
+            @file_put_contents($this->progressPath() . '.tmp', $json, LOCK_EX);
+            @rename($this->progressPath() . '.tmp', $this->progressPath());
+        }
+    }
+
+    private function progressFail(string $message): void
+    {
+        $this->progressWrite(100, $message, false, $message);
+        $this->progressSpan = null;
+    }
+
+    /** 页面轮询用：返回当前进度 */
+    public function progress(Request $request)
+    {
+        if (!$this->adminAuthorized($request)) {
+            return response()->json(['code' => 403, 'message' => 'forbidden', 'data' => null]);
+        }
+        $raw = @file_get_contents($this->progressPath());
+        $data = $raw ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            $data = ['running' => false, 'percent' => 0, 'message' => '', 'error' => null, 'updated_at' => ''];
+        }
+        return response()->json(['code' => 200, 'message' => 'ok', 'data' => $data]);
+    }
+
+    // ------------------------------------------------------------------
     // 文件缓存（不依赖 Redis）
     // ------------------------------------------------------------------
 
@@ -275,7 +323,7 @@ class UpdateController extends Controller
     }
 
     /** 把一个包缓存到本地，已存在且大小一致就跳过 */
-    private function cacheAsset(string $name, string $url, int $expectedSize): bool
+    private function cacheAsset(string $name, string $url, int $expectedSize, ?string $label = null): bool
     {
         $local = $this->mirrorDir() . '/' . $name;
         if (is_file($local) && ($expectedSize <= 0 || filesize($local) === $expectedSize)) {
@@ -287,7 +335,7 @@ class UpdateController extends Controller
                 if (!is_file($local) ||
                     ($expectedSize > 0 && filesize($local) !== $expectedSize)) {
                     $tmp = $local . '.part';
-                    if ($this->downloadTo($url, $tmp)) {
+                    if ($this->downloadTo($url, $tmp, $label)) {
                         @rename($tmp, $local);
                     } else {
                         @unlink($tmp);
@@ -304,7 +352,7 @@ class UpdateController extends Controller
             ($expectedSize <= 0 || filesize($local) === $expectedSize);
     }
 
-    private function downloadTo(string $url, string $dest): bool
+    private function downloadTo(string $url, string $dest, ?string $label = null): bool
     {
         $fp = @fopen($dest, 'wb');
         if ($fp === false) {
@@ -322,8 +370,29 @@ class UpdateController extends Controller
                 CURLOPT_FOLLOWLOCATION => true,
                 CURLOPT_MAXREDIRS => 8,
                 CURLOPT_TIMEOUT => 1800,
+                CURLOPT_NOPROGRESS => false,
                 CURLOPT_USERAGENT => 'XBONE-Update-Plugin',
             ]);
+            if ($label !== null) {
+                $span = $this->progressSpan;
+                curl_setopt($ch, CURLOPT_PROGRESSFUNCTION, function ($c, $total, $now) use ($label, $span) {
+                    $total = (int) $total;
+                    $now = (int) $now;
+                    if ($total <= 0) {
+                        return 0;
+                    }
+                    $ratio = $now / $total;
+                    if (is_array($span)) {
+                        $pct = (int) round($span[0] + $ratio * $span[1]);
+                    } else {
+                        $pct = (int) round($ratio * 100);
+                    }
+                    $mb = $now / 1048576;
+                    $mbAll = $total / 1048576;
+                    $this->progressWrite($pct, sprintf('下载 %s  %.1f / %.1f MB', $label, $mb, $mbAll));
+                    return 0;
+                });
+            }
             $ok = curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             curl_close($ch);
@@ -746,7 +815,7 @@ class UpdateController extends Controller
             $v = htmlspecialchars((string) ($item['version'] ?? ''), ENT_QUOTES);
             $d = htmlspecialchars((string) ($item['published_at'] ?? ''), ENT_QUOTES);
             $n = htmlspecialchars((string) ($item['notes'] ?? ''), ENT_QUOTES);
-            $rows .= '<tr><td class="v">' . $v . '</td><td>' . $d
+            $rows .= '<tr><td class="v">' . $v . '</td><td class="t" data-utc="' . $d . '">' . $d
                 . '</td><td class="notes">' . nl2br($n) . '</td></tr>';
         }
         if ($rows === '') {
@@ -795,7 +864,12 @@ class UpdateController extends Controller
             . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
             . '.empty{color:#6C7896;text-align:center;padding:18px 0}'
             . '.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}'
-            . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}'
+            . '.tip{color:#6C7896;font-size:11.5px;margin-top:8px}'
+            . '.prog{margin-top:12px;display:none}.prog.on{display:block}'
+            . '.progtrack{height:8px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}'
+            . '.progfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#F2C14E,#E0A72E);transition:width .35s ease}'
+            . '.progtext{color:#9AA6C4;font-size:11.5px;margin-top:6px;display:flex;justify-content:space-between;gap:10px}'
+            . '.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}'
             . '</style></head><body><div class="wrap">'
             . '<h1>XBONE 更新发布 <span class="ver">v' . self::VERSION . '</span></h1>'
             . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只从这里取版本和包。</div>'
@@ -821,7 +895,7 @@ class UpdateController extends Controller
             . '<h2>发布一个版本</h2>'
             . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
             . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
-            . '<label class="field"><span>发布时间</span>'
+            . '<label class="field"><span>发布时间（UTC，留空=现在）</span>'
             . '<input name="published_at" value="' . $published . '" placeholder="2026-12-19T14:00:00Z"></label>'
             . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
             . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
@@ -831,6 +905,8 @@ class UpdateController extends Controller
             . '<button class="ghost" type="button" onclick="check()">检测更新（下载到服务器）</button>'
             . '<button class="ghost" type="button" onclick="meta()">只取版本信息（不下载）</button>'
             . '</div>'
+            . '<div class="prog" id="prog"><div class="progtrack"><i class="progfill" id="progfill"></i></div>'
+            . '<div class="progtext"><span id="progmsg"></span><span id="progpct"></span></div></div>'
             . '<div class="tip" id="tip"></div>'
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
@@ -847,6 +923,24 @@ class UpdateController extends Controller
             . '</div><script>'
             . 'const q=' . json_encode($q) . ';'
             . 'function tip(t){document.getElementById("tip").textContent=t}'
+            . 'function localize(){document.querySelectorAll("[data-utc]").forEach(function(el){'
+            . 'const raw=el.getAttribute("data-utc");if(!raw)return;'
+            . 'const d=new Date(raw);if(isNaN(d.getTime()))return;'
+            . 'el.textContent=d.toLocaleString("zh-CN",{hour12:false,year:"numeric",month:"2-digit",'
+            . 'day:"2-digit",hour:"2-digit",minute:"2-digit"});});}'
+            . 'localize();'
+            . 'function setProg(p,msg){const box=document.getElementById("prog");'
+            . 'box.classList.add("on");'
+            . 'document.getElementById("progfill").style.width=Math.max(2,Math.min(100,p))+"%";'
+            . 'document.getElementById("progpct").textContent=Math.round(p)+"%";'
+            . 'if(msg)document.getElementById("progmsg").textContent=msg;}'
+            . 'let polling=false;'
+            . 'async function watch(){if(polling)return;polling=true;'
+            . 'while(polling){try{const r=await fetch("' . $this->actionPath('progress') . '"+q,{cache:"no-store"});'
+            . 'const j=await r.json();const d=j.data||{};'
+            . 'setProg(d.percent||0,d.message||"");'
+            . 'if(d.running===false&&d.percent>=100){polling=false;break;}}catch(e){}'
+            . 'await new Promise(function(r){setTimeout(r,700)});}}'
             . 'function fill(l){if(!l)return;'
             . 'if(l.version){document.querySelector("[name=version]").value=l.version;'
             . 'document.querySelector("[name=published_at]").value=l.published_at||"";'
@@ -858,13 +952,17 @@ class UpdateController extends Controller
             . 'const j=await r.json();const d=j.data||{};fill(d.latest);'
             . 'tip("检测到最新构建 "+((d.latest&&d.latest.version)||"（无）"));}catch(e){tip("检测失败: "+e)}}'
             . 'async function check(){tip("正在检测并下载包到服务器，大文件可能要一两分钟…");'
+            . 'setProg(2,"正在读取 GitHub Release 列表…");watch();'
             . 'try{const r=await fetch("' . $this->actionPath('check') . '"+q,{method:"POST"});'
             . 'const j=await r.json();const d=j.data||{};'
-            . 'if(j.code!==200){tip("检测失败: "+(j.message||""));return}'
+            . 'if(j.code!==200){polling=false;tip("检测失败: "+(j.message||""));'
+            . 'setProg(100,"检测失败");return}'
+            . 'polling=false;setProg(100,"完成");'
             . 'fill({version:d.build,published_at:d.published_at,notes:d.notes,downloads:d.files});'
             . 'tip("已检测到 "+d.build+"，服务器已缓存 "+((d.mirrored||[]).length)+" 个包"'
             . '+(((d.failed||[]).length)?"，失败: "+d.failed.join(", "):"")+"\\n目录: "+(d.dir||""));'
-            . '}catch(e){tip("检测失败: "+e)}}'
+            . 'setTimeout(function(){location.reload()},1500);'
+            . '}catch(e){polling=false;setProg(100,"检测失败");tip("检测失败: "+e)}}'
             . '</script></body></html>';
 
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
@@ -1013,6 +1111,7 @@ class UpdateController extends Controller
             return response()->json(['code' => 403, 'message' => 'forbidden', 'data' => null]);
         }
         try {
+            $this->progressWrite(2, '正在读取 GitHub Release 列表…');
             $this->cacheForget();
             $release = $this->fetchRelease();
             $build = '';
@@ -1030,9 +1129,17 @@ class UpdateController extends Controller
                     $build = strtolower($m0[1]);
                 }
             }
-            $files = [];
-            $mirrored = [];
-            $failed = [];
+            if ($build === '') {
+                $this->progressFail('Release 里没有形如 XBONE-<hash>-<os>-<arch> 的包');
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Release 里没有形如 XBONE-<hash>-<os>-<arch> 的包',
+                    'data' => null,
+                ]);
+            }
+
+            // 先收齐这一版要下载的包，才能算出整体进度
+            $targets = [];
             foreach (($release['assets'] ?? []) as $asset) {
                 $name = (string) ($asset['name'] ?? '');
                 if (!preg_match(
@@ -1043,29 +1150,39 @@ class UpdateController extends Controller
                 )) {
                     continue;
                 }
-                $hash = strtolower($m[1]);
-                if ($hash !== $build) {
+                if (strtolower($m[1]) !== $build) {
                     continue;
                 }
                 $url = (string) ($asset['browser_download_url'] ?? '');
                 if ($url === '') {
                     continue;
                 }
-                if ($this->cacheAsset($name, $url, (int) ($asset['size'] ?? 0))) {
-                    $mirrored[] = $name;
+                $targets[] = [
+                    'name' => $name,
+                    'url' => $url,
+                    'size' => (int) ($asset['size'] ?? 0),
+                    'key' => strtolower($m[2]) . '-' . $this->normArch($m[3]),
+                ];
+            }
+
+            $files = [];
+            $mirrored = [];
+            $failed = [];
+            $count = max(1, count($targets));
+            foreach ($targets as $index => $target) {
+                $base = 6 + (int) floor(88 * $index / $count);
+                $span = (int) ceil(88 / $count);
+                $this->progressSpan = [$base, max(1, $span)];
+                $this->progressWrite($base, '准备下载 ' . $target['name']);
+                if ($this->cacheAsset($target['name'], $target['url'], $target['size'], $target['name'])) {
+                    $mirrored[] = $target['name'];
                 } else {
-                    $failed[] = $name;
+                    $failed[] = $target['name'];
                 }
-                $files[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
-                    url($this->basePath() . '/download/' . rawurlencode($name));
+                $files[$target['key']] = url($this->basePath() . '/download/' . rawurlencode($target['name']));
             }
-            if ($build === '') {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Release 里没有形如 XBONE-<hash>-<os>-<arch> 的包',
-                    'data' => null,
-                ]);
-            }
+            $this->progressSpan = null;
+            $this->progressWrite(95, '下载完成，正在写入发布记录…');
 
             $notes = '';
             foreach ($this->safeCommits() as $item) {
@@ -1104,6 +1221,7 @@ class UpdateController extends Controller
             ]);
             $this->saveAdminReleases(array_slice($kept, 0, 50));
             $this->cacheForget();
+            $this->progressWrite(100, '完成：' . $build . ' 已发布', false);
 
             return response()->json([
                 'code' => 200,
@@ -1118,6 +1236,7 @@ class UpdateController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
+            $this->progressFail('检测失败：' . $e->getMessage());
             return response()->json(['code' => 500, 'message' => $e->getMessage(), 'data' => null]);
         }
     }

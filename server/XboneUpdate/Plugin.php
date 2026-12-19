@@ -37,6 +37,7 @@ class Plugin extends AbstractPlugin
         Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
         Route::get('/APP/ping', [PingController::class, 'index']);
         Route::get('/APP/ver', [UpdateController::class, 'ver']);
+        Route::get('/APP/progress', [UpdateController::class, 'progress']);
         Route::get('/APP/{key}', [UpdateController::class, 'adminKey'])
             ->where('key', '[A-Za-z0-9_-]{4,64}');
 
@@ -53,6 +54,7 @@ class Plugin extends AbstractPlugin
         Route::get('/app/download/{name}', [UpdateController::class, 'download']);
         Route::get('/app/ping', [PingController::class, 'index']);
         Route::get('/app/ver', [UpdateController::class, 'ver']);
+        Route::get('/app/progress', [UpdateController::class, 'progress']);
         Route::get('/app/{key}', [UpdateController::class, 'adminKey'])
             ->where('key', '[A-Za-z0-9_-]{4,64}');
 
@@ -60,6 +62,7 @@ class Plugin extends AbstractPlugin
         Route::group(['prefix' => 'api/v1/xbone-u'], function () {
             Route::get('/ping', [PingController::class, 'index']);
             Route::get('/ver', [UpdateController::class, 'ver']);
+            Route::get('/progress', [UpdateController::class, 'progress']);
             Route::get('/manifest', [UpdateController::class, 'manifest']);
             Route::get('/history', [UpdateController::class, 'history']);
             Route::get('/download/{name}', [UpdateController::class, 'download']);
