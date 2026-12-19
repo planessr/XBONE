@@ -331,25 +331,92 @@ class UpdateController extends PluginController
     {
         $token = trim((string) $this->getConfig('admin_token', ''));
         if ($token === '') {
-            return false;
+            // 没设口令时只认面板里已登录的管理员，避免裸奔
+            return $this->panelAdmin();
         }
         $given = (string) $request->query('token', '');
         if ($given === '') {
             $given = (string) $request->header('X-Admin-Token', '');
         }
-        return $given !== '' && hash_equals($token, $given);
+        if ($given !== '' && hash_equals($token, $given)) {
+            return true;
+        }
+        $cookie = (string) $request->cookie('xbone_admin', '');
+        if ($cookie !== '' && hash_equals($this->adminCookieValue($token), $cookie)) {
+            return true;
+        }
+        return $this->panelAdmin();
+    }
+
+    /** 面板后台已登录的管理员可直接进发布页，不用输口令 */
+    private function panelAdmin(): bool
+    {
+        try {
+            foreach (['admin', 'web'] as $guard) {
+                $auth = auth($guard);
+                if (!$auth->check()) {
+                    continue;
+                }
+                $user = $auth->user();
+                if ($user === null) {
+                    continue;
+                }
+                $isAdmin = $user->is_admin ?? null;
+                if ($isAdmin !== null) {
+                    if ((bool) $isAdmin) {
+                        return true;
+                    }
+                    continue;
+                }
+                if (method_exists($user, 'hasRole') && $user->hasRole('admin')) {
+                    return true;
+                }
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+        return false;
+    }
+
+    private function adminCookieValue(string $token): string
+    {
+        return hash_hmac(
+            'sha256',
+            'xbone_admin|' . $token,
+            (string) config('app.key', 'xbone-update')
+        );
+    }
+
+    /** 用口令登录一次，之后靠 cookie 免输 */
+    public function adminLogin(Request $request)
+    {
+        $token = trim((string) $this->getConfig('admin_token', ''));
+        $given = trim((string) $request->input('token', ''));
+        if ($token === '' || $given === '' || !hash_equals($token, $given)) {
+            return redirect('/api/v1/xbone/update/admin?e=1');
+        }
+        $cookie = cookie(
+            'xbone_admin',
+            $this->adminCookieValue($token),
+            60 * 24 * 30,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            'lax'
+        );
+        return redirect('/api/v1/xbone/update/admin')->withCookie($cookie);
     }
 
     /** 后台页面：填哈希 + 更新说明 + 各平台包地址 */
     public function admin(Request $request)
     {
         if (!$this->adminAuthorized($request)) {
-            return response(
-                'XboneUpdate 后台未授权：请在插件配置里填写 admin_token，然后访问 ?token=你的token',
-                403
-            );
+            return $this->renderLogin((string) $request->query('e', '') === '1');
         }
         $token = (string) $request->query('token', '');
+        $q = $token !== '' ? '?token=' . rawurlencode($token) : '';
         $releases = $this->loadAdminReleases();
         $latest = $releases[0] ?? [];
         $files = is_array($latest['files'] ?? null) ? $latest['files'] : [];
@@ -385,7 +452,6 @@ class UpdateController extends PluginController
             (string) ($latest['published_at'] ?? gmdate('c')),
             ENT_QUOTES
         );
-        $tokenHtml = htmlspecialchars($token, ENT_QUOTES);
 
         $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -412,7 +478,7 @@ class UpdateController extends PluginController
             . '</style></head><body><div class="wrap">'
             . '<h1>XBONE 更新发布</h1>'
             . '<div class="sub">填写哈希与更新说明即可让所有客户端收到更新；安装包地址留空会自动取 GitHub 上的同名包。</div>'
-            . '<form class="card" method="post" action="/api/v1/xbone/update/admin/save?token=' . $tokenHtml . '">'
+            . '<form class="card" method="post" action="/api/v1/xbone/update/admin/save' . $q . '">'
             . '<h2>发布一个版本</h2>'
             . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
             . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
@@ -430,7 +496,7 @@ class UpdateController extends PluginController
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
             . '</div><script>'
-            . 'const token=' . json_encode($token) . ';'
+            . 'const q=' . json_encode($q) . ';'
             . 'function tip(t){document.getElementById("tip").textContent=t}'
             . 'function fill(l){if(!l)return;'
             . 'if(l.version){document.querySelector("[name=version]").value=l.version;'
@@ -439,11 +505,11 @@ class UpdateController extends PluginController
             . 'const files=(l.downloads||{});for(const k in files){'
             . 'const el=document.querySelector("[name=\'files["+k+"]\']");if(el){el.value=files[k];}}}'
             . 'async function meta(){tip("正在检测 GitHub…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync?token="+encodeURIComponent(token));'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/sync"+q);'
             . 'const j=await r.json();const d=j.data||{};fill(d.latest);'
             . 'tip("检测到最新构建 "+((d.latest&&d.latest.version)||"（无）"));}catch(e){tip("检测失败: "+e)}}'
             . 'async function check(){tip("正在检测并下载包到服务器，大文件可能要一两分钟…");'
-            . 'try{const r=await fetch("/api/v1/xbone/update/admin/check?token="+encodeURIComponent(token),{method:"POST"});'
+            . 'try{const r=await fetch("/api/v1/xbone/update/admin/check"+q,{method:"POST"});'
             . 'const j=await r.json();const d=j.data||{};'
             . 'if(j.code!==200){tip("检测失败: "+(j.message||""));return}'
             . 'fill({version:d.build,published_at:d.published_at,notes:d.notes,downloads:d.files});'
@@ -452,6 +518,35 @@ class UpdateController extends PluginController
             . '}catch(e){tip("检测失败: "+e)}}'
             . '</script></body></html>';
 
+        return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    /** 首次进入时的口令输入页 */
+    private function renderLogin(bool $wrong)
+    {
+        $msg = $wrong ? '口令不对，再试一次' : '第一次进入需要输入一次口令，之后这台设备会记住';
+        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>XBONE 更新发布</title><style>'
+            . 'body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
+            . 'background:#080D20;color:#E8ECF8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+            . '.box{width:min(380px,88vw);background:#1A1F36;border:1px solid rgba(255,255,255,.07);'
+            . 'border-radius:18px;padding:24px}'
+            . 'h1{font-size:18px;margin:0 0 6px}.sub{color:#8E9AB8;font-size:12.5px;margin-bottom:18px}'
+            . 'input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.04);'
+            . 'border:1px solid rgba(255,255,255,.08);border-radius:10px;color:#E8ECF8;'
+            . 'padding:11px 12px;font:13px/1.5 inherit;outline:none;margin-bottom:12px}'
+            . 'button{width:100%;cursor:pointer;border:0;border-radius:10px;padding:11px;font-size:13px;'
+            . 'font-weight:600;background:linear-gradient(90deg,#596DEB,#4A3FC8);color:#fff}'
+            . '.err{color:#FF9B9B;font-size:12px;margin-bottom:10px}'
+            . '</style></head><body><div class="box">'
+            . '<h1>XBONE 更新发布</h1>'
+            . '<div class="sub">' . htmlspecialchars($msg, ENT_QUOTES) . '</div>'
+            . ($wrong ? '<div class="err">口令不正确</div>' : '')
+            . '<form method="post" action="/api/v1/xbone/update/admin/login">'
+            . '<input name="token" type="password" placeholder="插件配置里的 admin_token" autofocus>'
+            . '<button type="submit">进入发布页</button>'
+            . '</form></div></body></html>';
         return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
     }
 
@@ -497,11 +592,15 @@ class UpdateController extends PluginController
         }
         $ok = $this->saveAdminReleases($kept);
         Cache::forget(self::CACHE_KEY);
-        $token = (string) $request->query('token', '');
         if (!$ok) {
             return response('保存失败，检查 storage 目录权限', 500);
         }
-        return redirect('/api/v1/xbone/update/admin?token=' . rawurlencode($token));
+        $token = (string) $request->query('token', '');
+        $back = '/api/v1/xbone/update/admin';
+        if ($token !== '') {
+            $back .= '?token=' . rawurlencode($token);
+        }
+        return redirect($back);
     }
 
     public function adminSync(Request $request)
