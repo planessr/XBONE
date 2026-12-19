@@ -1,8 +1,8 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.5.4",
-  "description": "发布页：站点地址 + /APP（口令在页面里自己设）｜客户端接口：站点地址 + /APP/manifest",
+  "version": "1.5.5",
+  "description": "发布页：站点地址 + /APP/xbone2026（私密路径，换口令即换路径）｜客户端接口：站点地址 + /APP/manifest",
   "author": "XBONE",
   "require": {
     "xboard": ">=1.0.0"
@@ -10,15 +10,15 @@
   "config": {
     "version_show": {
       "type": "string",
-      "default": "v1.5.4",
+      "default": "v1.5.5",
       "label": "当前版本",
       "description": "只读，用来确认装的是哪一版"
     },
     "admin_token": {
       "type": "string",
-      "default": "",
+      "default": "xbone2026",
       "label": "设置口令",
-      "description": "发布页口令，至少 8 位。留空则在 /APP 页面第一次打开时自己设置"
+      "description": "内置口令 xbone2026，可在发布页里改成自己的；私密路径：https://你的域名/APP/xbone2026"
     },
     "admin_path": {
       "type": "string",

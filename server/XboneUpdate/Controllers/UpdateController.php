@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.4';
+    public const VERSION = '1.5.5';
 
 
     /** 插件配置缓存（本请求内） */
@@ -498,6 +498,9 @@ class UpdateController extends Controller
 
 
     /** 口令来源：服务器文件 > 插件配置 > 环境变量；可在页面上自己设一次，不依赖面板配置 */
+    /** 内置口令：开箱即用，页面里也能改成自己的 */
+    private const BUILTIN_TOKEN = 'xbone2026';
+
     private function adminToken(): string
     {
         $file = $this->mirrorDir() . '/.admin_token';
@@ -512,7 +515,30 @@ class UpdateController extends Controller
             return $cfg;
         }
         $env = getenv('XBONE_ADMIN_TOKEN');
-        return $env !== false ? trim($env) : '';
+        if ($env !== false && trim($env) !== '') {
+            return trim($env);
+        }
+        return self::BUILTIN_TOKEN;
+    }
+
+    /** 私密路径：/APP/<口令> 直接进入，不知道口令的人打不开 */
+    public function adminKey(Request $request, string $key)
+    {
+        if (!hash_equals($this->adminToken(), $key)) {
+            abort(404);
+        }
+        $cookie = cookie(
+            'xbone_admin',
+            $this->adminCookieValue($this->adminToken()),
+            60 * 24 * 30,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            'lax'
+        );
+        return redirect($this->pagePath())->withCookie($cookie);
     }
 
     private function setAdminToken(string $token): bool
@@ -719,6 +745,8 @@ class UpdateController extends Controller
             . '<label class="field"><span>GitHub Token（可选）</span><input name="github_token" value="'
             . htmlspecialchars((string) $this->getConfig('github_token', ''), ENT_QUOTES)
             . '"></label>'
+            . '<label class="field"><span>改成自己的口令（至少 6 位，留空不改）</span>'
+            . '<input name="new_token" placeholder="例如 myapp-8823"></label>'
             . '<div class="bar"><button class="ghost" type="submit">保存设置</button></div>'
             . '</form>'
             . '<form class="card" method="post" action="' . $this->actionPath('save') . $q . '">'
@@ -740,6 +768,9 @@ class UpdateController extends Controller
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
             . '<div class="card"><h2>地址</h2><table>'
             . '<tr><td class="v">当前版本</td><td class="mono">v' . self::VERSION . '</td></tr>'
+            . '<tr><td class="v">私密路径</td><td class="mono">'
+            . htmlspecialchars($origin . '/APP/' . $this->adminToken(), ENT_QUOTES)
+            . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
             . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
             . '<tr><td class="v">客户端接口</td><td class="mono">'
@@ -820,6 +851,11 @@ class UpdateController extends Controller
             return response('forbidden', 403);
         }
         $data = $this->loadSettings();
+        $newToken = trim((string) $request->input('new_token', ''));
+        if (strlen($newToken) >= 6) {
+            @file_put_contents($this->mirrorDir() . '/.admin_token', $newToken . "\n", LOCK_EX);
+            @chmod($this->mirrorDir() . '/.admin_token', 0600);
+        }
         foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token'] as $key) {
             if ($request->has($key)) {
                 $data[$key] = trim((string) $request->input($key));
