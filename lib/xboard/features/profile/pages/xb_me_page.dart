@@ -34,15 +34,19 @@ class XbMePage extends ConsumerWidget {
     final currentProfile = ref.watch(currentProfileProvider);
 
     final email = userInfo?.email ?? userState.email ?? '';
-    final total =
-        userInfo?.transferLimit ?? subscriptionInfo?.transferLimit ?? 0;
-    final used =
+    final fl_models.SubscriptionInfo? profileSub =
+        currentProfile?.subscriptionInfo;
+    // 真实用量来自订阅头（profile-subscription-userinfo），面板用户对象的流量字段常为 0
+    final subUsed = (profileSub?.upload ?? 0) + (profileSub?.download ?? 0);
+    final userUsed =
         (userInfo?.uploadedBytes ?? 0) + (userInfo?.downloadedBytes ?? 0);
+    final used = subUsed > userUsed ? subUsed : userUsed;
+    final total = (profileSub?.total ?? 0) > 0
+        ? profileSub!.total
+        : (userInfo?.transferLimit ?? subscriptionInfo?.transferLimit ?? 0);
     final left = total > used ? total - used : 0;
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final expiredAt = userInfo?.expiredAt ?? subscriptionInfo?.expiredAt;
-    final fl_models.SubscriptionInfo? profileSub =
-        currentProfile?.subscriptionInfo;
 
     final commission =
         ((userInfo?.commissionBalanceInCents ?? 0) / 100).toStringAsFixed(2);

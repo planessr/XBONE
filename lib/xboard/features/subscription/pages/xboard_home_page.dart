@@ -469,12 +469,33 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
     }
   }
 
+  String _fmt(int bytes) {
+    if (bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var v = bytes.toDouble();
+    var i = 0;
+    while (v >= 1024 && i < units.length - 1) {
+      v /= 1024;
+      i++;
+    }
+    return '${v.toStringAsFixed(v >= 100 ? 0 : 2)} ${units[i]}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userInfoProvider);
-    final remaining = user?.remainingTraffic ?? '--';
-    final total = user?.totalTraffic ?? '--';
-    final percent = ((user?.usagePercentage ?? 0) / 100).clamp(0.0, 1.0);
+    // 真实用量来自订阅头（profile-subscription-userinfo），面板用户对象的流量字段常为 0
+    final profileSub = ref.watch(currentProfileProvider)?.subscriptionInfo;
+    final subUsed = (profileSub?.upload ?? 0) + (profileSub?.download ?? 0);
+    final userUsed = (user?.uploadedBytes ?? 0) + (user?.downloadedBytes ?? 0);
+    final used = subUsed > userUsed ? subUsed : userUsed;
+    final totalBytes = (profileSub?.total ?? 0) > 0
+        ? profileSub!.total
+        : (user?.transferLimit ?? 0);
+    final leftBytes = totalBytes > used ? totalBytes - used : 0;
+    final remaining = totalBytes > 0 ? _fmt(leftBytes) : '--';
+    final total = totalBytes > 0 ? _fmt(totalBytes) : '--';
+    final percent = totalBytes > 0 ? (used / totalBytes).clamp(0.0, 1.0) : 0.0;
     final expiredAt = user?.expiredAt;
     final validUntil = expiredAt == null
         ? context.xb('长期有效', 'No Expiry')

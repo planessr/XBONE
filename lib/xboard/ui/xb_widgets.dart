@@ -22,13 +22,16 @@ class XbTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration:
-                XbDeco.icon(XbColors.brandSoft, Color(0xFF5B4BD6), radius: 13),
-            child:
-                const Icon(Icons.shield_rounded, size: 21, color: Colors.white),
+          // 品牌 logo：整块黑底原图，不抠图、不做渐变底，避免浅色模式下露白
+          ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: Image.asset(
+              'assets/images/xbone_logo.png',
+              width: 40,
+              height: 40,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+            ),
           ),
           const Spacer(),
           if (trailing != null) trailing!,
