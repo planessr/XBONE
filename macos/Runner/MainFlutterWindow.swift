@@ -9,6 +9,9 @@ class MainFlutterWindow: NSWindow {
         let windowFrame = self.frame
         self.contentViewController = flutterViewController
         self.setFrame(windowFrame, display: true)
+        // 与手机窗口一致：约 430×900，并居中显示
+        self.setContentSize(NSSize(width: 430, height: 900))
+        self.center()
         
         FlutterMethodChannel(
             name: "launch_at_startup", binaryMessenger: flutterViewController.engine.binaryMessenger

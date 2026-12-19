@@ -30,13 +30,15 @@ class Window {
     final maxWidth = screenSize.width * 0.92;
     final maxHeight = screenSize.height * 0.92;
 
-    final windowWidth =
-        props.width > maxWidth ? maxWidth : props.width.toDouble();
-    final windowHeight =
-        props.height > maxHeight ? maxHeight : props.height.toDouble();
+    // 桌面端统一按手机窗口比例启动（约 430×900），保证 UI 与手机端一致且完整显示；
+    // 屏幕太小时按可用区域的 92% 收敛，避免窗口超出屏幕。
+    const phoneWidth = 430.0;
+    const phoneHeight = 900.0;
+    final windowWidth = phoneWidth > maxWidth ? maxWidth : phoneWidth;
+    final windowHeight = phoneHeight > maxHeight ? maxHeight : phoneHeight;
 
     // 最小窗口尺寸：保证界面不会被压得太小；不设置最大尺寸，允许最大化和自由拉大
-    const minWindowSize = Size(960, 600);
+    const minWindowSize = Size(380, 560);
 
     WindowOptions windowOptions = WindowOptions(
       size: Size(windowWidth, windowHeight),

@@ -68,9 +68,11 @@ class AdaptiveShellLayout extends ConsumerWidget {
     ref.watch(xbThemeTickProvider); // 换肤即时刷新
     final isDesktop =
         Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+    // 桌面端窗口按手机尺寸运行：窄窗口走手机布局（底部导航），宽窗口才用侧边栏
+    final isWide = MediaQuery.sizeOf(context).width >= 720;
     final currentIndex = _getCurrentIndex(context);
 
-    if (isDesktop) {
+    if (isDesktop && isWide) {
       return Row(
         children: [
           DesktopNavigationRail(

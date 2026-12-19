@@ -1,4 +1,4 @@
-name: Linux (amd64)
+name: Linux (amd64 + arm64)
 on:
   workflow_dispatch:
 env:
@@ -8,8 +8,17 @@ env:
 
 jobs:
   linux:
-    name: Linux (amd64)
-    runs-on: ubuntu-latest
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          # 软路由 / ARM 设备用 arm64；用 GitHub 原生 arm64 runner，原生编译最稳
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,11 +64,11 @@ jobs:
               perl -0pi -e 's/\s*-Werror\b//g' "$f"
             done
       - name: Build Linux App
-        run: dart setup.dart linux --arch amd64 --env stable
+        run: dart setup.dart linux --arch ${{ matrix.arch }} --env stable
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xbone-linux-amd64
+          name: xbone-linux-${{ matrix.arch }}
           path: ./dist
           overwrite: true
 
@@ -73,10 +82,11 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Download artifact
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: xbone-linux-amd64
+          pattern: xbone-linux-*
+          merge-multiple: true
           path: release-out
 
       - name: Rename and upload to latest
