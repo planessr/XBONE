@@ -20,6 +20,7 @@ import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import '../widgets/xboard_connect_button.dart';
+import 'package:fl_clash/xboard/features/servers/region_flag.dart';
 
 class XBoardHomePage extends ConsumerStatefulWidget {
   const XBoardHomePage({super.key});
@@ -378,24 +379,36 @@ class _XbHomeServerCard extends ConsumerWidget {
         : (real.getGroup(activeName) ?? (real.isNotEmpty ? real.first : null));
 
     final node = _resolveNode(groups, entry);
-    final isBuiltin = node.isEmpty || _builtin.contains(node.toUpperCase());
+    // 自动选择（url-test/fallback）时 now 可能还是分组名，往下再取一层真实节点
+    final group = groups.getGroup(node);
+    final picked = group != null && group.name != (node)
+        ? (group.now ?? node)
+        : node;
+    final isBuiltin = picked.isEmpty || _builtin.contains(picked.toUpperCase());
+    final region = XbRegion.of(isBuiltin ? null : picked);
+    final isAuto = entry?.type == GroupType.URLTest ||
+        entry?.type == GroupType.Fallback;
     final text = isBuiltin
         ? (running
             ? context.xb('自动选择节点中', 'Selecting a server')
             : context.xb('连接后选择服务器', 'Connect to switch servers'))
-        : node;
+        : (region != null
+            ? '${region.emoji} ${region.label} · ${XbRegion.cleanName(picked)}'
+            : XbRegion.cleanName(picked));
 
     final delay = isBuiltin
         ? null
         : ref.watch(getDelayProvider(
-            proxyName: node,
+            proxyName: picked,
             testUrl: ref.watch(appSettingProvider).testUrl,
           ));
 
     return _XbHomeCard(
       icon: Icons.public_rounded,
       iconColors: [XbColors.brandSoft, XbColors.purple],
-      label: context.xb('服务器', 'Server'),
+      label: isAuto
+          ? context.xb('服务器 · 自动选择', 'Server · Auto select')
+          : context.xb('服务器', 'Server'),
       value: text,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
