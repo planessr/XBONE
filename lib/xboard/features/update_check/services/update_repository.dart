@@ -21,13 +21,23 @@ class UpdateManifest {
   final String? downloadUrl;
   final bool force;
 
+  /// 这份清单是什么时候从服务器拉到的；为空表示来自旧缓存
+  final DateTime? fetchedAt;
+
   const UpdateManifest({
     required this.currentVersion,
     required this.history,
     this.latest,
     this.downloadUrl,
     this.force = false,
+    this.fetchedAt,
   });
+
+  bool get isFresh {
+    final at = fetchedAt;
+    if (at == null) return false;
+    return DateTime.now().difference(at).inMinutes < 30;
+  }
 
   bool get hasUpdate {
     final l = latest;
@@ -48,6 +58,7 @@ class UpdateManifest {
         'history': history.map((e) => e.toJson()).toList(),
         'download': downloadUrl,
         'force': force,
+        'fetched': fetchedAt?.toIso8601String(),
       };
 
   static UpdateManifest? fromJson(dynamic raw) {
@@ -67,6 +78,7 @@ class UpdateManifest {
       history: history,
       downloadUrl: raw['download']?.toString(),
       force: raw['force'] == true,
+      fetchedAt: DateTime.tryParse('${raw['fetched'] ?? ''}'),
     );
   }
 
@@ -100,6 +112,7 @@ class UpdateManifest {
       history: entries,
       downloadUrl: downloadUrl,
       force: force,
+      fetchedAt: fetchedAt,
     );
   }
 }
@@ -167,15 +180,28 @@ class UpdateRepository {
     }
 
     try {
-      final manifest = await _fetchRemote(version);
+      final manifest = await _fetchRemote(version).then(
+        (m) => UpdateManifest(
+          currentVersion: m.currentVersion,
+          latest: m.latest,
+          history: m.history,
+          downloadUrl: m.downloadUrl,
+          force: m.force,
+          fetchedAt: DateTime.now(),
+        ),
+      );
       await prefs.setString(
         UpdateManifest._cacheKey,
         jsonEncode(manifest.toJson()),
       );
       return manifest.mergeCurrent(version);
     } catch (e) {
-      _logger.warning('拉取更新清单失败，回退本地缓存: $e');
-      if (cached != null) return cached.mergeCurrent(version);
+      _logger.warning('拉取更新清单失败: $e');
+      // 只有刚拉到不久的缓存才能兜底；旧缓存会让页面假装“已是最新”
+      if (cached != null && cached.isFresh) {
+        _logger.info('使用 30 分钟内的缓存清单');
+        return cached.mergeCurrent(version);
+      }
       rethrow;
     }
   }
@@ -213,7 +239,7 @@ class UpdateRepository {
         .where((e) => e.key.startsWith('$_os-'))
         .map((e) => e.value)
         .firstOrNull;
-    url ??= downloads['$_os'];
+    url ??= downloads[_os];
     url ??= downloads.isNotEmpty ? downloads.values.first : null;
     url ??= data['download_url']?.toString();
     return UpdateManifest(
