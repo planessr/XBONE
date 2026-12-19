@@ -54,6 +54,9 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
   String? _expanded;
   bool _expandedInit = false;
 
+  /// 正在测速的节点名（单条测速按钮转圈用）
+  final Set<String> _testingNames = {};
+
   Future<void> _testAll(List<Proxy> nodes) async {
     if (_testing || nodes.isEmpty) return;
     setState(() => _testing = true);
@@ -62,6 +65,18 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
       if (mounted) setState(() => _tested.addAll(result));
     } finally {
       if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  /// 单条节点测速
+  Future<void> _testOne(Proxy proxy) async {
+    if (_testingNames.contains(proxy.name)) return;
+    setState(() => _testingNames.add(proxy.name));
+    try {
+      final result = await ref.read(latencyServiceProvider).testNodes([proxy]);
+      if (mounted) setState(() => _tested.addAll(result));
+    } finally {
+      if (mounted) setState(() => _testingNames.remove(proxy.name));
     }
   }
 
@@ -231,6 +246,8 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                                 selected: group.now == node.name,
                                 testUrl: testUrl,
                                 tested: _tested,
+                                testing: _testingNames.contains(node.name),
+                                onTestDelay: () => _testOne(node),
                                 onTap: () => _selectNode(group, node),
                               ),
                             ),
@@ -489,6 +506,8 @@ class _NodeCard extends ConsumerWidget {
   final bool selected;
   final String testUrl;
   final Map<String, int> tested;
+  final bool testing;
+  final VoidCallback onTestDelay;
   final VoidCallback onTap;
 
   const _NodeCard({
@@ -496,6 +515,8 @@ class _NodeCard extends ConsumerWidget {
     required this.selected,
     required this.testUrl,
     required this.tested,
+    required this.testing,
+    required this.onTestDelay,
     required this.onTap,
   });
 
@@ -566,7 +587,21 @@ class _NodeCard extends ConsumerWidget {
                 ],
               ),
             ),
-            if (delay != null) _DelayChip(delay: delay, onGradient: false),
+            if (delay != null)
+              _DelayChip(
+                delay: delay,
+                onGradient: false,
+                testing: testing,
+                onTap: onTestDelay,
+              )
+            else
+              _DelayChip(
+                delay: -1,
+                onGradient: false,
+                label: context.xb('测速', 'Test'),
+                testing: testing,
+                onTap: onTestDelay,
+              ),
             if (selected) ...[
               const SizedBox(width: 8),
               Icon(Icons.check_circle_rounded,
@@ -579,12 +614,21 @@ class _NodeCard extends ConsumerWidget {
   }
 }
 
-/// 延迟胶囊
+/// 延迟胶囊（点一下单条测速）
 class _DelayChip extends StatelessWidget {
   final int delay;
   final bool onGradient;
+  final bool testing;
+  final String? label;
+  final VoidCallback? onTap;
 
-  const _DelayChip({required this.delay, required this.onGradient});
+  const _DelayChip({
+    required this.delay,
+    required this.onGradient,
+    this.testing = false,
+    this.label,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -595,7 +639,7 @@ class _DelayChip extends StatelessWidget {
             ? XbColors.ok
             : (delay < 300 ? const Color(0xFFF5B23E) : XbColors.danger));
     final base = onGradient ? Colors.white : color;
-    return Container(
+    final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: base.withValues(alpha: 0.16),
@@ -604,10 +648,25 @@ class _DelayChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.network_ping_rounded, size: 12, color: base),
+          if (testing)
+            SizedBox(
+              width: 11,
+              height: 11,
+              child: CircularProgressIndicator(strokeWidth: 1.6, color: base),
+            )
+          else
+            Icon(
+              onTap == null
+                  ? Icons.network_ping_rounded
+                  : Icons.refresh_rounded,
+              size: 12,
+              color: base,
+            ),
           const SizedBox(width: 4),
           Text(
-            ok ? '$delay ms' : context.xb('超时', 'Timeout'),
+            testing
+                ? context.xb('测速中', 'Testing')
+                : (label ?? (ok ? '$delay ms' : context.xb('超时', 'Timeout'))),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -616,6 +675,12 @@ class _DelayChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (onTap == null) return chip;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: testing ? null : onTap,
+      child: chip,
     );
   }
 }

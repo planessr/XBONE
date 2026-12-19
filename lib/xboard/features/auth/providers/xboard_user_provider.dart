@@ -7,6 +7,7 @@ import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:fl_clash/xboard/core/xbone_domains.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart'
     hide XBoardException;
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/xboard/adapter/state/user_state.dart';
 import 'package:fl_clash/xboard/adapter/state/subscription_state.dart';
@@ -22,6 +23,9 @@ final userUIStateProvider = StateProvider<UIState>((ref) => const UIState());
 
 class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
   late final XBoardStorageService _storageService;
+
+  /// 本次启动是否已经决定过「用本地 / 去下载」，避免多次进入重复拉取
+  bool _didResolveImport = false;
 
   @override
   UserAuthState build() {
@@ -105,22 +109,35 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
     }
   }
 
-  /// 本地已有该订阅的配置就直接用，只有本地没有时才联网下载。
-  /// 这样每次启动不用等订阅下载，进 App 立刻能看到节点。
-  void _importIfNeeded(String url) {
+  /// 本地已有订阅配置就直接用，只有本地一个配置都没有时才联网下载。
+  ///
+  /// 启动阶段配置是从本地存储异步加载的，早一点读会读到空列表，
+  /// 所以这里先等配置就绪（最多 ~6s），避免每次启动都误判成“本地没有”而重拉。
+  Future<void> _importIfNeeded(String url) async {
     if (url.isEmpty) return;
-    try {
-      final exists = ref
-          .read(profilesProvider)
-          .any((profile) => profile.url == url || profile.id == url);
-      if (exists) {
-        _logger.info('本地已有该订阅配置，启动不再重复下载: $url');
-        return;
-      }
-    } catch (e) {
-      _logger.info('读取本地配置列表失败，按需导入: $e');
+    if (_didResolveImport) {
+      _logger.info('本次启动已处理过订阅，跳过: $url');
+      return;
     }
-    ref.read(profileImportProvider.notifier).importSubscription(url);
+    _didResolveImport = true;
+
+    List<Profile> profiles = const [];
+    for (var i = 0; i < 30; i++) {
+      try {
+        profiles = ref.read(profilesProvider);
+      } catch (_) {}
+      if (profiles.isNotEmpty) break;
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+
+    if (profiles.isNotEmpty) {
+      _logger.info(
+        '本地已有 ${profiles.length} 个订阅配置，启动不再下载: $url',
+      );
+      return;
+    }
+    _logger.info('本地没有订阅配置，开始首次下载: $url');
+    await ref.read(profileImportProvider.notifier).importSubscription(url);
   }
 
   void _backgroundTokenValidation() {
@@ -377,24 +394,31 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
       DomainUser? userInfo;
       DomainSubscription? subscriptionData;
 
-      try {
-        final userModel = await ref.read(getUserInfoProvider.future);
-        userInfo = _mapUser(userModel);
-        await _storageService.saveDomainUser(userInfo);
-        ref.read(userInfoProvider.notifier).state = userInfo;
-      } catch (e) {
-        _logger.info('获取用户详细信息失败: $e');
-      }
-
-      try {
-        final subscriptionModel =
-            await ref.read(getSubscriptionProvider.future);
-        subscriptionData = _mapSubscription(subscriptionModel);
-        await _storageService.saveDomainSubscription(subscriptionData);
-        ref.read(subscriptionInfoProvider.notifier).state = subscriptionData;
-      } catch (e) {
-        _logger.info('获取订阅信息失败: $e');
-      }
+      // 用户信息和订阅信息并发拉，省一次往返
+      await Future.wait([
+        () async {
+          try {
+            final userModel = await ref.read(getUserInfoProvider.future);
+            userInfo = _mapUser(userModel);
+            await _storageService.saveDomainUser(userInfo!);
+            ref.read(userInfoProvider.notifier).state = userInfo;
+          } catch (e) {
+            _logger.info('获取用户详细信息失败: $e');
+          }
+        }(),
+        () async {
+          try {
+            final subscriptionModel =
+                await ref.read(getSubscriptionProvider.future);
+            subscriptionData = _mapSubscription(subscriptionModel);
+            await _storageService.saveDomainSubscription(subscriptionData!);
+            ref.read(subscriptionInfoProvider.notifier).state =
+                subscriptionData;
+          } catch (e) {
+            _logger.info('获取订阅信息失败: $e');
+          }
+        }(),
+      ]);
 
       state = state.copyWith(
         userInfo: userInfo,
@@ -407,7 +431,7 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
         _logger.info('[支付成功] 开始重新导入订阅配置: ${subscriptionData!.subscribeUrl}');
         _logger.info('[支付成功] 使用强制刷新模式，跳过重复检测');
         ref.read(profileImportProvider.notifier).importSubscription(
-              subscriptionData.subscribeUrl,
+              subscriptionData!.subscribeUrl,
               forceRefresh: true,
             );
       } else {
@@ -464,7 +488,7 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
         _logger.info('[手动刷新] 开始导入订阅配置: ${subscriptionData!.subscribeUrl}');
         _logger.info('[手动刷新] 使用强制刷新模式，跳过重复检测');
         ref.read(profileImportProvider.notifier).importSubscription(
-              subscriptionData.subscribeUrl,
+              subscriptionData!.subscribeUrl,
               forceRefresh: true,
             );
       } else {

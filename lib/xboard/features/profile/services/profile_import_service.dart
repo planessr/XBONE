@@ -206,47 +206,56 @@ class XBoardProfileImportService {
       String? token;
       SubscriptionResult result;
 
-      try {
-        _logger.debug('🔑 尝试从登录数据获取token');
-        result = await EncryptedSubscriptionService.getSubscriptionSmart(
-          null,
-          preferEncrypt: preferEncrypt,
-          enableRace: preferEncrypt, // 竞速自动等于加密选项
-        );
+      // 1. 最快路径：URL 就在手上，直接请求它（一次 HTTP，不调接口、不竞速）
+      _logger.info('⚡ 直接请求订阅链接（最快路径）');
+      result = await EncryptedSubscriptionService.getSubscriptionByUrl(url);
 
-        if (!result.success) {
-          // 如果从登录数据获取失败，尝试从URL提取token
-          _logger.warning('⚠️ 从登录数据获取失败，尝试从URL提取token: ${result.error}');
+      if (!result.success) {
+        _logger.warning('⚡ 直接请求失败: ${result.error}，回退到登录数据/端点重建');
+      }
+
+      if (!result.success)
+        try {
+          _logger.debug('🔑 尝试从登录数据获取token');
+          result = await EncryptedSubscriptionService.getSubscriptionSmart(
+            null,
+            preferEncrypt: preferEncrypt,
+            enableRace: preferEncrypt, // 竞速自动等于加密选项
+          );
+
+          if (!result.success) {
+            // 如果从登录数据获取失败，尝试从URL提取token
+            _logger.warning('⚠️ 从登录数据获取失败，尝试从URL提取token: ${result.error}');
+            token = SubscriptionUrlHelper.extractTokenFromUrl(url);
+            if (token == null) {
+              throw Exception('无法从URL中提取token且登录数据获取失败: $url');
+            }
+
+            _logger.debug('🔑 从URL提取到token: ${token.substring(0, 8)}...');
+            result = await EncryptedSubscriptionService.getSubscriptionSmart(
+              token,
+              preferEncrypt: preferEncrypt,
+              enableRace: preferEncrypt, // 竞速自动等于加密选项
+            );
+          } else {
+            _logger.info('✅ 成功从登录数据获取订阅');
+          }
+        } catch (e) {
+          // 最后的fallback：从URL提取token
+          _logger.warning('⚠️ 登录方式失败，fallback到URL解析', e);
           token = SubscriptionUrlHelper.extractTokenFromUrl(url);
           if (token == null) {
-            throw Exception('无法从URL中提取token且登录数据获取失败: $url');
+            throw Exception('所有token获取方式都失败: $url');
           }
 
-          _logger.debug('🔑 从URL提取到token: ${token.substring(0, 8)}...');
+          _logger
+              .debug('🔄 Fallback - 从URL提取到token: ${token.substring(0, 8)}...');
           result = await EncryptedSubscriptionService.getSubscriptionSmart(
             token,
             preferEncrypt: preferEncrypt,
             enableRace: preferEncrypt, // 竞速自动等于加密选项
           );
-        } else {
-          _logger.info('✅ 成功从登录数据获取订阅');
         }
-      } catch (e) {
-        // 最后的fallback：从URL提取token
-        _logger.warning('⚠️ 登录方式失败，fallback到URL解析', e);
-        token = SubscriptionUrlHelper.extractTokenFromUrl(url);
-        if (token == null) {
-          throw Exception('所有token获取方式都失败: $url');
-        }
-
-        _logger
-            .debug('🔄 Fallback - 从URL提取到token: ${token.substring(0, 8)}...');
-        result = await EncryptedSubscriptionService.getSubscriptionSmart(
-          token,
-          preferEncrypt: preferEncrypt,
-          enableRace: preferEncrypt, // 竞速自动等于加密选项
-        );
-      }
 
       if (!result.success) {
         throw Exception('加密订阅获取失败: ${result.error}');

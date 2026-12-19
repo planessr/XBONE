@@ -15,7 +15,7 @@ final _logger = FileLogger('subscription_downloader.dart');
 ///
 /// 并发下载（直连 + 所有代理），第一个成功就获胜
 class SubscriptionDownloader {
-  static const Duration _downloadTimeout = Duration(seconds: 30);
+  static const Duration _downloadTimeout = Duration(seconds: 15);
 
   /// 下载订阅并返回 Profile（并发竞速）
   ///
@@ -88,14 +88,8 @@ class SubscriptionDownloader {
         }
       }
 
-      // 验证配置
-      _logger.info('验证订阅配置...');
-      final validationMessage = await clashCore.validateConfig(result.content);
-      if (validationMessage.isNotEmpty) {
-        throw Exception('配置验证失败: $validationMessage');
-      }
-      _logger.info('✅ 订阅配置验证通过');
-
+      // 保存时会用内核校验一次（saveFileWithString 内部会 validateConfig），
+      // 这里不再重复校验，省掉一次内核往返
       // 创建并保存 Profile
       final profile = Profile.normal(url: url);
       final savedProfile = await profile.saveFileWithString(result.content);
@@ -208,7 +202,8 @@ class SubscriptionDownloader {
 
       // 创建 HttpClient
       client = HttpClient();
-      client.connectionTimeout = _downloadTimeout;
+      client.connectionTimeout = const Duration(seconds: 8);
+      client.autoUncompress = false;
       client.badCertificateCallback = (cert, host, port) => true;
 
       // 如果使用代理，配置 SOCKS5 代理
@@ -238,6 +233,7 @@ class SubscriptionDownloader {
       final userAgent =
           await UserAgentConfig.get(UserAgentScenario.subscription);
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      request.headers.set(HttpHeaders.acceptEncodingHeader, 'gzip');
 
       // 检查是否已取消
       if (cancelToken.isCancelled) {
@@ -263,8 +259,8 @@ class SubscriptionDownloader {
         throw Exception('任务已取消');
       }
 
-      // 读取响应内容
-      final bytes = await response.fold<List<int>>(
+      // 读取响应内容（服务端可能 gzip 压缩，跨境链路上体积差好几倍）
+      final rawBytes = await response.fold<List<int>>(
         <int>[],
         (previous, element) {
           if (cancelToken.isCancelled) {
@@ -273,7 +269,13 @@ class SubscriptionDownloader {
           return previous..addAll(element);
         },
       );
-      final content = utf8.decode(bytes);
+      final gzipped = (response.headers
+                  .value(HttpHeaders.contentEncodingHeader) ??
+              '')
+          .toLowerCase()
+          .contains('gzip');
+      final bytes = gzipped ? gzip.decode(rawBytes) : rawBytes;
+      final content = utf8.decode(bytes, allowMalformed: true);
 
       // 解析响应头
       final disposition = response.headers.value('content-disposition');

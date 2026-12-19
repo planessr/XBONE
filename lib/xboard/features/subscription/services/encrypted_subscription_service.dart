@@ -17,8 +17,9 @@ final _logger = FileLogger('encrypted_subscription_service.dart');
 ///
 /// 负责从XBoard加密端点获取订阅数据并解密
 class EncryptedSubscriptionService {
-  static const Duration requestTimeout = Duration(seconds: 30);
-  static const int maxRetries = 3;
+  // 拉订阅要快：连接/响应 12s 超时，最多 2 次，退避 1s
+  static const Duration requestTimeout = Duration(seconds: 12);
+  static const int maxRetries = 2;
 
   /// 从登录数据中获取加密订阅（推荐方法）
   ///
@@ -26,6 +27,16 @@ class EncryptedSubscriptionService {
   /// [enableRace] 是否启用订阅URL竞速，默认true
   ///
   /// 返回解密后的Clash配置内容
+  /// 最快路径：直接请求一个已知的订阅链接（一次请求，不调 API、不竞速）
+  ///
+  /// 订阅导入时 URL 已经在手上，没必要再去问一遍接口。
+  static Future<SubscriptionResult> getSubscriptionByUrl(String url) async {
+    if (url.isEmpty) {
+      return SubscriptionResult.failure('订阅URL为空');
+    }
+    return _fetchAndParse(url);
+  }
+
   static Future<SubscriptionResult> getEncryptedSubscriptionFromLogin({
     bool preferEncrypt = true,
     bool enableRace = true,
@@ -267,7 +278,8 @@ class EncryptedSubscriptionService {
         _logger.debug('[数据获取] 第 $attempt/$maxRetries 次请求: $url');
 
         final client = HttpClient();
-        client.connectionTimeout = requestTimeout;
+        client.connectionTimeout = const Duration(seconds: 8);
+        client.autoUncompress = false;
 
         final uri = Uri.parse(url);
         final request = await client.getUrl(uri);
@@ -277,13 +289,29 @@ class EncryptedSubscriptionService {
             await UserAgentConfig.get(UserAgentScenario.subscription);
         request.headers.set(HttpHeaders.userAgentHeader, userAgent);
         request.headers.set(HttpHeaders.acceptHeader, '*/*');
+        // 订阅配置是纯文本 yaml，能压就压，跨境链路下体积差好几倍
+        request.headers.set(HttpHeaders.acceptEncodingHeader, 'gzip');
 
         final response = await request.close().timeout(requestTimeout);
 
         _logger.debug('[数据获取] HTTP状态码: ${response.statusCode}');
 
         if (response.statusCode == 200) {
-          final responseBody = await response.transform(utf8.decoder).join();
+          final gzipped = (response.headers
+                      .value(HttpHeaders.contentEncodingHeader) ??
+                  '')
+              .toLowerCase()
+              .contains('gzip');
+          final rawBytes = await response
+              .fold<List<int>>(<int>[], (previous, element) {
+            previous.addAll(element);
+            return previous;
+          })
+              .timeout(requestTimeout);
+          final responseBody = utf8.decode(
+            gzipped ? gzip.decode(rawBytes) : rawBytes,
+            allowMalformed: true,
+          );
           final subscriptionUserInfo =
               response.headers.value('subscription-userinfo');
           client.close();
@@ -323,7 +351,7 @@ class EncryptedSubscriptionService {
           if (attempt < maxRetries) {
             _logger.warning(
                 '[数据获取] ⚠️ 请求失败，状态码: ${response.statusCode}，${attempt * 2}秒后进行第${attempt + 1}次重试...');
-            await Future.delayed(Duration(seconds: attempt * 2));
+            await Future.delayed(const Duration(seconds: 1));
             continue;
           } else {
             _logger.error(
@@ -335,7 +363,7 @@ class EncryptedSubscriptionService {
         if (attempt < maxRetries) {
           _logger
               .warning('[数据获取] ⏰ 请求超时，${attempt * 2}秒后进行第${attempt + 1}次重试...');
-          await Future.delayed(Duration(seconds: attempt * 2));
+          await Future.delayed(const Duration(seconds: 1));
           continue;
         } else {
           _logger.error('[数据获取] 💥 请求最终超时，已达到最大重试次数');
@@ -345,7 +373,7 @@ class EncryptedSubscriptionService {
         if (attempt < maxRetries) {
           _logger.warning(
               '[数据获取] ⚠️ 请求异常: $e，${attempt * 2}秒后进行第${attempt + 1}次重试...');
-          await Future.delayed(Duration(seconds: attempt * 2));
+          await Future.delayed(const Duration(seconds: 1));
           continue;
         } else {
           _logger.error('[数据获取] 💥 请求最终异常: $e，已达到最大重试次数');
