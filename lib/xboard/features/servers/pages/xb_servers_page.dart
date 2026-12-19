@@ -13,7 +13,32 @@ import 'package:fl_clash/xboard/ui/xb_region.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 
-/// 节点页：自动选择 / 负载均衡 分组卡 + 带国旗的节点列表（切换代理）
+/// 内置代理，不作为可选节点展示
+const _kBuiltinProxyNames = {
+  'DIRECT',
+  'REJECT',
+  'REJECT-DROP',
+  'PASS',
+  'COMPATIBLE',
+  'GLOBAL',
+};
+
+const _kBuiltinProxyTypes = {
+  'Direct',
+  'Reject',
+  'RejectDrop',
+  'Pass',
+  'Compatible',
+  'Dns',
+};
+
+bool _isRealProxy(Proxy proxy) {
+  if (proxy.name.isEmpty) return false;
+  if (_kBuiltinProxyNames.contains(proxy.name.toUpperCase())) return false;
+  return !_kBuiltinProxyTypes.contains(proxy.type);
+}
+
+/// 节点页：分组卡 + 该组节点，分组只取订阅真实存在的组
 class XbServersPage extends ConsumerStatefulWidget {
   const XbServersPage({super.key});
 
@@ -24,6 +49,10 @@ class XbServersPage extends ConsumerStatefulWidget {
 class _XbServersPageState extends ConsumerState<XbServersPage> {
   final Map<String, int> _tested = {};
   bool _testing = false;
+
+  /// 当前展开的分组（一次只展开一个）
+  String? _expanded;
+  bool _expandedInit = false;
 
   Future<void> _testAll(List<Proxy> nodes) async {
     if (_testing || nodes.isEmpty) return;
@@ -36,19 +65,50 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
     }
   }
 
+  Future<void> _refresh() async {
+    await ref.read(xboardUserProvider.notifier).refreshSubscriptionInfo();
+    await globalState.appController.updateGroups();
+  }
+
+  void _selectNode(Group group, Proxy proxy) {
+    final canSelect =
+        group.type == GroupType.Selector || group.type.isComputedSelected;
+    if (!canSelect) {
+      globalState.showNotifier(
+        context.xb('该分组由策略自动决定，不能手动切换', 'This group is automatic'),
+      );
+      return;
+    }
+    final current = ref.read(getProxyNameProvider(group.name)) ?? '';
+    final next = group.type.isComputedSelected
+        ? (current == proxy.name ? '' : proxy.name)
+        : proxy.name;
+    globalState.appController.updateCurrentSelectedMap(group.name, next);
+    globalState.appController.changeProxyDebounce(group.name, next);
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(xbThemeTickProvider);
-    final groups = ref.watch(groupsProvider);
+    final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+    // 规则模式不含 GLOBAL，全局模式才含（与原生 currentGroupsState 一致）
+    final groups = ref.watch(currentGroupsStateProvider).value;
     final profile = ref.watch(currentProfileProvider);
-    final visible = groups.where((g) => g.hidden != true).toList();
     final activeName = profile?.currentGroupName ?? '';
-    Group? active = groups.getGroup(activeName);
-    if (active == null && visible.isNotEmpty) active = visible.first;
-    final nodes = (active?.all ?? const <Proxy>[])
-        .where((p) => p.name.isNotEmpty)
-        .toList();
-    final testUrl = active?.testUrl ?? ref.watch(appSettingProvider).testUrl;
+
+    if (!_expandedInit && groups.isNotEmpty) {
+      _expandedInit = true;
+      _expanded = groups.getGroup(activeName)?.name ?? groups.first.name;
+    }
+
+    final realNodesOf = <String, List<Proxy>>{
+      for (final g in groups) g.name: g.all.where(_isRealProxy).toList(),
+    };
+    final testList = <Proxy>[
+      for (final list in realNodesOf.values) ...list,
+    ];
+    final testUrl = ref.watch(appSettingProvider).testUrl;
 
     return XbScaffold(
       child: Column(
@@ -75,10 +135,14 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Row(
               children: [
-                const _XbRefreshPill(),
+                _PillButton(
+                  icon: Icons.refresh_rounded,
+                  label: context.xb('刷新订阅', 'Refresh'),
+                  onTap: _refresh,
+                ),
                 const Spacer(),
                 GestureDetector(
-                  onTap: () => _testAll(nodes),
+                  onTap: () => _testAll(testList),
                   child: Container(
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -94,7 +158,9 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                             width: 13,
                             height: 13,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         else
                           const Icon(Icons.bolt_rounded,
@@ -118,59 +184,64 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-              children: [
-                for (final group in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _GroupCard(
-                      group: group,
-                      isActive: group.name == active?.name,
-                      selectedName: group.now ?? '',
-                      testUrl: testUrl,
-                      tested: _tested,
-                      onTap: () => _selectGroup(groups, activeName, group),
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                for (final node in nodes)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _NodeCard(
-                      proxy: node,
-                      selected: active?.now == node.name,
-                      testUrl: testUrl,
-                      tested: _tested,
-                      onTap: () => globalState.appController
-                          .changeProxyDebounce(active!.name, node.name),
-                    ),
-                  ),
-                if (nodes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
+            child: groups.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 40),
                       child: Text(
-                        context.xb('暂无节点，先刷新订阅',
-                            'No servers yet, refresh the subscription'),
+                        mode == Mode.direct
+                            ? context.xb(
+                                '当前是直连模式，没有可用节点',
+                                'Direct mode, no servers',
+                              )
+                            : context.xb(
+                                '暂无节点，先刷新订阅',
+                                'No servers yet, refresh the subscription',
+                              ),
+                        textAlign: TextAlign.center,
                         style:
                             TextStyle(fontSize: 12.5, color: XbColors.textSub),
                       ),
                     ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+                    children: [
+                      for (final group in groups) ...[
+                        _GroupCard(
+                          group: group,
+                          isActive: group.name == activeName,
+                          count: realNodesOf[group.name]?.length ?? 0,
+                          selectedName: group.now ?? '',
+                          testUrl: testUrl,
+                          tested: _tested,
+                          expanded: _expanded == group.name,
+                          onTap: () => setState(() {
+                            _expanded =
+                                _expanded == group.name ? null : group.name;
+                          }),
+                        ),
+                        if (_expanded == group.name)
+                          for (final node
+                              in realNodesOf[group.name] ?? const <Proxy>[])
+                            Padding(
+                              padding: const EdgeInsets.only(left: 14, top: 8),
+                              child: _NodeCard(
+                                proxy: node,
+                                selected: group.now == node.name,
+                                testUrl: testUrl,
+                                tested: _tested,
+                                onTap: () => _selectNode(group, node),
+                              ),
+                            ),
+                        const SizedBox(height: 10),
+                      ],
+                    ],
                   ),
-              ],
-            ),
           ),
         ],
       ),
     );
-  }
-
-  void _selectGroup(List<Group> groups, String activeName, Group target) {
-    final main = groups.getGroup(activeName);
-    if (main != null && main.all.any((p) => p.name == target.name)) {
-      globalState.appController.changeProxyDebounce(main.name, target.name);
-    }
   }
 }
 
@@ -227,15 +298,23 @@ class _ToolButton extends StatelessWidget {
   }
 }
 
-/// 刷新订阅
-class _XbRefreshPill extends ConsumerStatefulWidget {
-  const _XbRefreshPill();
+/// 胶囊按钮（刷新订阅）
+class _PillButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final Future<void> Function() onTap;
+
+  const _PillButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
-  ConsumerState<_XbRefreshPill> createState() => _XbRefreshPillState();
+  State<_PillButton> createState() => _PillButtonState();
 }
 
-class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
+class _PillButtonState extends State<_PillButton> {
   bool _loading = false;
 
   @override
@@ -246,10 +325,7 @@ class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
           : () async {
               setState(() => _loading = true);
               try {
-                await ref
-                    .read(xboardUserProvider.notifier)
-                    .refreshSubscriptionInfo();
-                await globalState.appController.updateGroups();
+                await widget.onTap();
               } finally {
                 if (mounted) setState(() => _loading = false);
               }
@@ -271,15 +347,10 @@ class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
                     height: 13,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(Icons.refresh_rounded,
-                    size: 15, color: XbColors.textSub),
+                : Icon(widget.icon, size: 15, color: XbColors.textSub),
             const SizedBox(width: 6),
-            Text(
-              _loading
-                  ? context.xb('更新中', 'Updating')
-                  : context.xb('刷新订阅', 'Refresh'),
-              style: TextStyle(fontSize: 12.5, color: XbColors.text),
-            ),
+            Text(widget.label,
+                style: TextStyle(fontSize: 12.5, color: XbColors.text)),
           ],
         ),
       ),
@@ -287,30 +358,34 @@ class _XbRefreshPillState extends ConsumerState<_XbRefreshPill> {
   }
 }
 
-/// 分组卡：自动选择 / 负载均衡
+/// 分组卡
 class _GroupCard extends ConsumerWidget {
   final Group group;
   final bool isActive;
+  final int count;
   final String selectedName;
   final String testUrl;
   final Map<String, int> tested;
+  final bool expanded;
   final VoidCallback onTap;
 
   const _GroupCard({
     required this.group,
     required this.isActive,
+    required this.count,
     required this.selectedName,
     required this.testUrl,
     required this.tested,
+    required this.expanded,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final delay = tested.containsKey(selectedName) && selectedName.isNotEmpty
-        ? tested[selectedName]
-        : (selectedName.isEmpty
-            ? null
+    final delay = selectedName.isEmpty
+        ? null
+        : (tested.containsKey(selectedName)
+            ? tested[selectedName]
             : ref.watch(
                 getDelayProvider(proxyName: selectedName, testUrl: testUrl)));
     final title = switch (group.type) {
@@ -325,19 +400,28 @@ class _GroupCard extends ConsumerWidget {
         context.xb('自动连接延迟最低的节点', 'Connects to the fastest server'),
       GroupType.LoadBalance =>
         context.xb('流量分散到多个节点，更稳定', 'Spreads traffic across servers'),
-      _ => selectedName,
+      GroupType.Fallback => context.xb('按顺序故障转移', 'Failover in order'),
+      GroupType.Relay => context.xb('链式转发', 'Chain forwarding'),
+      GroupType.Selector => selectedName.isEmpty
+          ? context.xb('手动选择', 'Select manually')
+          : selectedName,
     };
+    final fg = isActive ? Colors.white : XbColors.text;
+    final sub =
+        isActive ? Colors.white.withValues(alpha: 0.78) : XbColors.textSub;
 
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
         decoration: BoxDecoration(
           gradient: isActive ? XbColors.brandGradient : null,
           color: isActive ? null : XbColors.cardFill,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-              color: isActive ? Colors.transparent : XbColors.outline),
+            color: isActive ? Colors.transparent : XbColors.outline,
+          ),
         ),
         child: Row(
           children: [
@@ -364,10 +448,12 @@ class _GroupCard extends ConsumerWidget {
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: isActive ? Colors.white : XbColors.text,
+                      color: fg,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -375,22 +461,21 @@ class _GroupCard extends ConsumerWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isActive
-                          ? Colors.white.withValues(alpha: 0.78)
-                          : XbColors.textSub,
-                    ),
+                    style: TextStyle(fontSize: 11.5, color: sub),
                   ),
                 ],
               ),
             ),
             if (delay != null) _DelayChip(delay: delay, onGradient: isActive),
-            if (isActive) ...[
-              const SizedBox(width: 8),
-              const Icon(Icons.check_circle_rounded,
-                  size: 18, color: Colors.white),
-            ],
+            const SizedBox(width: 6),
+            Text('$count', style: TextStyle(fontSize: 11.5, color: sub)),
+            Icon(
+              expanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: sub,
+            ),
           ],
         ),
       ),
@@ -423,6 +508,7 @@ class _NodeCard extends ConsumerWidget {
 
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
         decoration: BoxDecoration(
