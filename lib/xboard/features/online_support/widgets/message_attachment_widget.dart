@@ -1,4 +1,5 @@
 import 'package:fl_clash/xboard/core/core.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/infrastructure/infrastructure.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
@@ -54,7 +55,7 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '图片加载失败',
+                  context.xb('图片加载失败', 'Failed to load image'),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onErrorContainer,
                     fontSize: 12,
@@ -169,19 +170,19 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
                     );
                   },
                   errorBuilder: (context, error, stackTrace) {
-                    return const Center(
+                    return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.broken_image,
                             color: Colors.white54,
                             size: 64,
                           ),
-                          SizedBox(height: 16),
+                          const SizedBox(height: 16),
                           Text(
-                            '图片加载失败',
-                            style: TextStyle(color: Colors.white54),
+                            context.xb('图片加载失败', 'Failed to load image'),
+                            style: const TextStyle(color: Colors.white54),
                           ),
                         ],
                       ),
@@ -357,22 +358,22 @@ class _MessageAttachmentWidgetState extends State<MessageAttachmentWidget> {
   String _getFileTypeDescription() {
     final mimeType = widget.attachment.mimeType.toLowerCase();
     if (mimeType.startsWith('image/')) {
-      return '图片';
+      return context.xb('图片', 'Image');
     } else if (mimeType.startsWith('video/')) {
-      return '视频';
+      return context.xb('视频', 'Video');
     } else if (mimeType.startsWith('audio/')) {
-      return '音频';
+      return context.xb('音频', 'Audio');
     } else if (mimeType.contains('pdf')) {
-      return 'PDF文档';
+      return context.xb('PDF文档', 'PDF');
     } else if (mimeType.contains('word') || mimeType.contains('document')) {
-      return 'Word文档';
+      return context.xb('Word文档', 'Word');
     } else if (mimeType.contains('sheet') || mimeType.contains('excel')) {
-      return 'Excel表格';
+      return context.xb('Excel表格', 'Excel');
     } else if (mimeType.contains('presentation') ||
         mimeType.contains('powerpoint')) {
-      return 'PPT演示';
+      return context.xb('PPT演示', 'PPT');
     } else {
-      return '文件';
+      return context.xb('文件', 'File');
     }
   }
 }

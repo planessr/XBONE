@@ -1,9 +1,57 @@
+import 'package:flutter/widgets.dart';
+
+import 'xb_l10n.dart';
+
 /// 节点名 → 地区国旗 / 地区名（节点卡、检测页共用）
 class XbRegion {
   final String flag;
   final String label;
 
   const XbRegion(this.flag, this.label);
+
+  /// 英文地区名（语言切换用）
+  static const _enNames = <String, String>{
+    '香港': 'Hong Kong',
+    '台湾': 'Taiwan',
+    '日本': 'Japan',
+    '新加坡': 'Singapore',
+    '美国': 'United States',
+    '韩国': 'South Korea',
+    '德国': 'Germany',
+    '英国': 'United Kingdom',
+    '法国': 'France',
+    '荷兰': 'Netherlands',
+    '加拿大': 'Canada',
+    '澳大利亚': 'Australia',
+    '印度': 'India',
+    '土耳其': 'Turkey',
+    '俄罗斯': 'Russia',
+    '马来西亚': 'Malaysia',
+    '泰国': 'Thailand',
+    '越南': 'Vietnam',
+    '菲律宾': 'Philippines',
+    '印尼': 'Indonesia',
+    '巴西': 'Brazil',
+    '南非': 'South Africa',
+    '阿联酋': 'UAE',
+    '瑞士': 'Switzerland',
+    '瑞典': 'Sweden',
+    '波兰': 'Poland',
+    '西班牙': 'Spain',
+    '意大利': 'Italy',
+    '中国': 'China',
+    '阿根廷': 'Argentina',
+    '奥地利': 'Austria',
+    '爱尔兰': 'Ireland',
+    '芬兰': 'Finland',
+    '挪威': 'Norway',
+    '丹麦': 'Denmark',
+    '乌克兰': 'Ukraine',
+    '以色列': 'Israel',
+  };
+
+  String labelIn(BuildContext context) =>
+      context.xb(label, _enNames[label] ?? label);
 
   static const _hk = XbRegion('🇭🇰', '香港');
   static const _tw = XbRegion('🇹🇼', '台湾');

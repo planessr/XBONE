@@ -1,4 +1,5 @@
 import 'package:fl_clash/xboard/features/profile/providers/profile_import_provider.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/xboard/features/profile/profile.dart';
@@ -42,7 +43,7 @@ class ProfileImportProgressCard extends ConsumerWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            _getHeaderText(state),
+            _getHeaderText(context, state),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -52,13 +53,13 @@ class ProfileImportProgressCard extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => notifier.cancelImport(),
-            tooltip: '取消导入',
+            tooltip: context.xb('取消导入', 'Cancel import'),
           ),
         if (notifier.hasError && onDismiss != null)
           IconButton(
             icon: const Icon(Icons.close),
             onPressed: onDismiss,
-            tooltip: '关闭',
+            tooltip: context.xb('关闭', 'Close'),
           ),
       ],
     );
@@ -83,19 +84,19 @@ class ProfileImportProgressCard extends ConsumerWidget {
     }
   }
 
-  String _getHeaderText(ImportState state) {
+  String _getHeaderText(BuildContext context, ImportState state) {
     switch (state.status) {
       case ImportStatus.idle:
-        return '准备导入配置';
+        return context.xb('准备导入配置', 'Preparing import');
       case ImportStatus.cleaning:
       case ImportStatus.downloading:
       case ImportStatus.validating:
       case ImportStatus.adding:
-        return '正在导入配置';
+        return context.xb('正在导入配置', 'Importing config');
       case ImportStatus.success:
-        return '配置导入成功';
+        return context.xb('配置导入成功', 'Config imported');
       case ImportStatus.failed:
-        return '配置导入失败';
+        return context.xb('配置导入失败', 'Import failed');
     }
   }
 
@@ -149,7 +150,7 @@ class ProfileImportProgressCard extends ConsumerWidget {
             children: [
               TextButton(
                 onPressed: () => notifier.clearError(),
-                child: const Text('清除错误'),
+                child: Text(context.xb('清除错误', 'Clear error')),
               ),
               const SizedBox(width: 8),
               if (notifier.canRetry)
@@ -159,7 +160,7 @@ class ProfileImportProgressCard extends ConsumerWidget {
                     onRetry?.call();
                   },
                   icon: const Icon(Icons.refresh),
-                  label: const Text('重试'),
+                  label: Text(context.xb('重试', 'Retry')),
                 ),
             ],
           ),
@@ -178,7 +179,8 @@ class ProfileImportProgressCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '配置已成功导入并添加到配置列表',
+                    context.xb('配置已成功导入并添加到配置列表',
+                        'Config imported and added to your list'),
                     style: TextStyle(color: Colors.green[800]),
                   ),
                 ),
@@ -191,7 +193,7 @@ class ProfileImportProgressCard extends ConsumerWidget {
             children: [
               TextButton(
                 onPressed: () => notifier.clearState(),
-                child: const Text('确定'),
+                child: Text(context.xb('确定', 'OK')),
               ),
             ],
           ),

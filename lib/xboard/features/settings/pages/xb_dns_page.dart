@@ -11,19 +11,18 @@ import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 class XbDnsPage extends ConsumerWidget {
   const XbDnsPage({super.key});
 
+  /// 远程 DNS：只放「经节点解析」的境外解析器，
+  /// 国内的阿里/腾讯/114/百度放在直连里，避免两处重复
   static const _presets = [
-    ('223.5.5.5', '阿里 AliDNS'),
-    ('119.29.29.29', '腾讯 DNSPod'),
-    ('114.114.114.114', '114 DNS'),
-    ('8.8.8.8', 'Google'),
-    ('1.1.1.1', 'Cloudflare'),
+    ('8.8.8.8', 'Google', 'Google'),
+    ('1.1.1.1', 'Cloudflare', 'Cloudflare'),
   ];
 
   static const _directPresets = [
-    ('223.5.5.5', '阿里 AliDNS'),
-    ('119.29.29.29', '腾讯 DNSPod'),
-    ('114.114.114.114', '114 DNS'),
-    ('180.76.76.76', '百度 Baidu'),
+    ('223.5.5.5', '阿里 AliDNS', 'AliDNS'),
+    ('119.29.29.29', '腾讯 DNSPod', 'DNSPod'),
+    ('114.114.114.114', '114 DNS', '114 DNS'),
+    ('180.76.76.76', '百度 Baidu', 'Baidu DNS'),
   ];
 
   @override
@@ -117,7 +116,7 @@ class XbDnsPage extends ConsumerWidget {
                         children: [
                           for (final p in _presets)
                             XbChip(
-                              label: p.$2,
+                              label: context.xb(p.$2, p.$3),
                               selected: dns.nameserver.contains(p.$1),
                               onTap: () => updateRemote(p.$1),
                             ),
@@ -160,7 +159,7 @@ class XbDnsPage extends ConsumerWidget {
                         children: [
                           for (final p in _directPresets)
                             XbChip(
-                              label: p.$2,
+                              label: context.xb(p.$2, p.$3),
                               selected: dns.defaultNameserver.contains(p.$1),
                               onTap: () => updateDirect(p.$1),
                             ),

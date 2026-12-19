@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import '../utils/price_calculator.dart';
 
 /// 价格汇总卡片
@@ -44,13 +45,13 @@ class PriceSummaryCard extends StatelessWidget {
           // 原价和优惠（如果有折扣）
           if (hasDiscount) ...[
             _PriceRow(
-              label: '原价',
+              label: context.xb('原价', 'Original'),
               price: originalPrice,
               isStrikethrough: true,
             ),
             const SizedBox(height: 6),
             _PriceRow(
-              label: '优惠',
+              label: context.xb('优惠', 'Discount'),
               price: discountAmount!,
               isDiscount: true,
             ),
@@ -60,7 +61,7 @@ class PriceSummaryCard extends StatelessWidget {
           // 优惠后价格（如果有折扣）
           if (hasDiscount) ...[
             _PriceRow(
-              label: '优惠后',
+              label: context.xb('优惠后', 'After discount'),
               price: displayFinalPrice,
             ),
             Divider(height: 16, color: Colors.blue.shade200),
@@ -138,16 +139,18 @@ class _FinalPriceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     String? balanceInfo;
     if (balanceDeducted != null) {
-      balanceInfo = '已抵扣余额 ${PriceCalculator.formatPrice(balanceDeducted!)}';
+      balanceInfo =
+          '${context.xb('已抵扣余额', 'Balance used')} ${PriceCalculator.formatPrice(balanceDeducted!)}';
       if (remainingBalance != null) {
-        balanceInfo += '，剩余 ${PriceCalculator.formatPrice(remainingBalance!)}';
+        balanceInfo +=
+            '${context.xb('，剩余', ', left')} ${PriceCalculator.formatPrice(remainingBalance!)}';
       }
     }
 
     return Row(
       children: [
         Text(
-          '实付金额',
+          context.xb('实付金额', 'Total'),
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,

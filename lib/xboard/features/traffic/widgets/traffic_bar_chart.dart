@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/traffic/providers/traffic_log_provider.dart';
 
 /// 本月每日上传 / 下载用量柱状图（自绘，无第三方图表依赖）。
@@ -15,9 +16,9 @@ class TrafficBarChart extends StatelessWidget {
       children: [
         Row(
           children: [
-            _Legend(color: Colors.blue, label: '上传'),
+            _Legend(color: Colors.blue, label: context.xb('上传', 'Upload')),
             const SizedBox(width: 16),
-            _Legend(color: Colors.orange, label: '下载'),
+            _Legend(color: Colors.orange, label: context.xb('下载', 'Download')),
           ],
         ),
         const SizedBox(height: 12),

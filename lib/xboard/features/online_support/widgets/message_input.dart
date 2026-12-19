@@ -1,4 +1,5 @@
 // lib/features/online_support/widgets/message_input.dart
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 
 import 'package:flutter/material.dart';
 
@@ -50,7 +51,7 @@ class _MessageInputState extends State<MessageInput> {
             child: TextField(
               controller: messageController,
               decoration: InputDecoration(
-                hintText: '请输入您的问题...',
+                hintText: context.xb('请输入您的问题...', 'Type your question...'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide.none,
@@ -74,7 +75,7 @@ class _MessageInputState extends State<MessageInput> {
             child: IconButton(
               icon: const Icon(Icons.send, color: Colors.white),
               onPressed: _sendMessage,
-              tooltip: '发送',
+              tooltip: context.xb('发送', 'Send'),
             ),
           ),
         ],

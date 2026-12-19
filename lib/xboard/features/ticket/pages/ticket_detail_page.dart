@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,16 +62,18 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('关闭工单'),
-        content: const Text('确定要关闭这个工单吗？关闭后将无法继续回复。'),
+        title: Text(context.xb('关闭工单', 'Close ticket')),
+        content: Text(context.xb('确定要关闭这个工单吗？关闭后将无法继续回复。',
+            'Close this ticket? You cannot reply after closing.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text(context.xb('取消', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('关闭', style: TextStyle(color: Colors.red)),
+            child: Text(context.xb('关闭', 'Close'),
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -100,7 +103,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         title: detailAsync.maybeWhen(
           data: (d) =>
               Text(d.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
-          orElse: () => const Text('工单详情'),
+          orElse: () => Text(context.xb('工单详情', 'Ticket details')),
         ),
         centerTitle: true,
         actions: [
@@ -108,7 +111,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             data: (d) => d.status == 1
                 ? const SizedBox.shrink()
                 : IconButton(
-                    tooltip: '关闭工单',
+                    tooltip: context.xb('关闭工单', 'Close ticket'),
                     icon: const Icon(Icons.lock_outline),
                     onPressed: _closeTicket,
                   ),
@@ -124,12 +127,12 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             children: [
               const Icon(Icons.error_outline, size: 48, color: Colors.red),
               const SizedBox(height: 12),
-              Text('加载失败：$e'),
+              Text('${context.xb('加载失败', 'Load failed')}：$e'),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () =>
                     ref.invalidate(getTicketProvider(widget.ticketId)),
-                child: const Text('重试'),
+                child: Text(context.xb('重试', 'Retry')),
               ),
             ],
           ),
@@ -177,7 +180,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
           ),
           const SizedBox(width: 8),
           _Chip(
-            text: '优先级 ${TicketStatus.levelText(detail.level)}',
+            text:
+                '${context.xb('优先级', 'Priority')} ${TicketStatus.levelText(detail.level)}',
             color: TicketStatus.levelColor(detail.level, colorScheme),
           ),
           const Spacer(),
@@ -192,7 +196,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
 
   Widget _buildMessages(TicketDetailModel detail) {
     if (detail.messages.isEmpty) {
-      return const Center(child: Text('暂无对话记录'));
+      return Center(child: Text(context.xb('暂无对话记录', 'No messages yet')));
     }
     return ListView.builder(
       controller: _scrollController,
@@ -233,7 +237,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             child: TextField(
               controller: _replyController,
               decoration: InputDecoration(
-                hintText: '输入回复内容…',
+                hintText: context.xb('输入回复内容…', 'Type a reply…'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide.none,
@@ -277,10 +281,11 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Text(
-        '该工单已关闭，如需继续反馈请新建工单。',
+      child: Text(
+        context.xb('该工单已关闭，如需继续反馈请新建工单。',
+            'This ticket is closed. Create a new one to continue.'),
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.grey),
+        style: const TextStyle(color: Colors.grey),
       ),
     );
   }

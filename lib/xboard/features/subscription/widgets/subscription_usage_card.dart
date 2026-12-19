@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscription_provider.dart';
 import 'package:flutter/material.dart';
@@ -63,14 +64,14 @@ class SubscriptionUsageCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '暂无订阅信息',
+            context.xb('暂无订阅信息', 'No subscription'),
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            '登录后可查看流量用量',
+            context.xb('登录后可查看流量用量', 'Sign in to see your traffic'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
@@ -193,7 +194,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
                             color: statusColor,
                             size: 20,
                           ),
-                    tooltip: '刷新订阅信息',
+                    tooltip: context.xb('刷新订阅信息', 'Refresh subscription'),
                     style: IconButton.styleFrom(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(20, 20),
@@ -372,7 +373,7 @@ class SubscriptionUsageCard extends ConsumerWidget {
                             color: theme.colorScheme.primary,
                             size: 20,
                           ),
-                    tooltip: '刷新订阅信息',
+                    tooltip: context.xb('刷新订阅信息', 'Refresh subscription'),
                     style: IconButton.styleFrom(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(20, 20),
@@ -424,7 +425,9 @@ class SubscriptionUsageCard extends ConsumerWidget {
                 child: _buildStatItem(
                   icon: Icons.schedule,
                   label: AppLocalizations.of(context).xboardValidityPeriod,
-                  value: _isLongTermValid() ? '长期有效' : '$remainingDays',
+                  value: _isLongTermValid()
+                      ? context.xb('长期有效', 'Lifetime')
+                      : '$remainingDays',
                   subtitle: _isLongTermValid()
                       ? ''
                       : AppLocalizations.of(context).xboardDays,

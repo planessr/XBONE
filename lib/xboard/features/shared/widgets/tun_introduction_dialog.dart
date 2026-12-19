@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 
 class TunIntroductionDialog extends StatelessWidget {
   const TunIntroductionDialog({super.key});
@@ -28,8 +29,8 @@ class TunIntroductionDialog extends StatelessWidget {
           size: 32,
         ),
       ),
-      title: const Text(
-        'TUN 模式',
+      title: Text(
+        context.xb('TUN 模式', 'TUN mode'),
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 20,
@@ -42,7 +43,10 @@ class TunIntroductionDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'TUN 模式是一种高级网络代理技术，通过虚拟网络接口实现更完整的流量代理。',
+              context.xb(
+                'TUN 模式是一种高级网络代理技术，通过虚拟网络接口实现更完整的流量代理。',
+                'TUN mode is an advanced proxy technique that captures traffic through a virtual network interface.',
+              ),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context)
                         .colorScheme
@@ -54,22 +58,25 @@ class TunIntroductionDialog extends StatelessWidget {
             _buildFeatureItem(
               context,
               Icons.network_check,
-              '全流量代理',
-              '捕获所有应用的网络流量，无需单独配置',
+              context.xb('全流量代理', 'Full traffic proxying'),
+              context.xb('捕获所有应用的网络流量，无需单独配置',
+                  'Captures traffic from every app with no extra setup'),
             ),
             const SizedBox(height: 12),
             _buildFeatureItem(
               context,
               Icons.security,
-              '透明代理',
-              '应用无感知的代理模式，兼容性更好',
+              context.xb('透明代理', 'Transparent proxy'),
+              context.xb('应用无感知的代理模式，兼容性更好',
+                  'Apps need no awareness, better compatibility'),
             ),
             const SizedBox(height: 12),
             _buildFeatureItem(
               context,
               Icons.speed,
-              '性能优化',
-              '减少代理层级，提升网络访问速度',
+              context.xb('性能优化', 'Better performance'),
+              context.xb('减少代理层级，提升网络访问速度',
+                  'Fewer proxy layers, faster network access'),
             ),
             const SizedBox(height: 16),
             Container(
@@ -93,7 +100,7 @@ class TunIntroductionDialog extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '推荐使用方式',
+                        context.xb('推荐使用方式', 'Recommended setup'),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: Colors.amber.shade700,
@@ -103,7 +110,8 @@ class TunIntroductionDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '• 日常使用：规则 + TUN（智能分流，性能最佳）',
+                    context.xb('• 日常使用：规则 + TUN（智能分流，性能最佳）',
+                        '• Daily use: Rule + TUN (smart routing, best performance)'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context)
                               .colorScheme
@@ -113,7 +121,8 @@ class TunIntroductionDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '• 备用方案：全局 + TUN（如规则模式异常时使用）',
+                    context.xb('• 备用方案：全局 + TUN（如规则模式异常时使用）',
+                        '• Fallback: Global + TUN (if rules misbehave)'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context)
                               .colorScheme
@@ -131,7 +140,7 @@ class TunIntroductionDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            '稍后再说',
+            context.xb('稍后再说', 'Later'),
             style: TextStyle(
               color: Theme.of(context)
                   .colorScheme
@@ -146,7 +155,7 @@ class TunIntroductionDialog extends StatelessWidget {
             backgroundColor: Colors.green.shade600,
             foregroundColor: Colors.white,
           ),
-          child: const Text('开启 TUN'),
+          child: Text(context.xb('开启 TUN', 'Enable TUN')),
         ),
       ],
     );

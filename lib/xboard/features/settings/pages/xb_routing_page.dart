@@ -164,33 +164,6 @@ class XbRoutingPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-                XbSectionTitle(context.xb('网络', 'Network')),
-                XbCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      XbRow(
-                        icon: Icons.dns_rounded,
-                        colorA: const Color(0xFFC084FC),
-                        colorB: const Color(0xFF7C3AED),
-                        title: context.xb('DNS 设置', 'DNS settings'),
-                        subtitle: context.xb('远程 / 直连 DNS、Fake-IP',
-                            'Remote / direct DNS, Fake-IP'),
-                        onTap: () => context.push('/dns'),
-                      ),
-                      _divider(),
-                      XbRow(
-                        icon: Icons.power_settings_new_rounded,
-                        colorA: const Color(0xFF4FA8FF),
-                        colorB: const Color(0xFF2563EB),
-                        title: context.xb('连接模式', 'Connection mode'),
-                        subtitle: context.xb('本地端口 / 系统代理 / VPN',
-                            'Local port / System proxy / VPN'),
-                        onTap: () => context.push('/connection-mode'),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

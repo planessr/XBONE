@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,13 +14,22 @@ class OrderListPage extends ConsumerWidget {
   const OrderListPage({super.key});
 
   // 状态码: 0=待付款, 1=开通中, 2=已取消, 3=已完成, 4=已折抵
-  static const Map<int, String> _statusLabel = {
-    0: '待支付',
-    1: '开通中',
-    2: '已取消',
-    3: '已完成',
-    4: '已折抵',
-  };
+  static String _statusText(BuildContext context, int status) {
+    switch (status) {
+      case 0:
+        return context.xb('待支付', 'Unpaid');
+      case 1:
+        return context.xb('开通中', 'Processing');
+      case 2:
+        return context.xb('已取消', 'Cancelled');
+      case 3:
+        return context.xb('已完成', 'Completed');
+      case 4:
+        return context.xb('已折抵', 'Credited');
+      default:
+        return context.xb('未知', 'Unknown');
+    }
+  }
 
   static const Map<int, Color> _statusColor = {
     0: Colors.orange,
@@ -41,7 +51,7 @@ class OrderListPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的订单'),
+        title: Text(context.xb('我的订单', 'My orders')),
         centerTitle: true,
       ),
       body: ordersAsync.when(
@@ -54,20 +64,21 @@ class OrderListPage extends ConsumerWidget {
               children: [
                 const Icon(Icons.error_outline, size: 40, color: Colors.grey),
                 const SizedBox(height: 12),
-                Text('订单加载失败: $e', textAlign: TextAlign.center),
+                Text('${context.xb('订单加载失败', 'Failed to load orders')}: $e',
+                    textAlign: TextAlign.center),
               ],
             ),
           ),
         ),
         data: (orders) {
           if (orders.isEmpty) {
-            return const Center(
+            return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.receipt_long, size: 48, color: Colors.grey),
-                  SizedBox(height: 12),
-                  Text('暂无订单记录'),
+                  const Icon(Icons.receipt_long, size: 48, color: Colors.grey),
+                  const SizedBox(height: 12),
+                  Text(context.xb('暂无订单记录', 'No orders yet')),
                 ],
               ),
             );
@@ -87,9 +98,10 @@ class OrderListPage extends ConsumerWidget {
   Widget _buildOrderCard(
       BuildContext context, WidgetRef ref, OrderModel order) {
     final status = order.status ?? 0;
-    final label = _statusLabel[status] ?? '未知';
+    final label = _statusText(context, status);
     final color = _statusColor[status] ?? Colors.grey;
-    final planName = order.orderPlan?.name ?? '套餐 #${order.planId ?? '-'}';
+    final planName = order.orderPlan?.name ??
+        '${context.xb('套餐', 'Plan')} #${order.planId ?? '-'}';
     final amount = (order.totalAmount ?? 0).toStringAsFixed(2);
     final isPending = status == 0;
 
@@ -121,9 +133,13 @@ class OrderListPage extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
-            _InfoRow(label: '订单号', value: order.tradeNo ?? '-'),
-            _InfoRow(label: '下单时间', value: _formatTime(order.createdAt)),
-            _InfoRow(label: '金额', value: '¥$amount'),
+            _InfoRow(
+                label: context.xb('订单号', 'Order no.'),
+                value: order.tradeNo ?? '-'),
+            _InfoRow(
+                label: context.xb('下单时间', 'Created'),
+                value: _formatTime(order.createdAt)),
+            _InfoRow(label: context.xb('金额', 'Amount'), value: '¥$amount'),
             if (isPending) ...[
               const SizedBox(height: 12),
               Align(
@@ -131,7 +147,7 @@ class OrderListPage extends ConsumerWidget {
                 child: FilledButton(
                   onPressed: () =>
                       _continuePay(context, ref, order.tradeNo ?? ''),
-                  child: const Text('继续支付'),
+                  child: Text(context.xb('继续支付', 'Pay now')),
                 ),
               ),
             ],
@@ -147,8 +163,9 @@ class OrderListPage extends ConsumerWidget {
     final methods = ref.read(xboardAvailablePaymentMethodsProvider);
     if (methods.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('暂无可支付方式')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(context.xb('暂无可支付方式', 'No payment method available'))));
       }
       return;
     }
@@ -168,8 +185,9 @@ class OrderListPage extends ConsumerWidget {
     if (!context.mounted) return;
 
     if (result == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('支付提交失败，请稍后重试')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              context.xb('支付提交失败，请稍后重试', 'Payment failed, try again later'))));
       return;
     }
 
@@ -178,8 +196,8 @@ class OrderListPage extends ConsumerWidget {
 
     if (paymentType == -1) {
       // 余额/免费订单支付成功
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('支付成功')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.xb('支付成功', 'Payment successful'))));
       return;
     }
 
@@ -189,12 +207,13 @@ class OrderListPage extends ConsumerWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('支付链接已复制，请在浏览器打开')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.xb('支付链接已复制，请在浏览器打开',
+                'Payment link copied, open it in a browser'))));
       }
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('未获取到支付链接')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.xb('未获取到支付链接', 'No payment link returned'))));
     }
   }
 }

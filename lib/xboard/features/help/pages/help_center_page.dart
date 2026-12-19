@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fl_clash/xboard/features/help/providers/knowledge_provider.dart';
@@ -12,7 +13,7 @@ class HelpCenterPage extends ConsumerWidget {
     final asyncKnowledge = ref.watch(knowledgeProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('帮助中心')),
+      appBar: AppBar(title: Text(context.xb('帮助中心', 'Help center'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(knowledgeProvider.future),
         child: asyncKnowledge.when(
@@ -27,7 +28,7 @@ class HelpCenterPage extends ConsumerWidget {
                     const Icon(Icons.error_outline,
                         color: Colors.red, size: 48),
                     const SizedBox(height: 16),
-                    Text('获取帮助内容失败',
+                    Text(context.xb('获取帮助内容失败', 'Failed to load help'),
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
                     Text('$e',
@@ -36,7 +37,7 @@ class HelpCenterPage extends ConsumerWidget {
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => ref.refresh(knowledgeProvider.future),
-                      child: const Text('重新获取'),
+                      child: Text(context.xb('重新获取', 'Retry')),
                     ),
                   ],
                 ),
@@ -56,7 +57,7 @@ class HelpCenterPage extends ConsumerWidget {
                         Icon(Icons.menu_book_outlined,
                             color: Colors.grey, size: 48),
                         SizedBox(height: 16),
-                        Text('暂无帮助内容'),
+                        Text(context.xb('暂无帮助内容', 'No help content yet')),
                       ],
                     ),
                   ),

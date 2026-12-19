@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/xboard/domain/domain.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
@@ -165,7 +166,8 @@ class _PlansViewState extends ConsumerState<PlansView> {
             children: [
               _chip(Icons.data_usage_rounded,
                   '${AppLocalizations.of(context).xboardTraffic} ${_formatTraffic(plan.transferQuota.toDouble())}'),
-              _chip(Icons.speed_rounded, '限速 ${_getSpeedLimitText(plan)}'),
+              _chip(Icons.speed_rounded,
+                  '${context.xb('限速', 'Speed limit')} ${_getSpeedLimitText(plan)}'),
             ],
           ),
           if (plan.description != null && plan.description!.isNotEmpty) ...[
@@ -251,7 +253,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: _backToPlans,
-                tooltip: '返回',
+                tooltip: context.xb('返回', 'Back'),
               ),
               title: Text(appLocalizations.xboardPurchaseSubscription,
                   style: TextStyle(fontSize: 15, color: XbColors.text)),
@@ -265,7 +267,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   backgroundColor: XbColors.bg,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  title: Text('商店', style: XbText.h1),
+                  title: Text(context.xb('商店', 'Store'), style: XbText.h1),
                 ),
       body: isDesktop && _selectedPlan != null
           // 桌面端：显示购买页面（嵌入模式，无 Scaffold）
@@ -300,7 +302,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                                   size: 30, color: Colors.white),
                             ),
                             const SizedBox(height: 16),
-                            Text('暂时无法获取套餐',
+                            Text(context.xb('暂时无法获取套餐', 'Plans unavailable'),
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -352,13 +354,15 @@ class _PlansViewState extends ConsumerState<PlansView> {
                                 size: 30, color: Colors.white),
                           ),
                           const SizedBox(height: 16),
-                          Text('暂无套餐',
+                          Text(context.xb('暂无套餐', 'No plans yet'),
                               style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: XbColors.text)),
                           const SizedBox(height: 6),
-                          Text('上架后会自动显示在这里',
+                          Text(
+                              context.xb(
+                                  '上架后会自动显示在这里', 'New plans will appear here'),
                               style: TextStyle(
                                   fontSize: 11.5, color: XbColors.textDim)),
                         ],

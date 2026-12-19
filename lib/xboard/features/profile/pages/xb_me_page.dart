@@ -2,6 +2,7 @@ import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscript
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/models/models.dart' as fl_models;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +65,7 @@ class XbMePage extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Text('我的', style: XbText.h1),
+                  Text(context.xb('我的', 'Me'), style: XbText.h1),
                   const Spacer(),
                   GestureDetector(
                     onTap: () => context.push('/settings'),
@@ -109,7 +110,7 @@ class XbMePage extends ConsumerWidget {
                                 color: XbColors.onCard),
                           ),
                         ),
-                        Text('账号',
+                        Text(context.xb('账号', 'Account'),
                             style: TextStyle(
                                 fontSize: 11.5, color: XbColors.onCardSub)),
                         Icon(Icons.chevron_right_rounded,
@@ -119,7 +120,7 @@ class XbMePage extends ConsumerWidget {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Text('剩余流量',
+                        Text(context.xb('剩余流量', 'Data left'),
                             style: TextStyle(
                                 fontSize: 11, color: XbColors.textSub)),
                         const Spacer(),
@@ -151,15 +152,15 @@ class XbMePage extends ConsumerWidget {
                         const SizedBox(width: 5),
                         Text(
                           expiredAt == null
-                              ? '长期有效'
-                              : '有效期至 ${expiredAt.toString().split(' ').first}',
+                              ? context.xb('长期有效', 'Lifetime')
+                              : '${context.xb('有效期至', 'Expires')} ${expiredAt.toString().split(' ').first}',
                           style: TextStyle(
                               fontSize: 10.5, color: XbColors.textSub),
                         ),
                         const Spacer(),
                         if (profileSub != null)
                           Text(
-                            '本次 ${_fmt(profileSub.upload + profileSub.download)}',
+                            '${context.xb('本次', 'This time')} ${_fmt(profileSub.upload + profileSub.download)}',
                             style: TextStyle(
                                 fontSize: 10.5, color: XbColors.textSub),
                           ),
@@ -182,7 +183,8 @@ class XbMePage extends ConsumerWidget {
                                   fontWeight: FontWeight.w700,
                                   color: XbColors.warn)),
                           const SizedBox(height: 4),
-                          Text('佣金', style: XbText.tiny),
+                          Text(context.xb('佣金', 'Commission'),
+                              style: XbText.tiny),
                         ],
                       ),
                     ),
@@ -196,14 +198,14 @@ class XbMePage extends ConsumerWidget {
                                   fontWeight: FontWeight.w700,
                                   color: XbColors.text)),
                           const SizedBox(height: 4),
-                          Text('余额', style: XbText.tiny),
+                          Text(context.xb('余额', 'Balance'), style: XbText.tiny),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const XbSectionTitle('我的服务'),
+              XbSectionTitle(context.xb('我的服务', 'My services')),
               XbCard(
                 padding: EdgeInsets.zero,
                 child: Column(
@@ -212,8 +214,8 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.receipt_long_rounded,
                       colorA: const Color(0xFFFFB020),
                       colorB: const Color(0xFFF97316),
-                      title: '订单',
-                      subtitle: '购买记录与待付款',
+                      title: context.xb('订单', 'Orders'),
+                      subtitle: context.xb('购买记录与待付款', 'Purchases and unpaid'),
                       onTap: () => context.push('/orders'),
                     ),
                     _divider(),
@@ -221,8 +223,9 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.donut_large_rounded,
                       colorA: const Color(0xFF4FA8FF),
                       colorB: const Color(0xFF2563EB),
-                      title: '用量',
-                      subtitle: '每日流量与速率',
+                      title: context.xb('用量', 'Usage'),
+                      subtitle:
+                          context.xb('每日流量与速率', 'Daily traffic and speed'),
                       onTap: () => context.push('/traffic'),
                     ),
                     _divider(),
@@ -230,14 +233,15 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.card_giftcard_rounded,
                       colorA: const Color(0xFFC084FC),
                       colorB: const Color(0xFF7C3AED),
-                      title: '邀请好友',
-                      subtitle: '邀请好友赚佣金',
+                      title: context.xb('邀请好友', 'Invite friends'),
+                      subtitle:
+                          context.xb('邀请好友赚佣金', 'Earn commission by inviting'),
                       onTap: () => context.push('/invite'),
                     ),
                   ],
                 ),
               ),
-              const XbSectionTitle('帮助与支持'),
+              XbSectionTitle(context.xb('帮助与支持', 'Help & support')),
               XbCard(
                 padding: EdgeInsets.zero,
                 child: Column(
@@ -246,8 +250,8 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.campaign_rounded,
                       colorA: const Color(0xFFFFB020),
                       colorB: const Color(0xFFF97316),
-                      title: '公告',
-                      subtitle: '动态与服务更新',
+                      title: context.xb('公告', 'Announcements'),
+                      subtitle: context.xb('动态与服务更新', 'News and updates'),
                       onTap: () => context.push('/notice'),
                     ),
                     _divider(),
@@ -255,8 +259,8 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.headset_mic_rounded,
                       colorA: const Color(0xFF2DD4BF),
                       colorB: const Color(0xFF0D9488),
-                      title: '帮助中心',
-                      subtitle: '使用指南与常见问题',
+                      title: context.xb('帮助中心', 'Help center'),
+                      subtitle: context.xb('使用指南与常见问题', 'Guides and FAQ'),
                       onTap: () => context.push('/help'),
                     ),
                     _divider(),
@@ -264,8 +268,8 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.forum_rounded,
                       colorA: const Color(0xFFC084FC),
                       colorB: const Color(0xFF7C3AED),
-                      title: '联系客服',
-                      subtitle: '提交工单，人工跟进',
+                      title: context.xb('联系客服', 'Contact support'),
+                      subtitle: context.xb('提交工单，人工跟进', 'Open a ticket'),
                       onTap: () => context.push('/ticket'),
                     ),
                     _divider(),
@@ -273,8 +277,8 @@ class XbMePage extends ConsumerWidget {
                       icon: Icons.bug_report_rounded,
                       colorA: const Color(0xFF4FA8FF),
                       colorB: const Color(0xFF2563EB),
-                      title: '报告问题',
-                      subtitle: '反馈使用中的故障',
+                      title: context.xb('报告问题', 'Report a problem'),
+                      subtitle: context.xb('反馈使用中的故障', 'Send feedback'),
                       onTap: () => context.push('/feedback'),
                     ),
                   ],

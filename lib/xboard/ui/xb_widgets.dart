@@ -1,3 +1,4 @@
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -278,9 +279,9 @@ class XbBottomBar extends StatelessWidget {
   });
 
   static const _items = [
-    (Icons.home_rounded, '首页'),
-    (Icons.shopping_bag_rounded, '商店'),
-    (Icons.person_rounded, '我的'),
+    (Icons.home_rounded, '首页', 'Home'),
+    (Icons.shopping_bag_rounded, '商店', 'Store'),
+    (Icons.person_rounded, '我的', 'Me'),
   ];
 
   @override
@@ -332,7 +333,7 @@ class XbBottomBar extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _items[i].$2,
+                            context.xb(_items[i].$2, _items[i].$3),
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: selectedIndex == i
@@ -836,7 +837,7 @@ class XbBarChart extends StatelessWidget {
       return SizedBox(
         height: height,
         child: Center(
-          child: Text('暂无记录 / No data', style: XbText.tiny),
+          child: Text(context.xb('暂无记录', 'No data'), style: XbText.tiny),
         ),
       );
     }

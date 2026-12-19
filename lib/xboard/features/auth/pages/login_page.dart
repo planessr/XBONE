@@ -1,4 +1,5 @@
 import 'package:fl_clash/xboard/services/services.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/initialization/initialization.dart';
 import 'package:fl_clash/common/common.dart';
@@ -231,8 +232,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               initState.isFailed &&
                                       (initState.errorMessage?.isNotEmpty ??
                                           false)
-                                  ? '初始化失败：${initState.errorMessage}'
-                                  : '登录后即可使用全部服务',
+                                  ? '${context.xb('初始化失败', 'Init failed')}：${initState.errorMessage}'
+                                  : context.xb('登录后即可使用全部服务',
+                                      'Sign in to unlock everything'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
@@ -309,7 +311,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   });
                                 },
                                 child: Text(
-                                  '记住密码',
+                                  context.xb('记住密码', 'Remember password'),
                                   style: TextStyle(
                                       fontSize: 12.5, color: XbColors.textSub),
                                 ),
@@ -378,13 +380,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text('还没有账号？',
+                              Text(context.xb('还没有账号？', 'No account yet?'),
                                   style: TextStyle(
                                       fontSize: 12.5, color: XbColors.textDim)),
                               TextButton(
                                 onPressed: _navigateToRegister,
-                                child: const Text(
-                                  '立即注册',
+                                child: Text(
+                                  context.xb('立即注册', 'Sign up'),
                                   style: TextStyle(
                                       fontSize: 12.5, color: Color(0xFF9FA8FF)),
                                 ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -330,7 +331,7 @@ class _NoticeDetailDialogState extends State<NoticeDetailDialog>
 
   Widget _buildHeader() {
     final currentNotice = widget.notices[_currentIndex];
-    final title = currentNotice.title ?? '无标题';
+    final title = currentNotice.title ?? context.xb('无标题', 'Untitled');
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
@@ -494,7 +495,7 @@ class _NoticeDetailDialogState extends State<NoticeDetailDialog>
         children: [
           _buildNavButton(
             icon: Icons.chevron_left_rounded,
-            label: '上一条',
+            label: context.xb('上一条', 'Previous'),
             enabled: _currentIndex > 0,
             onPressed: () => _pageController.previousPage(
               duration: const Duration(milliseconds: 300),
@@ -504,7 +505,7 @@ class _NoticeDetailDialogState extends State<NoticeDetailDialog>
           _buildPageIndicator(),
           _buildNavButton(
             icon: Icons.chevron_right_rounded,
-            label: '下一条',
+            label: context.xb('下一条', 'Next'),
             enabled: _currentIndex < widget.notices.length - 1,
             isReversed: true,
             onPressed: () => _pageController.nextPage(
@@ -620,7 +621,7 @@ class _NoticeDetailDialogState extends State<NoticeDetailDialog>
 
   Widget _buildNoticeContent(dynamic notice) {
     String formatTime(dynamic timeValue) {
-      if (timeValue == null) return '未知时间';
+      if (timeValue == null) return context.xb('未知时间', 'Unknown time');
       try {
         DateTime dateTime;
         if (timeValue is int) {
@@ -663,7 +664,7 @@ class _NoticeDetailDialogState extends State<NoticeDetailDialog>
 
   /// 根据配置构建内容Widget（Markdown或HTML）
   Widget _buildContentWidget(dynamic notice) {
-    final content = notice.content ?? '暂无内容';
+    final content = notice.content ?? context.xb('暂无内容', 'No content');
 
     // 如果配置为 null，自动检测内容格式
     final renderType = kNoticeRenderType ?? _detectContentType(content);

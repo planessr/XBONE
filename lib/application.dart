@@ -38,6 +38,9 @@ class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateGroupTaskTimer;
   Timer? _autoUpdateProfilesTaskTimer;
 
+  /// 设置里改了内核相关配置（DNS/路由/端口/模式/TUN…）后的重新应用定时器
+  Timer? _applyConfigTimer;
+
   final _pageTransitionsTheme = const PageTransitionsTheme(
     builders: <TargetPlatform, PageTransitionsBuilder>{
       TargetPlatform.android: CommonPageTransitionsBuilder(),
@@ -70,6 +73,22 @@ class ApplicationState extends ConsumerState<Application> {
         // 初始化失败，登录页会处理
         debugPrint('[Application] 预热初始化失败: $e');
       }
+    });
+
+    // 任何 patch 配置（DNS / 路由规则 / 端口 / 模式 / TUN …）变化后，
+    // 防抖重新应用一次，让开关当场生效，而不是等下次重启内核
+    ref.listenManual(patchClashConfigProvider, (previous, next) {
+      if (previous == null || previous == next) return;
+      if (!ref.read(initProvider)) return;
+      _applyConfigTimer?.cancel();
+      _applyConfigTimer = Timer(const Duration(milliseconds: 400), () async {
+        try {
+          await globalState.appController.applyProfile(silence: true);
+          debugPrint('[Application] patch 配置已重新应用');
+        } catch (e) {
+          debugPrint('[Application] patch 配置应用失败: $e');
+        }
+      });
     });
 
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {

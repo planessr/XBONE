@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/xboard/features/invite/providers/invite_provider.dart';
@@ -35,7 +36,7 @@ class WalletDetailsCard extends ConsumerWidget {
                     TextButton.icon(
                       onPressed: () => _showWithdrawDialog(context),
                       icon: const Icon(Icons.account_balance),
-                      label: const Text('提现'),
+                      label: Text(context.xb('提现', 'Withdraw')),
                     ),
                     const SizedBox(width: 8),
                     TextButton.icon(

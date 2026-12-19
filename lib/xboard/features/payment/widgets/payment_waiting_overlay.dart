@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart';
@@ -185,7 +186,7 @@ class _PaymentWaitingOverlayState extends ConsumerState<PaymentWaitingOverlay>
   String _getStepTitle(PaymentStep step) {
     switch (step) {
       case PaymentStep.cancelingOrders:
-        return '清理旧订单';
+        return context.xb('清理旧订单', 'Cleaning old orders');
       case PaymentStep.createOrder:
         return AppLocalizations.of(context).xboardCreatingOrder;
       case PaymentStep.loadingPayment:
@@ -202,7 +203,8 @@ class _PaymentWaitingOverlayState extends ConsumerState<PaymentWaitingOverlay>
   String _getStepDescription(PaymentStep step) {
     switch (step) {
       case PaymentStep.cancelingOrders:
-        return '正在清理之前的待支付订单...';
+        return context.xb(
+            '正在清理之前的待支付订单...', 'Cleaning up previous unpaid orders...');
       case PaymentStep.createOrder:
         return AppLocalizations.of(context).xboardCreatingOrderPleaseWait;
       case PaymentStep.loadingPayment:
@@ -211,7 +213,8 @@ class _PaymentWaitingOverlayState extends ConsumerState<PaymentWaitingOverlay>
         return AppLocalizations.of(context)
             .xboardPaymentMethodVerifiedPreparing;
       case PaymentStep.waitingPayment:
-        return '支付页面已打开，支付链接已复制到剪贴板。如果没有自动跳转，请手动粘贴到浏览器打开。';
+        return context.xb('支付页面已打开，支付链接已复制到剪贴板。如果没有自动跳转，请手动粘贴到浏览器打开。',
+            'Payment page opened and link copied. If it did not open, paste the link in your browser.');
       case PaymentStep.paymentSuccess:
         return AppLocalizations.of(context)
             .xboardCongratulationsSubscriptionActivated;

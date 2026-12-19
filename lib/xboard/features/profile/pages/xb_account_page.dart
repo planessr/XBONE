@@ -3,6 +3,7 @@ import 'package:fl_clash/xboard/features/auth/pages/forgot_password_page.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/invite/dialogs/logout_dialog.dart';
 import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscription_provider.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'package:flutter/material.dart';
@@ -53,7 +54,7 @@ class XbAccountPage extends ConsumerWidget {
                       icon: Icon(Icons.arrow_back_ios_new_rounded,
                           size: 18, color: XbColors.text),
                     ),
-                    Text('账号', style: XbText.h1),
+                    Text(context.xb('账号', 'Account'), style: XbText.h1),
                   ],
                 ),
               ),
@@ -85,13 +86,13 @@ class XbAccountPage extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '加入于 ${_date(userInfo?.createdAt)}',
+                            '${context.xb('加入于', 'Joined')} ${_date(userInfo?.createdAt)}',
                             style: TextStyle(
                                 fontSize: 11, color: XbColors.textSub),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '上次登录 ${_date(userInfo?.lastLoginAt)}',
+                            '${context.xb('上次登录', 'Last login')} ${_date(userInfo?.lastLoginAt)}',
                             style: TextStyle(
                                 fontSize: 11, color: XbColors.textSub),
                           ),
@@ -99,19 +100,20 @@ class XbAccountPage extends ConsumerWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: _pill('余额', '¥$balance', XbColors.ok),
+                                child: _pill(context.xb('余额', 'Balance'),
+                                    '¥$balance', XbColors.ok),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child:
-                                    _pill('佣金', '¥$commission', XbColors.warn),
+                                child: _pill(context.xb('佣金', 'Commission'),
+                                    '¥$commission', XbColors.warn),
                               ),
                             ],
                           ),
                         ],
                       ),
                     ),
-                    const XbSectionTitle('账号安全'),
+                    XbSectionTitle(context.xb('账号安全', 'Account security')),
                     XbCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -120,8 +122,8 @@ class XbAccountPage extends ConsumerWidget {
                             icon: Icons.lock_reset_rounded,
                             colorA: const Color(0xFF4FA8FF),
                             colorB: const Color(0xFF2563EB),
-                            title: '修改密码',
-                            subtitle: '通过邮箱验证重置',
+                            title: context.xb('修改密码', 'Change password'),
+                            subtitle: context.xb('通过邮箱验证重置', 'Reset via email'),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const ForgotPasswordPage(),
@@ -133,16 +135,18 @@ class XbAccountPage extends ConsumerWidget {
                             icon: Icons.sync_rounded,
                             colorA: const Color(0xFF2DD4BF),
                             colorB: const Color(0xFF0D9488),
-                            title: '重置订阅',
-                            subtitle: '重新拉取节点与流量信息',
+                            title: context.xb('重置订阅', 'Reset subscription'),
+                            subtitle: context.xb(
+                                '重新拉取节点与流量信息', 'Reload servers and traffic'),
                             onTap: () async {
                               await ref
                                   .read(xboardSubscriptionProvider.notifier)
                                   .refreshPlans();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('订阅已刷新'),
+                                  SnackBar(
+                                    content: Text(context.xb(
+                                        '订阅已刷新', 'Subscription refreshed')),
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -153,7 +157,7 @@ class XbAccountPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const XbSectionTitle('邮件提醒'),
+                    XbSectionTitle(context.xb('邮件提醒', 'Email alerts')),
                     XbCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -162,8 +166,9 @@ class XbAccountPage extends ConsumerWidget {
                             icon: Icons.event_available_rounded,
                             colorA: const Color(0xFF8C93FF),
                             colorB: const Color(0xFF5B4BD6),
-                            title: '到期提醒',
-                            subtitle: '套餐到期前通过邮件通知我',
+                            title: context.xb('到期提醒', 'Expiry reminder'),
+                            subtitle: context.xb('套餐到期前通过邮件通知我',
+                                'Email me before the plan expires'),
                             showArrow: false,
                             trailing: XbSwitch(
                               value: userInfo?.remindExpire ?? true,
@@ -176,8 +181,9 @@ class XbAccountPage extends ConsumerWidget {
                             icon: Icons.data_usage_rounded,
                             colorA: const Color(0xFF4FA8FF),
                             colorB: const Color(0xFF2563EB),
-                            title: '流量提醒',
-                            subtitle: '流量快用完时通过邮件通知我',
+                            title: context.xb('流量提醒', 'Traffic reminder'),
+                            subtitle: context.xb('流量快用完时通过邮件通知我',
+                                'Email me when traffic is running low'),
                             showArrow: false,
                             trailing: XbSwitch(
                               value: userInfo?.remindTraffic ?? true,
@@ -204,7 +210,7 @@ class XbAccountPage extends ConsumerWidget {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          '退出登录',
+                          context.xb('退出登录', 'Sign out'),
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

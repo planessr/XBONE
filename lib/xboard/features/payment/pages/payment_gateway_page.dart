@@ -1,4 +1,5 @@
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
@@ -210,7 +211,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
   @override
   Widget build(BuildContext context) {
     return CommonScaffold(
-      title: '支付网关',
+      title: context.xb('支付网关', 'Payment'),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
@@ -224,7 +225,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('返回'),
+                        child: Text(context.xb('返回', 'Back')),
                       ),
                     ],
                   ),
@@ -240,8 +241,8 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                '支付信息',
+                              Text(
+                                context.xb('支付信息', 'Payment info'),
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -250,7 +251,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                               const SizedBox(height: 16),
                               Row(
                                 children: [
-                                  const Text('订单号: '),
+                                  Text('${context.xb('订单号', 'Order no.')}: '),
                                   Expanded(
                                     child: Text(
                                       widget.tradeNo,
@@ -285,8 +286,9 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                           children: [
                                             Row(
                                               children: [
-                                                const Text(
-                                                  '支付链接',
+                                                Text(
+                                                  context.xb(
+                                                      '支付链接', 'Payment link'),
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     color: Colors.blue,
@@ -349,14 +351,16 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '自动检测支付状态',
+                                        context.xb('自动检测支付状态',
+                                            'Auto-check payment status'),
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: Colors.green.shade800,
                                         ),
                                       ),
                                       Text(
-                                        '系统每5秒自动检查一次，支付完成后会自动跳转',
+                                        context.xb('系统每5秒自动检查一次，支付完成后会自动跳转',
+                                            'Checks every 5s and continues automatically once paid'),
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: Colors.green.shade600,
@@ -368,7 +372,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                 TextButton(
                                   onPressed: _stopAutoPolling,
                                   child: Text(
-                                    '停止',
+                                    context.xb('停止', 'Stop'),
                                     style:
                                         TextStyle(color: Colors.green.shade700),
                                   ),
@@ -384,18 +388,22 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                '操作提示',
+                              Text(
+                                context.xb('操作提示', 'Tips'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              const Text('1. 系统已自动为您打开支付页面'),
-                              const Text('2. 请在浏览器中完成支付操作'),
-                              const Text('3. 支付完成后返回应用，系统将自动检测'),
-                              const Text('4. 如需重新打开，可点击下方"重新打开"按钮'),
+                              Text(context.xb('1. 系统已自动为您打开支付页面',
+                                  '1. The payment page was opened automatically')),
+                              Text(context.xb('2. 请在浏览器中完成支付操作',
+                                  '2. Finish the payment in your browser')),
+                              Text(context.xb('3. 支付完成后返回应用，系统将自动检测',
+                                  '3. Come back here, status is detected automatically')),
+                              Text(context.xb('4. 如需重新打开，可点击下方"重新打开"按钮',
+                                  '4. Tap "Reopen" below to open it again')),
                               const SizedBox(height: 8),
                               Container(
                                 padding: const EdgeInsets.all(8),
@@ -412,7 +420,9 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        '提示：如果浏览器未自动打开，可以点击"重新打开"或复制链接手动打开',
+                                        context.xb(
+                                            '提示：如果浏览器未自动打开，可以点击"重新打开"或复制链接手动打开',
+                                            'Tip: if the browser did not open, tap "Reopen" or copy the link manually'),
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: Colors.amber.shade700,
@@ -434,7 +444,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                               onPressed: () =>
                                   _launchPaymentUrl(isAutomatic: false),
                               icon: const Icon(Icons.open_in_browser),
-                              label: const Text('重新打开'),
+                              label: Text(context.xb('重新打开', 'Reopen')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.blue,
                                 foregroundColor: Colors.white,
@@ -448,7 +458,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                             child: ElevatedButton.icon(
                               onPressed: _copyPaymentUrl,
                               icon: const Icon(Icons.copy),
-                              label: const Text('复制链接'),
+                              label: Text(context.xb('复制链接', 'Copy link')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.purple,
                                 foregroundColor: Colors.white,
@@ -475,8 +485,9 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                                       ),
                                     )
                                   : const Icon(Icons.refresh),
-                              label:
-                                  Text(_isCheckingPayment ? '检查中...' : '检查状态'),
+                              label: Text(_isCheckingPayment
+                                  ? context.xb('检查中...', 'Checking...')
+                                  : context.xb('检查状态', 'Check status')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.orange,
                                 foregroundColor: Colors.white,
@@ -494,7 +505,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                             child: ElevatedButton.icon(
                               onPressed: _completePayment,
                               icon: const Icon(Icons.check_circle),
-                              label: const Text('支付完成'),
+                              label: Text(context.xb('支付完成', 'Paid')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.green,
                                 foregroundColor: Colors.white,
@@ -508,7 +519,7 @@ class _PaymentGatewayPageState extends ConsumerState<PaymentGatewayPage> {
                             child: ElevatedButton.icon(
                               onPressed: _cancelPayment,
                               icon: const Icon(Icons.cancel),
-                              label: const Text('取消支付'),
+                              label: Text(context.xb('取消支付', 'Cancel')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.grey,
                                 foregroundColor: Colors.white,

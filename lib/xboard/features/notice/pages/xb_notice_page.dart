@@ -1,4 +1,5 @@
 import 'package:fl_clash/xboard/domain/models/notice.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/notice/providers/notice_provider.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
@@ -27,11 +28,17 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
     });
   }
 
-  String _fmtTime(DateTime t) {
+  String _fmtTime(DateTime t, BuildContext context) {
     final d = DateTime.now().difference(t);
-    if (d.inMinutes < 60) return '${d.inMinutes <= 0 ? 1 : d.inMinutes} 分钟前';
-    if (d.inHours < 24) return '${d.inHours} 小时前';
-    if (d.inDays < 30) return '${d.inDays} 天前';
+    if (d.inMinutes < 60) {
+      return '${d.inMinutes <= 0 ? 1 : d.inMinutes} ${context.xb('分钟前', 'min ago')}';
+    }
+    if (d.inHours < 24) {
+      return '${d.inHours} ${context.xb('小时前', 'h ago')}';
+    }
+    if (d.inDays < 30) {
+      return '${d.inDays} ${context.xb('天前', 'd ago')}';
+    }
     return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
   }
 
@@ -63,7 +70,7 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                       icon: Icon(Icons.arrow_back_ios_new_rounded,
                           size: 18, color: XbColors.text),
                     ),
-                    Text('通知', style: XbText.h1),
+                    Text(context.xb('通知', 'Notifications'), style: XbText.h1),
                   ],
                 ),
               ),
@@ -94,9 +101,13 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                                       color: Colors.white),
                                 ),
                                 const SizedBox(height: 16),
-                                Text('暂无通知', style: XbText.body),
+                                Text(context.xb('暂无通知', 'No notifications'),
+                                    style: XbText.body),
                                 const SizedBox(height: 6),
-                                Text('有新的公告会出现在这里', style: XbText.tiny),
+                                Text(
+                                    context.xb('有新的公告会出现在这里',
+                                        'New announcements show up here'),
+                                    style: XbText.tiny),
                               ],
                             ),
                           )
@@ -146,7 +157,7 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(_fmtTime(n.createdAt), style: XbText.tiny),
+              Text(_fmtTime(n.createdAt, context), style: XbText.tiny),
             ],
           ),
           const SizedBox(height: 10),

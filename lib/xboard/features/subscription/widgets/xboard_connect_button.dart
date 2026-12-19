@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -82,7 +83,8 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
     // 配置没被内核加载出节点时，启动会直接崩：先卡住，提示去刷新
     final hasProxies = ref.watch(groupsProvider.select((s) => s.isNotEmpty));
     final enabled = state.isInit && state.hasProfile && hasProxies;
-    return _buildBar(enabled: enabled, noProxies: state.hasProfile && !hasProxies);
+    return _buildBar(
+        enabled: enabled, noProxies: state.hasProfile && !hasProxies);
   }
 
   Widget _buildBar({required bool enabled, bool noProxies = false}) {
@@ -104,14 +106,20 @@ class _XBoardConnectButtonState extends ConsumerState<XBoardConnectButton>
           glow = XbColors.brandSoft;
         }
 
-        final title = !enabled ? '启动代理' : (connected ? '停止代理' : '启动代理');
-        final subtitle = noProxies
-            ? '节点未就绪，去「节点」页刷新订阅'
-            : !enabled
-            ? '暂无订阅，请先登录'
+        final title = !enabled
+            ? context.xb('启动代理', 'Start proxy')
             : (connected
-                ? '运行时长 ${utils.getTimeText(runTime)} · 已加密传输'
-                : '自动选择延迟最低的节点');
+                ? context.xb('停止代理', 'Stop proxy')
+                : context.xb('启动代理', 'Start proxy'));
+        final subtitle = noProxies
+            ? context.xb('节点未就绪，去「节点」页刷新订阅',
+                'No servers ready, refresh on the Servers page')
+            : !enabled
+                ? context.xb('暂无订阅，请先登录', 'No subscription, sign in first')
+                : (connected
+                    ? '${context.xb('运行时长', 'Uptime')} ${utils.getTimeText(runTime)} · ${context.xb('已加密传输', 'Encrypted')}'
+                    : context.xb(
+                        '自动选择延迟最低的节点', 'Auto-pick the lowest latency server'));
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,

@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/utils.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:flutter/material.dart';
 
 class LatencyIndicator extends StatelessWidget {
@@ -51,7 +52,7 @@ class LatencyIndicator extends StatelessWidget {
           if (!isCompact) ...[
             const SizedBox(width: 4),
             Text(
-              '测试中',
+              context.xb('测试中', 'Testing'),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w500,
@@ -96,7 +97,7 @@ class LatencyIndicator extends StatelessWidget {
             const SizedBox(width: 4),
           ],
           Text(
-            '自动测试中',
+            context.xb('自动测试中', 'Auto testing'),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -123,7 +124,7 @@ class LatencyIndicator extends StatelessWidget {
                     Colors.grey.withValues(alpha: 0.3)),
           ),
           child: Text(
-            delayValue! < 0 ? '超时' : '$delayValue',
+            delayValue! < 0 ? context.xb('超时', 'Timeout') : '$delayValue',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: color,
                   fontWeight: FontWeight.w600,
@@ -173,22 +174,35 @@ class LatencyQuality {
   static const int good = 100;
   static const int fair = 200;
   static const int poor = 500;
-  static String getQualityLevel(int delay) {
-    if (delay < 0) return '超时';
-    if (delay <= excellent) return '优秀';
-    if (delay <= good) return '良好';
-    if (delay <= fair) return '一般';
-    if (delay <= poor) return '较差';
-    return '很差';
+  static String getQualityLevel(BuildContext context, int delay) {
+    if (delay < 0) return context.xb('超时', 'Timeout');
+    if (delay <= excellent) return context.xb('优秀', 'Excellent');
+    if (delay <= good) return context.xb('良好', 'Good');
+    if (delay <= fair) return context.xb('一般', 'Fair');
+    if (delay <= poor) return context.xb('较差', 'Poor');
+    return context.xb('很差', 'Very poor');
   }
 
-  static String getQualityDescription(int delay) {
-    if (delay < 0) return '连接超时，请检查网络';
-    if (delay <= excellent) return '网络质量优秀，适合所有应用';
-    if (delay <= good) return '网络质量良好，适合大多数应用';
-    if (delay <= fair) return '网络质量一般，可用于基本应用';
-    if (delay <= poor) return '网络质量较差，可能影响体验';
-    return '网络质量很差，建议更换节点';
+  static String getQualityDescription(BuildContext context, int delay) {
+    if (delay < 0) {
+      return context.xb('连接超时，请检查网络', 'Timed out, check your network');
+    }
+    if (delay <= excellent) {
+      return context.xb(
+          '网络质量优秀，适合所有应用', 'Excellent quality, suitable for every app');
+    }
+    if (delay <= good) {
+      return context.xb(
+          '网络质量良好，适合大多数应用', 'Good quality, suitable for most apps');
+    }
+    if (delay <= fair) {
+      return context.xb('网络质量一般，可用于基本应用', 'Fair quality, fine for basic apps');
+    }
+    if (delay <= poor) {
+      return context.xb('网络质量较差，可能影响体验', 'Poor quality, experience may suffer');
+    }
+    return context.xb(
+        '网络质量很差，建议更换节点', 'Very poor quality, switch to another server');
   }
 
   static IconData getQualityIcon(int delay) {

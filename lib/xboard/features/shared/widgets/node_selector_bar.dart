@@ -1,4 +1,5 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
@@ -202,7 +203,7 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
           border: Border.all(color: XbColors.brand.withValues(alpha: 0.35)),
         ),
         alignment: Alignment.center,
-        child: const Text('切换',
+        child: Text(context.xb('切换', 'Switch'),
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -259,13 +260,13 @@ class _NodeSelectorBarState extends ConsumerState<NodeSelectorBar> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('暂无可用节点',
+                    Text(context.xb('暂无可用节点', 'No servers yet'),
                         style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: XbColors.text)),
                     SizedBox(height: 4),
-                    Text('点击前往节点页选择',
+                    Text(context.xb('点击前往节点页选择', 'Tap to pick on Servers'),
                         style:
                             TextStyle(fontSize: 10.5, color: XbColors.textDim)),
                   ],

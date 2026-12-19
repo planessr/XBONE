@@ -1,4 +1,5 @@
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/online_support/providers/chat_provider.dart';
 import 'package:fl_clash/xboard/features/shared/shared.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
@@ -105,26 +106,26 @@ class DesktopNavigationRail extends ConsumerWidget {
         fontSize: 11,
         color: colorScheme.onSurfaceVariant,
       ),
-      destinations: const [
+      destinations: [
         NavigationRailDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: Text('首页'),
+          icon: const Icon(Icons.home_outlined),
+          selectedIcon: const Icon(Icons.home),
+          label: Text(context.xb('首页', 'Home')),
         ),
         NavigationRailDestination(
-          icon: Icon(Icons.public_outlined),
-          selectedIcon: Icon(Icons.public),
-          label: Text('节点'),
+          icon: const Icon(Icons.public_outlined),
+          selectedIcon: const Icon(Icons.public),
+          label: Text(context.xb('节点', 'Servers')),
         ),
         NavigationRailDestination(
-          icon: Icon(Icons.shopping_bag_outlined),
-          selectedIcon: Icon(Icons.shopping_bag),
-          label: Text('商店'),
+          icon: const Icon(Icons.shopping_bag_outlined),
+          selectedIcon: const Icon(Icons.shopping_bag),
+          label: Text(context.xb('商店', 'Store')),
         ),
         NavigationRailDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: Text('我的'),
+          icon: const Icon(Icons.person_outline),
+          selectedIcon: const Icon(Icons.person),
+          label: Text(context.xb('我的', 'Me')),
         ),
       ],
       onDestinationSelected: onDestinationSelected,

@@ -1,4 +1,5 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -113,7 +114,7 @@ class XBoardOutboundMode extends StatelessWidget {
                 children: [
                   Icon(Icons.tune_rounded, color: XbColors.textSub, size: 16),
                   const SizedBox(width: 6),
-                  Text('代理模式',
+                  Text(context.xb('代理模式', 'Proxy mode'),
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -184,12 +185,12 @@ class XBoardOutboundMode extends StatelessWidget {
                 child: Row(
                   children: [
                     _segItem(
-                      label: '规则',
+                      label: context.xb('规则', 'Rule'),
                       selected: mode == Mode.rule,
                       onTap: () => _handleModeChange(ref, Mode.rule),
                     ),
                     _segItem(
-                      label: '全局',
+                      label: context.xb('全局', 'Global'),
                       selected: mode == Mode.global,
                       onTap: () => _handleModeChange(ref, Mode.global),
                     ),
@@ -249,14 +250,14 @@ class XBoardOutboundMode extends StatelessWidget {
   }
 
   String _getModeDescription(Mode mode, bool tunEnabled, BuildContext context) {
-    final tunStatus = tunEnabled ? ' · TUN 已开启' : '';
+    final tunStatus = tunEnabled ? ' · ${context.xb('TUN 已开启', 'TUN on')}' : '';
     switch (mode) {
       case Mode.rule:
-        return '按规则自动选择直连或代理$tunStatus';
+        return '${context.xb('按规则自动选择直连或代理', 'Route by rules, direct or proxied')}$tunStatus';
       case Mode.global:
-        return '所有流量经由代理节点$tunStatus';
+        return '${context.xb('所有流量经由代理节点', 'All traffic through the server')}$tunStatus';
       case Mode.direct:
-        return '所有流量直连，不经过代理$tunStatus';
+        return '${context.xb('所有流量直连，不经过代理', 'All traffic direct, no proxy')}$tunStatus';
     }
   }
 }
