@@ -17,6 +17,17 @@ class UpdateController extends PluginController
     private const CACHE_KEY = 'xbone_update_manifest_v1';
     private const BACKUP_KEY = 'xbone_update_manifest_backup_v1';
 
+    /** 探针：继承插件基类，用来对比是否基类/中间件卡住 */
+    public function ping()
+    {
+        return response()->json([
+            'ok' => true,
+            'base' => 'plugin',
+            'php' => PHP_VERSION,
+            'time' => date('c'),
+        ]);
+    }
+
     public function manifest(Request $request)
     {
         try {
