@@ -38,7 +38,7 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           # arm64 runner 必须指定具体版本 + 架构，channel=stable 时 action 无法解析 arm64
-          version: ${{ matrix.fver }}
+          flutter-version: ${{ matrix.fver }}
           architecture: ${{ matrix.farch }}
           cache: true
       - name: Install Linux system deps
