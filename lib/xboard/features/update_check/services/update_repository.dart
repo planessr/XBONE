@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -206,31 +208,48 @@ class UpdateRepository {
     }
   }
 
+  /// 更新清单走独立 Dio：不继承面板 SDK 的代理/证书配置，
+  /// 避免“面板代理没开时请求直接连不上”这种全盘失败。
   Future<UpdateManifest> _fetchRemote(String version) async {
-    final sdk = await _ref.read(xboardSdkProvider.future);
     final builtAt = XbBuild.builtAt?.toUtc().toIso8601String() ?? '';
     final query =
         'os=$_os&arch=$_arch&build=${Uri.encodeComponent(version)}&built_at=${Uri.encodeComponent(builtAt)}&channel=stable';
-    // 三条路径都试：插件新接口 → 发布页清单 → 备用组，任一成功即可
-    final paths = <String>[
-      '/api/v1/xbone/update/manifest?$query',
-      '/APP/manifest',
-      '/api/v1/xbone-u/manifest?$query',
+    const hosts = <String>[
+      'https://gly.xbone.fyi',
+      'https://subscriberaddress.xbone.fyi',
+      'https://wk.xbone.fyi',
     ];
-    Object? lastError;
-    for (final path in paths) {
-      try {
-        _logger.info('GET $path');
-        final res = await sdk.httpService.getRequest(path);
-        final manifest = _parse(res, version);
-        if (manifest != null) return manifest;
-        lastError = Exception('malformed manifest: $path');
-      } catch (e) {
-        _logger.warning('清单拉取失败 $path: $e');
-        lastError = e;
+    final dio = Dio(BaseOptions(
+      responseType: ResponseType.json,
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 20),
+      headers: const {'Accept': 'application/json'},
+      validateStatus: (code) => code != null && code < 500,
+    ));
+    final errors = <String>[];
+    for (final host in hosts) {
+      for (final path in <String>['/APP/manifest', '/api/v1/xbone/update/manifest?$query']) {
+        final url = '$host$path';
+        try {
+          final res = await dio.get<dynamic>(url);
+          final body = res.data;
+          if (body is Map) {
+            final map = Map<String, dynamic>.from(body);
+            final manifest = _parse(map, version);
+            if (manifest != null) {
+              _logger.info('清单拉取成功: $url');
+              return manifest;
+            }
+            errors.add('$url → 空清单(${map['code'] ?? ''})');
+          } else {
+            errors.add('$url → 非 JSON');
+          }
+        } catch (e) {
+          errors.add('$url → $e');
+        }
       }
     }
-    throw lastError ?? Exception('manifest unavailable');
+    throw Exception(errors.join(' | '));
   }
 
   UpdateManifest? _parse(Map<String, dynamic> res, String version) {

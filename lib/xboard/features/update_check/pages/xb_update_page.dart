@@ -1,5 +1,6 @@
 import 'dart:ui' show FontFeature;
 
+import 'package:fl_clash/xboard/core/build_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,7 +34,7 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
     final state = ref.watch(updateControllerProvider);
     final controller = ref.read(updateControllerProvider.notifier);
     final current = state.manifest?.currentVersion ??
-        (state.entries.isNotEmpty ? state.entries.first.version : '');
+        (state.entries.isNotEmpty ? state.entries.first.version : XbBuild.hash);
     final currentEntry = state.entries.isNotEmpty
         ? state.entries.firstWhere(
             (e) => e.version == current,
@@ -85,22 +86,23 @@ class _XbUpdatePageState extends ConsumerState<XbUpdatePage> {
                   const SizedBox(height: 8),
                   _ManifestLine(state: state),
                   const SizedBox(height: 12),
-                  _LatestCard(
-                    state: state,
-                    hasUpdate: hasUpdate,
-                    latest: latest,
-                    sizeText: latestSize,
-                    accent: gold,
-                    onDownload: () {
-                      final s = ref.read(updateControllerProvider);
-                      if (s.downloadedPath != null) {
-                        controller.install();
-                      } else {
-                        controller.download();
-                      }
-                    },
-                    onCancel: controller.cancel,
-                  ),
+                  if (state.error == null)
+                    _LatestCard(
+                      state: state,
+                      hasUpdate: hasUpdate,
+                      latest: latest,
+                      sizeText: latestSize,
+                      accent: gold,
+                      onDownload: () {
+                        final s = ref.read(updateControllerProvider);
+                        if (s.downloadedPath != null) {
+                          controller.install();
+                        } else {
+                          controller.download();
+                        }
+                      },
+                      onCancel: controller.cancel,
+                    ),
                   if (state.error != null) ...[
                     const SizedBox(height: 12),
                     _ErrorBox(
