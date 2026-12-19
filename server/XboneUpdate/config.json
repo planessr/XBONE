@@ -1,29 +1,36 @@
 {
   "name": "XBONE Update",
-  "code": "XboneUpdate",
-  "version": "1.5.2",
-  "description": "发布页：站点地址 + /APP　客户端接口：站点地址 + /APP/manifest",
+  "code": "xbone_update",
+  "version": "1.5.3",
+  "description": "发布页：站点地址 + /APP（口令在页面里自己设）｜客户端接口：站点地址 + /APP/manifest",
   "author": "XBONE",
+  "require": {
+    "xboard": ">=1.0.0"
+  },
   "config": {
     "version_show": {
       "type": "string",
-      "default": "v1.5.2",
-      "description": "当前插件版本（只读，用于确认装的是哪一版）"
+      "default": "v1.5.3",
+      "label": "当前版本",
+      "description": "只读，用来确认装的是哪一版"
     },
     "admin_token": {
-      "type": "password",
+      "type": "string",
       "default": "",
-      "description": "发布页口令（至少 8 位）。填了之后打开 /APP 就用它登录；留空则在 /APP 页面上自己设"
+      "label": "设置口令",
+      "description": "发布页口令，至少 8 位。留空则在 /APP 页面第一次打开时自己设置"
     },
     "admin_path": {
       "type": "string",
       "default": "/APP",
-      "description": "后台路径，浏览器打开：https://你的域名/APP"
+      "label": "后台路径",
+      "description": "浏览器打开：https://你的域名/APP"
     },
     "api_path": {
       "type": "string",
       "default": "/APP/manifest",
-      "description": "客户端更新接口，填进 APP 的地址：https://你的域名/APP/manifest"
+      "label": "客户端接口",
+      "description": "客户端更新地址：https://你的域名/APP/manifest"
     }
   }
 }

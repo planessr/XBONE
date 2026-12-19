@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.2';
+    public const VERSION = '1.5.3';
 
 
     /** 插件配置缓存（本请求内） */
