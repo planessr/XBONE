@@ -148,7 +148,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          set -e
+          # 不开 set -e：任一条命令失败都要留下可见日志，避免整段静默退出
+          set +e
           SHORT="${GITHUB_SHA::7}"
           mkdir -p assets-out
           find release-out -type f \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) | while read -r f; do
@@ -172,7 +173,19 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "XBONE latest" --prerelease --notes-file "$NOTES"
           fi
-          gh release upload "$TAG" assets-out/* --clobber
+          # 逐个上传并重试：一次性上传大文件（AppImage 100MB+）容易触发网络中断
+          fail=0
+          for f in assets-out/*; do
+            ok=0
+            for t in 1 2 3; do
+              if gh release upload "$TAG" "$f" --clobber; then ok=1; break; fi
+              echo "上传失败，第 $t 次重试: $(basename "$f")"; sleep 5
+            done
+            if [ "$ok" -eq 0 ]; then echo "❌ 放弃: $(basename "$f")"; fail=1; fi
+          done
+          if [ "$fail" -ne 0 ]; then echo "有资产上传失败"; exit 1; fi
+          echo "全部资产上传完成"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort
 
       - name: Prune old builds
         env:
