@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          H=$(git rev-parse --short=7 HEAD)
+          H="${GITHUB_SHA::7}"
           T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           printf "// 由 CI 生成\nclass XbBuildInfo {\n  static const String hash = '%s';\n  static const String builtAt = '%s';\n}\n" "$H" "$T" > lib/xboard/core/build_info.g.dart
           cat lib/xboard/core/build_info.g.dart
@@ -106,7 +106,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          SHORT=$(git rev-parse --short=7 HEAD)
+          SHORT="${GITHUB_SHA::7}"
           NOW=$(date -u +%s)
           echo "保留哈希: $SHORT"
           # 只删「哈希不是本版」且「超过 30 分钟」的旧产物：

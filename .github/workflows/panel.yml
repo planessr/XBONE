@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          SHORT=$(git rev-parse --short=7 HEAD)
+          SHORT="${GITHUB_SHA::7}"
           NOW=$(date -u +%s)
           echo "保留哈希: $SHORT"
           # 只删「哈希不是本版」且「超过 30 分钟」的旧产物：
