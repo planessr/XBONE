@@ -80,6 +80,43 @@ jobs:
 
       - name: Build Linux App
         run: dart setup.dart linux --arch ${{ matrix.arch }} --env stable
+      - name: Build RPM
+        shell: bash
+        run: |
+          set -e
+          # 用 deb 里已经排好版的文件树打 rpm，保证 deb/rpm/AppImage 三份内容一致
+          sudo apt-get install -y rpm dpkg >/dev/null
+          deb=$(ls dist/*.deb | head -1)
+          [ -n "$deb" ] || { echo "没找到 deb，跳过 rpm"; exit 0; }
+          VER=$(dpkg-deb -f "$deb" Version | sed 's/[-~].*$//')
+          [ -n "$VER" ] || VER="0.0.${GITHUB_SHA::7}"
+          root=$(mktemp -d)
+          dpkg-deb -x "$deb" "$root"
+          mkdir -p rpmbuild/SPECS rpmbuild/BUILD rpmbuild/RPMS
+          cat > rpmbuild/SPECS/xbone.spec <<SPEC
+          Name: xbone
+          Version: ${VER}
+          Release: 1
+          Summary: XBONE desktop client
+          License: MIT
+          BuildArch: x86_64
+          AutoReqProv: no
+          %description
+          XBONE desktop client (electron-free Flutter build)
+          %install
+          mkdir -p %{buildroot}
+          cp -a ${root}/. %{buildroot}/
+          %files -f /tmp/xbone-files.list
+          SPEC
+          # heredoc 带 YAML 缩进，去掉行首空格再交给 rpmbuild
+          sed -i 's/^[[:space:]]*//' rpmbuild/SPECS/xbone.spec
+          (cd "$root" && find . \( -type f -o -type l \) | sed 's|^\.||' | sort) > /tmp/xbone-files.list
+          head -5 /tmp/xbone-files.list
+          rpmbuild -bb --define "_topdir $PWD/rpmbuild" --define "_build_id_links none" \
+            --define "debug_package %{nil}" rpmbuild/SPECS/xbone.spec
+          cp rpmbuild/RPMS/x86_64/*.rpm dist/
+          ls -lh dist/*.rpm
+
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
