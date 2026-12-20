@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.21';
+    public const VERSION = '1.5.22';
 
 
     /** 插件配置缓存（本请求内） */
@@ -940,6 +940,7 @@ class UpdateController extends Controller
                 . '<input name="files[' . $key . ']" value="' . $val . '"'
                 . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
         }
+        $diag = $this->dirDiag();
         $mirrorRows = '';
         foreach ($this->mirrorFiles() as $file) {
             $name = (string) $file['name'];
@@ -948,6 +949,9 @@ class UpdateController extends Controller
             $flag = $file['used']
                 ? '<span class="tag on">在用</span>'
                 : '<span class="tag">旧包</span>';
+            if (empty($file['writable'])) {
+                $flag .= '<span class="tag warn">只读</span>';
+            }
             $mirrorRows .= '<tr><td><input type="checkbox" class="pick" value="'
                 . htmlspecialchars($name, ENT_QUOTES) . '" onchange="pickCount()"></td>'
                 . '<td class="mono">' . htmlspecialchars($name, ENT_QUOTES) . '</td>'
@@ -987,6 +991,7 @@ class UpdateController extends Controller
             . 'padding:5px 10px;font-size:12px;border-radius:8px}'
             . '.tag{font-size:11px;color:#8E9AB8;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:1px 7px}'
             . '.tag.on{color:#8BE2A6;border-color:rgba(139,226,166,.4)}'
+            . '.tag.warn{color:#FFC46B;border-color:rgba(255,196,107,.45);margin-left:4px}'
             . 'table{width:100%;border-collapse:collapse;font-size:12.5px}'
             . 'td{border-top:1px solid rgba(255,255,255,.06);padding:8px 6px;vertical-align:top;color:#C6CDF0}'
             . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
@@ -1047,6 +1052,10 @@ class UpdateController extends Controller
             . '<div class="card"><h2>服务器上的安装包</h2>'
             . '<div class="tip">这些是「检测更新」拉到这台服务器的包，客户端只会下载这里有的文件。'
             . '删掉后对应版本就不会再被客户端下载到。</div>'
+            . '<div class="tip">目录 ' . htmlspecialchars($diag['dir'], ENT_QUOTES)
+            . ' ｜ PHP 用户 ' . htmlspecialchars($diag['php_user'], ENT_QUOTES)
+            . ' ｜ 目录' . ($diag['dir_writable'] ? '可写' : '不可写（删除会失败，需要 chown）')
+            . '</div>'
             . '<div class="bar" style="margin:0 0 10px">'
             . '<button class="danger" type="button" onclick="delSelected()">删除所选</button>'
             . '<button class="ghost" type="button" onclick="pickAll()">全选</button>'
@@ -1539,11 +1548,29 @@ class UpdateController extends Controller
                 $failed[] = ['name' => $name, 'reason' => '文件不存在'];
                 continue;
             }
+            $err = '';
             if (@unlink($path)) {
                 $deleted[] = $name;
-            } else {
-                $failed[] = ['name' => $name, 'reason' => '删除失败，检查目录权限'];
+                continue;
             }
+            $err = (string) (error_get_last()['message'] ?? '');
+            // 目录权限不对时先试着把文件改成可写，再删一次
+            @chmod($path, 0666);
+            if (@unlink($path)) {
+                $deleted[] = $name;
+                continue;
+            }
+            $owner = @fileowner($path);
+            $ownerName = $owner !== false && function_exists('posix_getpwuid')
+                ? (posix_getpwuid($owner)['name'] ?? (string) $owner)
+                : (string) $owner;
+            $failed[] = [
+                'name' => $name,
+                'reason' => trim(($err !== '' ? $err . '；' : '')
+                    . '文件属主 ' . $ownerName
+                    . '，当前 PHP 用户 ' . $this->phpUser()
+                    . '（需要该用户对目录有写权限）'),
+            ];
         }
         if (!empty($deleted)) {
             // 包被删了，清单缓存里可能还挂着它，直接作废
@@ -1557,6 +1584,28 @@ class UpdateController extends Controller
                 'files' => $this->mirrorFiles(),
             ],
         ]);
+    }
+
+    private function phpUser(): string
+    {
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $u = @posix_getpwuid(posix_geteuid());
+            if (is_array($u) && isset($u['name'])) {
+                return (string) $u['name'];
+            }
+        }
+        return (string) get_current_user();
+    }
+
+    /** 目录诊断：路径、跑 PHP 的用户、目录是否可写 */
+    private function dirDiag(): array
+    {
+        $dir = $this->mirrorDir();
+        return [
+            'dir' => $dir,
+            'php_user' => $this->phpUser(),
+            'dir_writable' => is_writable($dir),
+        ];
     }
 
     /** 镜像目录里的包：名字、大小、时间、是否还被某个已发布版本引用 */
@@ -1587,6 +1636,7 @@ class UpdateController extends Controller
                 'mtime' => gmdate('c', (int) @filemtime($file)),
                 'version' => $ver,
                 'used' => isset($used[$base]),
+                'writable' => is_writable($file),
             ];
         }
         usort($out, function ($a, $b) {
