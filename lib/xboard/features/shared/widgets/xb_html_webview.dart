@@ -86,21 +86,19 @@ ${widget.html}
 <script>
   (function () {
     function measure() {
-      var h = Math.max(
-        document.body ? document.body.scrollHeight : 0,
-        document.documentElement ? document.documentElement.scrollHeight : 0
-      );
-      if (h > 0) {
-        window.XbHeight.postMessage(String(Math.ceil(h) + 2));
+      if (window.innerWidth < 80 || !document.body) return;
+      var rect = document.body.getBoundingClientRect();
+      var h = Math.ceil(rect.height);
+      if (h > 10) {
+        window.XbHeight.postMessage(String(h + 1));
       }
     }
     window.addEventListener('load', measure);
+    window.addEventListener('resize', measure);
     if (window.ResizeObserver && document.body) {
       new ResizeObserver(measure).observe(document.body);
     }
-    setTimeout(measure, 60);
-    setTimeout(measure, 320);
-    setTimeout(measure, 900);
+    [40, 160, 400, 800, 1500].forEach(function (t) { setTimeout(measure, t); });
   })();
 </script>
 </body>
@@ -137,8 +135,12 @@ ${widget.html}
             return NavigationDecision.prevent;
           },
         ),
-      )
-      ..loadHtmlString(document);
+      );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.loadHtmlString(document);
+    });
   }
 
   @override

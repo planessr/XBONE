@@ -291,8 +291,8 @@ class XbSettingsPage extends ConsumerWidget {
             Text('XBONE', style: TextStyle(fontSize: 16, color: XbColors.text)),
         content: Text(
           dialogContext.xb(
-            '版本 ${XbBuild.label('v2.6.1')}\n官网：wk.xbone.fyi\n节点与订阅由 subscriberaddress.xbone.fyi 下发',
-            'Version ${XbBuild.label('v2.6.1')}\nWebsite: wk.xbone.fyi\nNodes & subscription served by subscriberaddress.xbone.fyi',
+            '版本 ${XbBuild.label('v2.6.1')}\n官网：wk.xbone.fyi',
+            'Version ${XbBuild.label('v2.6.1')}\nWebsite: wk.xbone.fyi',
           ),
           style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
         ),
