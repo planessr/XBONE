@@ -51,7 +51,7 @@ window.XBONE_CONFIG = {
      接口 /APP/site 返回 install.router.one_liner 时会用下发的命令，
      这里只是接口不通时的兜底。 */
   install: {
-    router: 'curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh'
+    router: 'curl -fsSL https://gly.xbone.fyi/APP/download/install.sh | XBONE_BASE=https://gly.xbone.fyi/APP/download sh'
   },
 
   /* ---------- 版本信息（不想显示就留空） ----------

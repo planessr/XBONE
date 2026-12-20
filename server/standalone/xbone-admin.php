@@ -405,7 +405,7 @@ td.n{color:#8E9AB8}
   <input type="hidden" name="action" value="check">
   <label><span>GitHub 仓库</span><input name="repo" value="planessr/XBONE"></label>
   <label><span>Release 标签</span><input name="tag" value="latest"></label>
-  <label><span>加速前缀（可选，如 https://gh-proxy.com/）</span><input name="proxy" placeholder="留空直连"></label>
+  <label><span>加速前缀（可选，仅当服务器出网受限时才填）</span><input name="proxy" placeholder="留空=直连 GitHub"></label>
   <label><span>GitHub Token（可选，仅用于读 API）</span><input name="gh_token" placeholder="ghp_..."></label>
   <div class="bar"><button class="primary" type="submit">开始检测并下载</button></div>
   <div class="foot">只在点这个按钮时才访问 GitHub；客户端只会访问你服务器上的包。</div>

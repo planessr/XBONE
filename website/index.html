@@ -312,7 +312,7 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
   api: 'https://gly.xbone.fyi/APP/site',
   links: {},
   info: {},
-  install: { router: 'curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh' }
+  install: { router: 'curl -fsSL https://gly.xbone.fyi/APP/download/install.sh | XBONE_BASE=https://gly.xbone.fyi/APP/download sh' }
 };
 </script>
 <script>
@@ -479,7 +479,7 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
       if (p.value === 'linux') {
         // 软路由：先给命令安装（命令由插件发布页下发），再给 ipk 直装
         var cmdText = (INSTALL.router || '').trim()
-          || 'curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh';
+          || 'curl -fsSL https://gly.xbone.fyi/APP/download/install.sh | XBONE_BASE=https://gly.xbone.fyi/APP/download sh';
         var cmdBox = el('div', 'cmd');
         var codeEl = el('code', '', cmdText);
         cmdBox.appendChild(codeEl);

@@ -2,9 +2,9 @@
 # XBONE 路由器面板 管理脚本（安装 / 卸载 / 状态 / 日志）
 #
 # 一键安装（管道运行自动安装）：
-#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh
 # 交互式菜单（下载到本地后运行）：
-#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh -o /tmp/xbone-panel.sh
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh -o /tmp/xbone-panel.sh
 #   sh /tmp/xbone-panel.sh
 #
 # 命令行直接执行（免菜单）：
@@ -20,7 +20,7 @@ set -eu
 
 REPO="planessr/XBONE"
 # 面板包下载地址前缀：默认走 GitHub Release；
-# 设为插件域名（XBONE_BASE=https://gly.xbone.fyi/APP/download）就完全走自己的服务器。
+# 由服务器下发安装时 XBONE_BASE 会被自动设成自己的下载前缀，全程只连自己的域名。
 BASE="${XBONE_BASE:-https://github.com/${REPO}/releases/download/latest}"
 BIN_NAME="xbone-panel"
 SERVICE_NAME="xbone-panel"
@@ -32,11 +32,11 @@ CONFIG_FILE="${CONFIG_DIR}/panel.json"
 CORE_LOG="${CONFIG_DIR}/core.log"
 PORT="${PORT:-8088}"
 PANEL_PASSWORD="${PANEL_PASSWORD:-}"
-# GitHub 下载加速：默认先走内置加速源、失败自动换源、最后回退官方直连。
-# GITHUB_PROXY 可强制指定单一前缀；PROXY_FALLBACK 可覆盖内置候选列表。
+# 下载源：默认直连 GitHub（由服务器下发时 XBONE_BASE 指向自己的域名，根本不连 GitHub）。
+# 需要加速才设 GITHUB_PROXY；PROXY_FALLBACK 是直连失败后追加尝试的候选前缀。
 GITHUB_PROXY="${GITHUB_PROXY:-}"
 # 当前构建的提交短哈希；CI 打包时会写入，用于直接拼出带哈希的资产名。
-# 为空则运行时去 GitHub 查最新版本（走加速源）。
+# 为空则运行时去 GitHub 查最新版本。
 PANEL_BUILD="${PANEL_BUILD:-}"
 
 # ---------- 基础判断 ----------
@@ -57,8 +57,9 @@ need_root() {
   return 0
 }
 
-# 内置 GitHub 加速源；GITHUB_PROXY 可强制指定前缀，PROXY_FALLBACK 可覆盖。
-PROXY_FALLBACK="${PROXY_FALLBACK:-https://gh-proxy.com}"
+# 默认直连 GitHub（服务器/旁路由一般都能直连）；确实需要加速时再显式指定：
+#   GITHUB_PROXY=https://某加速前缀 sh install.sh
+PROXY_FALLBACK="${PROXY_FALLBACK:-}"
 
 # 用指定前缀拼接 GitHub 地址
 proxy_url_with() {
@@ -108,14 +109,15 @@ resolve_panel_asset() {
   printf 'xbone-panel-%s' "$arch"
 }
 
-# 输出下载候选地址：强制代理 -> 内置加速源（每行一个）。
-# 路由器直连 GitHub 通常超时，不再回退官方直连；需要追加源可用 PROXY_FALLBACK 覆盖。
+# 输出下载候选地址：直连 GitHub 优先（每行一个），再追加显式配置的加速源。
+# GITHUB_PROXY 只走指定前缀；PROXY_FALLBACK 为空时就是纯直连。
 candidate_urls() {
   url="$1"
   if [ -n "$GITHUB_PROXY" ]; then
     proxy_url_with "$GITHUB_PROXY" "$url"; echo
     return
   fi
+  printf '%s\n' "$url"
   for p in $PROXY_FALLBACK; do
     proxy_url_with "$p" "$url"; echo
   done
@@ -169,8 +171,8 @@ XBONE 路由器面板 管理脚本
   PORT=8088 PANEL_PASSWORD=口令 sh install.sh install
   SKIP_CORE=1            跳过 mihomo 内核自动安装
   MIHOMO_VERSION=v1.19.34  指定内核版本
-  GITHUB_PROXY=https://gh-proxy.com  强制指定单一加速前缀（默认走内置加速源）
-  PROXY_FALLBACK="https://gh-proxy.com"  自定义加速候选
+  GITHUB_PROXY=https://某加速前缀  强制指定单一加速前缀
+  PROXY_FALLBACK="前缀1 前缀2"      直连失败后再试的加速候选（默认空=纯直连）
 EOF
 }
 

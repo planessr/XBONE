@@ -2,10 +2,10 @@
 # XBONE Linux 桌面端 管理脚本（安装 / 卸载 / 状态）
 #
 # 一键安装（管道运行）：
-#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install-linux.sh | sh
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install-linux.sh | sh
 #
 # 下载到本地再运行（推荐，能看清脚本内容）：
-#   curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install-linux.sh -o /tmp/xbone-install.sh
+#   curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install-linux.sh -o /tmp/xbone-install.sh
 #   less /tmp/xbone-install.sh      # 先看一遍
 #   sh /tmp/xbone-install.sh        # 安装
 #
@@ -19,14 +19,14 @@
 #   METHOD=deb        强制用 deb 安装（需要 apt/dpkg）
 #   METHOD=appimage   强制用 AppImage（免安装包，任何发行版都能用）
 #   METHOD=auto       默认：有 apt 用 deb，否则 AppImage
-#   GITHUB_PROXY=...  指定下载加速前缀，设成空字符串则直连 GitHub
+#   GITHUB_PROXY=...  指定下载加速前缀（默认空 = 直连 GitHub）
 set -eu
 
 REPO="planessr/XBONE"
 API="https://api.github.com/repos/${REPO}/releases/tags/latest"
 BASE="https://github.com/${REPO}/releases/download/latest"
 METHOD="${METHOD:-auto}"
-GITHUB_PROXY="${GITHUB_PROXY-https://gh-proxy.com}"
+GITHUB_PROXY="${GITHUB_PROXY-}"
 APP_DIR="/opt/xbone"
 APP_BIN="${APP_DIR}/XBONE.AppImage"
 LINK_BIN="/usr/local/bin/xbone"
@@ -65,7 +65,7 @@ check_arch() {
     x86_64|amd64) ;;
     aarch64|arm64)
       die "Flutter 官方没有 Linux arm64 引擎，桌面端只提供 amd64。ARM 设备（路由器 / 开发板）请用软路由面板版：
-  curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh"
+  curl -fsSL https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh"
       ;;
     *) die "不支持的架构：$m（目前只有 amd64 / x86_64）" ;;
   esac

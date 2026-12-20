@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.37';
+    public const VERSION = '1.5.38';
 
 
     /** 插件配置缓存（本请求内） */
@@ -56,7 +56,7 @@ class UpdateController extends Controller
         return [
             'repo' => 'planessr/XBONE',
             'release_tag' => 'latest',
-            'proxy_prefix' => 'https://gh-proxy.com/',
+            'proxy_prefix' => '',
             'cache_ttl' => 60,
             'mirror_dir' => '',
             'min_supported' => '',
@@ -344,10 +344,12 @@ class UpdateController extends Controller
         $auto = 'curl -fsSL ' . $scriptUrl . ' | sh';
         $custom = trim((string) $this->getConfig('install_cmd', ''));
         $fileName = (string) ($router['name'] ?? '');
-        // 插件自己镜像了 install.sh 就让命令走本站域名，软路由不必翻墙
+        // 服务器已镜像 install.sh：命令与脚本地址全部走自己的域名，客户端/软路由不碰 GitHub，也不经过任何公共加速代理
         $selfBase = rtrim($this->publicBase(), '/') . $this->basePath() . '/download';
+        $selfScript = $selfBase . '/install.sh';
         if (is_file($this->mirrorDir() . '/install.sh')) {
-            $auto = 'curl -fsSL ' . $selfBase . '/install.sh | XBONE_BASE=' . $selfBase . ' sh';
+            $auto = 'curl -fsSL ' . $selfScript . ' | XBONE_BASE=' . $selfBase . ' sh';
+            $scriptUrl = $selfScript;
         }
         return [
             'router' => [
