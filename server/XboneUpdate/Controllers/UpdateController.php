@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.20';
+    public const VERSION = '1.5.21';
 
 
     /** 插件配置缓存（本请求内） */
@@ -948,7 +948,9 @@ class UpdateController extends Controller
             $flag = $file['used']
                 ? '<span class="tag on">在用</span>'
                 : '<span class="tag">旧包</span>';
-            $mirrorRows .= '<tr><td class="mono">' . htmlspecialchars($name, ENT_QUOTES) . '</td>'
+            $mirrorRows .= '<tr><td><input type="checkbox" class="pick" value="'
+                . htmlspecialchars($name, ENT_QUOTES) . '" onchange="pickCount()"></td>'
+                . '<td class="mono">' . htmlspecialchars($name, ENT_QUOTES) . '</td>'
                 . '<td class="t" data-utc="' . htmlspecialchars((string) $file['mtime'], ENT_QUOTES) . '"></td>'
                 . '<td class="v">' . $sizeText . '</td>'
                 . '<td>' . $flag . '</td>'
@@ -956,7 +958,7 @@ class UpdateController extends Controller
                 . htmlspecialchars($name, ENT_QUOTES) . '" onclick="delMirror(this)">删除</button></td></tr>';
         }
         if ($mirrorRows === '') {
-            $mirrorRows = '<tr><td colspan="5" class="empty">服务器上还没有安装包，点「检测更新」拉一个</td></tr>';
+            $mirrorRows = '<tr><td colspan="6" class="empty">服务器上还没有安装包，点「检测更新」拉一个</td></tr>';
         }
         $version = htmlspecialchars((string) ($latest['version'] ?? ''), ENT_QUOTES);
         $notes = htmlspecialchars((string) ($latest['notes'] ?? ''), ENT_QUOTES);
@@ -1045,7 +1047,16 @@ class UpdateController extends Controller
             . '<div class="card"><h2>服务器上的安装包</h2>'
             . '<div class="tip">这些是「检测更新」拉到这台服务器的包，客户端只会下载这里有的文件。'
             . '删掉后对应版本就不会再被客户端下载到。</div>'
-            . '<table id="mirror-table">' . $mirrorRows . '</table>'
+            . '<div class="bar" style="margin:0 0 10px">'
+            . '<button class="danger" type="button" onclick="delSelected()">删除所选</button>'
+            . '<button class="ghost" type="button" onclick="pickAll()">全选</button>'
+            . '<button class="ghost" type="button" onclick="pickNone()">全不选</button>'
+            . '<span class="tip" id="pickcount" style="margin:8px 0 0">已选 0 个</span>'
+            . '</div>'
+            . '<table id="mirror-table"><tr><th style="width:34px">'
+            . '<input type="checkbox" id="pickall" onchange="toggleAll(this.checked)"></th>'
+            . '<th>文件</th><th>时间</th><th>大小</th><th>状态</th><th></th></tr>'
+            . $mirrorRows . '</table>'
             . '<div class="tip" id="mirror-tip"></div></div>'
             . '<div class="card"><h2>地址</h2><table>'
             . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
@@ -1058,17 +1069,31 @@ class UpdateController extends Controller
             . '</table></div>'
             . '</div><script>'
             . 'const q=' . json_encode($q) . ';'
+            . 'function picks(){return Array.prototype.slice.call(document.querySelectorAll(".pick"))}'
+            . 'function pickCount(){var n=picks().filter(function(c){return c.checked}).length;'
+            . 'document.getElementById("pickcount").textContent="已选 "+n+" 个";'
+            . 'var all=document.getElementById("pickall");if(all)all.checked=n>0&&n===picks().length;return n}'
+            . 'function toggleAll(on){picks().forEach(function(c){c.checked=on});pickCount()}'
+            . 'function pickAll(){toggleAll(true)}'
+            . 'function pickNone(){toggleAll(false)}'
+            . 'function postDelete(names,done){'
+            . 'fetch("' . $this->actionPath('mirror/delete') . '" + q,{method:"POST",'
+            . 'headers:{"Content-Type":"application/json"},body:JSON.stringify({names:names})})'
+            . '.then(function(r){return r.json()}).then(function(d){'
+            . 'if(d.code===200){var f=(d.data&&d.data.failed)||[];'
+            . 'if(f.length){document.getElementById("mirror-tip").textContent='
+            . '"部分失败："+f.map(function(x){return x.name+"（"+x.reason+"）"}).join("，")}else{location.reload()}}'
+            . 'else{document.getElementById("mirror-tip").textContent="删除失败："+(d.message||"未知错误");done&&done()}})'
+            . '.catch(function(e){document.getElementById("mirror-tip").textContent="删除失败："+e;done&&done()})}'
+            . 'function delSelected(){var names=picks().filter(function(c){return c.checked})'
+            . '.map(function(c){return c.value});'
+            . 'if(!names.length){alert("先勾选要删除的安装包");return}'
+            . 'if(!confirm("删除服务器上的 "+names.length+" 个安装包？删掉后这些版本就没人能下载了"))return;'
+            . 'postDelete(names,null)}'
             . 'function delMirror(btn){var name=btn.getAttribute("data-name");'
             . 'if(!confirm("删除服务器上的 "+name+" ？删掉后这个版本就没人能下载了"))return;'
             . 'btn.disabled=true;'
-            . 'fetch("' . $this->actionPath('mirror/delete') . '" + q,{method:"POST",'
-            . 'headers:{"Content-Type":"application/json"},'
-            . 'body:JSON.stringify({name:name})})'
-            . '.then(function(r){return r.json()}).then(function(d){'
-            . 'if(d.code===200){location.reload();}else{'
-            . 'btn.disabled=false;document.getElementById("mirror-tip").textContent="删除失败："+(d.message||"未知错误");'
-            . '}}).catch(function(e){btn.disabled=false;'
-            . 'document.getElementById("mirror-tip").textContent="删除失败："+e;});}'
+            . 'btn.disabled=true;postDelete([name],function(){btn.disabled=false});}'
             . 'function tip(t){document.getElementById("tip").textContent=t}'
             . 'function localize(){document.querySelectorAll("[data-utc]").forEach(function(el){'
             . 'const raw=el.getAttribute("data-utc");if(!raw)return;'
@@ -1490,27 +1515,48 @@ class UpdateController extends Controller
         return response()->json(['code' => 200, 'data' => ['files' => $this->mirrorFiles()]]);
     }
 
-    /** 删掉一个镜像包：只接受镜像目录里的文件名，不接受路径 */
+    /** 删除镜像包：支持单个（name）或批量（names[]），只接受文件名，不接受路径 */
     public function mirrorDelete(Request $request)
     {
         if (!$this->adminAuthorized($request)) {
             return response()->json(['code' => 403, 'message' => 'forbidden']);
         }
-        $raw = trim((string) $request->input('name', ''));
-        $name = basename(str_replace('\\', '/', $raw));
-        if ($name === '' || !preg_match('/^[A-Za-z0-9._-]{3,160}$/', $name)) {
-            return response()->json(['code' => 422, 'message' => '文件名不合法']);
+        $raw = $request->input('names');
+        if ($raw === null) {
+            $raw = $request->input('name', '');
         }
-        $path = $this->mirrorDir() . '/' . $name;
-        if (!is_file($path)) {
-            return response()->json(['code' => 404, 'message' => '文件不存在']);
+        $list = is_array($raw) ? $raw : [$raw];
+        $deleted = [];
+        $failed = [];
+        foreach ($list as $item) {
+            $name = basename(str_replace('\\', '/', trim((string) $item)));
+            if ($name === '' || !preg_match('/^[A-Za-z0-9._-]{3,160}$/', $name)) {
+                $failed[] = ['name' => (string) $item, 'reason' => '文件名不合法'];
+                continue;
+            }
+            $path = $this->mirrorDir() . '/' . $name;
+            if (!is_file($path)) {
+                $failed[] = ['name' => $name, 'reason' => '文件不存在'];
+                continue;
+            }
+            if (@unlink($path)) {
+                $deleted[] = $name;
+            } else {
+                $failed[] = ['name' => $name, 'reason' => '删除失败，检查目录权限'];
+            }
         }
-        if (!@unlink($path)) {
-            return response()->json(['code' => 500, 'message' => '删除失败，检查目录权限']);
+        if (!empty($deleted)) {
+            // 包被删了，清单缓存里可能还挂着它，直接作废
+            $this->cacheForget();
         }
-        // 包被删了，清单缓存里可能还挂着它，直接作废
-        $this->cacheForget();
-        return response()->json(['code' => 200, 'data' => ['deleted' => $name, 'files' => $this->mirrorFiles()]]);
+        return response()->json([
+            'code' => 200,
+            'data' => [
+                'deleted' => $deleted,
+                'failed' => $failed,
+                'files' => $this->mirrorFiles(),
+            ],
+        ]);
     }
 
     /** 镜像目录里的包：名字、大小、时间、是否还被某个已发布版本引用 */
