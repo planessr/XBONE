@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:fl_clash/xboard/utils/xboard_notification.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:fl_clash/xboard/features/shared/widgets/xb_html_content.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:fl_clash/xboard/features/notice/notice.dart';
 import '../styles/markdown_styles.dart';
@@ -146,20 +147,20 @@ class _NoticeBannerState extends ConsumerState<NoticeBanner>
                     alignment: Alignment.centerLeft,
                     child: notices.isEmpty
                         ? const SizedBox.shrink()
-                        : MarkdownBody(
-                            data: notices[_currentIndex % notices.length],
-                            styleSheet: MarkdownStyleSheet(
-                              p: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
-                                    fontWeight: FontWeight.w500,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              textAlign: WrapAlignment.start,
+                        : Text(
+                            XbHtmlContent.stripHtml(
+                              notices[_currentIndex % notices.length],
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  fontWeight: FontWeight.w500,
+                                ),
                           ),
                   ),
                 ),

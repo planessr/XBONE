@@ -1,4 +1,5 @@
 import 'package:fl_clash/xboard/domain/models/notice.dart';
+import 'package:fl_clash/xboard/features/shared/widgets/xb_html_content.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/features/notice/providers/notice_provider.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
@@ -161,9 +162,9 @@ class _XbNoticePageState extends ConsumerState<XbNoticePage> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            n.content,
-            style:
+          XbHtmlContent(
+            content: n.content,
+            textStyle:
                 TextStyle(fontSize: 12.5, height: 1.6, color: XbColors.textSub),
           ),
           if (n.tags.isNotEmpty) ...[
