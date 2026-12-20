@@ -7,7 +7,7 @@ import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscript
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'plan_purchase_page.dart';
-import '../widgets/plan_description_widget.dart';
+import 'package:fl_clash/xboard/features/shared/widgets/xb_html_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -159,13 +159,6 @@ class _PlansViewState extends ConsumerState<PlansView> {
     return '¥${price.toStringAsFixed(2)}';
   }
 
-  String _formatTraffic(double transferEnable) {
-    if (transferEnable >= 1024) {
-      return '${(transferEnable / 1024).toStringAsFixed(1)}TB';
-    }
-    return '${transferEnable.toStringAsFixed(0)}GB';
-  }
-
   String _getLowestPrice(DomainPlan plan) {
     List<double> prices = [];
     if (plan.monthlyPrice != null) prices.add(plan.monthlyPrice!);
@@ -181,7 +174,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
   }
 
   String _getSpeedLimitText(DomainPlan plan) {
-    if (plan.speedLimit == null) {
+    if ((plan.speedLimit ?? 0) <= 0) {
       return AppLocalizations.of(context).xboardUnlimited; // 不限速
     }
     return '${plan.speedLimit} Mbps';
@@ -243,14 +236,26 @@ class _PlansViewState extends ConsumerState<PlansView> {
             runSpacing: 8,
             children: [
               _chip(Icons.data_usage_rounded,
-                  '${AppLocalizations.of(context).xboardTraffic} ${_formatTraffic(plan.transferQuota.toDouble())}'),
-              _chip(Icons.speed_rounded,
-                  '${context.xb('限速', 'Speed limit')} ${_getSpeedLimitText(plan)}'),
+                  '${AppLocalizations.of(context).xboardTraffic} ${plan.transferQuota <= 0 ? context.xb('不限', 'Unlimited') : plan.formattedTraffic}'),
+              _chip(
+                  Icons.speed_rounded,
+                  (plan.speedLimit ?? 0) <= 0
+                      ? context.xb('不限速', 'No limit')
+                      : '${context.xb('限速', 'Limit')} ${plan.speedLimit} Mbps'),
             ],
           ),
           if (plan.description != null && plan.description!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            PlanDescriptionWidget(content: plan.description!),
+            const SizedBox(height: 10),
+            Text(
+              XbHtmlContent.stripHtml(plan.description!),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.6,
+                color: XbColors.textSub,
+              ),
+            ),
           ],
           if (plan.hasPrice) ...[
             const SizedBox(height: 14),
