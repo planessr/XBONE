@@ -79,7 +79,13 @@ class TrafficLogPage extends ConsumerWidget {
     final recent = keys.length > 7 ? keys.sublist(keys.length - 7) : keys;
     final bars = [
       for (final k in recent)
-        XbBarDatum(label: k, up: upMap[k] ?? 0, down: downMap[k] ?? 0),
+        XbBarDatum(
+          label: k,
+          up: upMap[k] ?? 0,
+          down: downMap[k] ?? 0,
+          tip:
+              '$k · ${_fmt(upMap[k] ?? 0)} ↑ / ${_fmt(downMap[k] ?? 0)} ↓ · ${_fmt((upMap[k] ?? 0) + (downMap[k] ?? 0))}',
+        ),
     ];
     final peak = bars.isEmpty
         ? 0

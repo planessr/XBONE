@@ -822,77 +822,148 @@ class XbBarDatum {
   final int up;
   final int down;
 
-  const XbBarDatum({required this.label, required this.up, required this.down});
+  /// 点中这根柱子时显示的一行说明（由调用方格式化好单位）
+  final String? tip;
+
+  const XbBarDatum({
+    required this.label,
+    required this.up,
+    required this.down,
+    this.tip,
+  });
 
   int get total => up + down;
 }
 
-/// 上行 / 下行堆叠柱状图
-class XbBarChart extends StatelessWidget {
+/// 上行 / 下行堆叠柱状图（点柱子可看当天用量）
+class XbBarChart extends StatefulWidget {
   final List<XbBarDatum> data;
   final double height;
 
   const XbBarChart({super.key, required this.data, this.height = 132});
 
   @override
+  State<XbBarChart> createState() => _XbBarChartState();
+}
+
+class _XbBarChartState extends State<XbBarChart> {
+  int? _selected;
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
     if (data.isEmpty) {
       return SizedBox(
-        height: height,
+        height: widget.height,
         child: Center(
           child: Text(context.xb('暂无记录', 'No data'), style: XbText.tiny),
         ),
       );
     }
+    final selected =
+        _selected != null && _selected! < data.length ? data[_selected!] : null;
     final maxTotal =
         data.map((e) => e.total).fold<int>(1, (a, b) => a > b ? a : b);
+    const tipHeight = 18.0;
+    final barArea = widget.height - 34 - tipHeight;
     return SizedBox(
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      height: widget.height,
+      child: Column(
         children: [
-          for (final d in data)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
+          SizedBox(
+            height: tipHeight,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                selected?.tip ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: XbColors.textSub,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < data.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(
+                        () => _selected = _selected == i ? null : i,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Container(
-                              height: (height - 34) * (d.up / maxTotal),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF7C5CFF),
-                                borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(4)),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      height: barArea * (data[i].up / maxTotal),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF7C5CFF),
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(4),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      height:
+                                          barArea * (data[i].down / maxTotal),
+                                      decoration: BoxDecoration(
+                                        color: _selected == i
+                                            ? XbColors.blue
+                                            : XbColors.blue
+                                                .withValues(alpha: 0.85),
+                                        border: _selected == i
+                                            ? Border.all(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.9),
+                                                width: 1.2,
+                                              )
+                                            : null,
+                                        borderRadius: BorderRadius.vertical(
+                                          bottom: Radius.circular(
+                                            data[i].up > 0 ? 0 : 4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            Container(
-                              height: (height - 34) * (d.down / maxTotal),
-                              decoration: BoxDecoration(
-                                color: XbColors.blue,
-                                borderRadius: BorderRadius.vertical(
-                                  bottom: Radius.circular(d.up > 0 ? 0 : 4),
-                                ),
+                            const SizedBox(height: 6),
+                            Text(
+                              data[i].label,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: _selected == i
+                                    ? XbColors.text
+                                    : XbColors.textDim,
+                                fontWeight: _selected == i
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(d.label,
-                        style:
-                            TextStyle(fontSize: 9.5, color: XbColors.textDim)),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
