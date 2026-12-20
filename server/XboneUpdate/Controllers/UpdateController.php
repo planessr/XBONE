@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.22';
+    public const VERSION = '1.5.23';
 
 
     /** 插件配置缓存（本请求内） */
@@ -941,6 +941,18 @@ class UpdateController extends Controller
                 . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
         }
         $diag = $this->dirDiag();
+        $mirrorBanner = '';
+        $delOk = (int) (request()->query('del', 0));
+        $delNg = (int) (request()->query('delf', 0));
+        if ($delOk > 0 || $delNg > 0) {
+            $msg = '已删除 ' . $delOk . ' 个';
+            if ($delNg > 0) {
+                $why = (string) request()->query('why', '');
+                $msg .= '，' . $delNg . ' 个失败' . ($why !== '' ? '：' . $why : '');
+            }
+            $mirrorBanner = '<div class="' . ($delNg > 0 ? 'notice bad' : 'notice ok') . '">'
+                . htmlspecialchars($msg, ENT_QUOTES) . '</div>';
+        }
         $mirrorRows = '';
         foreach ($this->mirrorFiles() as $file) {
             $name = (string) $file['name'];
@@ -952,14 +964,14 @@ class UpdateController extends Controller
             if (empty($file['writable'])) {
                 $flag .= '<span class="tag warn">只读</span>';
             }
-            $mirrorRows .= '<tr><td><input type="checkbox" class="pick" value="'
+            $mirrorRows .= '<tr><td><input type="checkbox" class="pick" name="names[]" value="'
                 . htmlspecialchars($name, ENT_QUOTES) . '" onchange="pickCount()"></td>'
                 . '<td class="mono">' . htmlspecialchars($name, ENT_QUOTES) . '</td>'
                 . '<td class="t" data-utc="' . htmlspecialchars((string) $file['mtime'], ENT_QUOTES) . '"></td>'
                 . '<td class="v">' . $sizeText . '</td>'
                 . '<td>' . $flag . '</td>'
-                . '<td><button class="danger" type="button" data-name="'
-                . htmlspecialchars($name, ENT_QUOTES) . '" onclick="delMirror(this)">删除</button></td></tr>';
+                . '<td><button class="danger" type="submit" name="single" value="'
+                . htmlspecialchars($name, ENT_QUOTES) . '">删除</button></td></tr>';
         }
         if ($mirrorRows === '') {
             $mirrorRows = '<tr><td colspan="6" class="empty">服务器上还没有安装包，点「检测更新」拉一个</td></tr>';
@@ -992,6 +1004,9 @@ class UpdateController extends Controller
             . '.tag{font-size:11px;color:#8E9AB8;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:1px 7px}'
             . '.tag.on{color:#8BE2A6;border-color:rgba(139,226,166,.4)}'
             . '.tag.warn{color:#FFC46B;border-color:rgba(255,196,107,.45);margin-left:4px}'
+            . '.notice{border-radius:10px;padding:8px 12px;font-size:12.5px;margin:0 0 10px}'
+            . '.notice.ok{background:rgba(139,226,166,.12);color:#8BE2A6}'
+            . '.notice.bad{background:rgba(239,91,91,.12);color:#FF9A9A;word-break:break-all}'
             . 'table{width:100%;border-collapse:collapse;font-size:12.5px}'
             . 'td{border-top:1px solid rgba(255,255,255,.06);padding:8px 6px;vertical-align:top;color:#C6CDF0}'
             . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
@@ -1049,15 +1064,17 @@ class UpdateController extends Controller
             . '<div class="tip" id="tip"></div>'
             . '</form>'
             . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
-            . '<div class="card"><h2>服务器上的安装包</h2>'
+            . '<form class="card" method="post" action="' . $this->actionPath('mirror/delete') . $q . '">'
+            . '<h2>服务器上的安装包</h2>'
             . '<div class="tip">这些是「检测更新」拉到这台服务器的包，客户端只会下载这里有的文件。'
             . '删掉后对应版本就不会再被客户端下载到。</div>'
             . '<div class="tip">目录 ' . htmlspecialchars($diag['dir'], ENT_QUOTES)
             . ' ｜ PHP 用户 ' . htmlspecialchars($diag['php_user'], ENT_QUOTES)
             . ' ｜ 目录' . ($diag['dir_writable'] ? '可写' : '不可写（删除会失败，需要 chown）')
             . '</div>'
+            . $mirrorBanner
             . '<div class="bar" style="margin:0 0 10px">'
-            . '<button class="danger" type="button" onclick="delSelected()">删除所选</button>'
+            . '<button class="danger" type="submit" onclick="return needPick()">删除所选</button>'
             . '<button class="ghost" type="button" onclick="pickAll()">全选</button>'
             . '<button class="ghost" type="button" onclick="pickNone()">全不选</button>'
             . '<span class="tip" id="pickcount" style="margin:8px 0 0">已选 0 个</span>'
@@ -1066,7 +1083,7 @@ class UpdateController extends Controller
             . '<input type="checkbox" id="pickall" onchange="toggleAll(this.checked)"></th>'
             . '<th>文件</th><th>时间</th><th>大小</th><th>状态</th><th></th></tr>'
             . $mirrorRows . '</table>'
-            . '<div class="tip" id="mirror-tip"></div></div>'
+            . '</form>'
             . '<div class="card"><h2>地址</h2><table>'
             . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
@@ -1080,29 +1097,14 @@ class UpdateController extends Controller
             . 'const q=' . json_encode($q) . ';'
             . 'function picks(){return Array.prototype.slice.call(document.querySelectorAll(".pick"))}'
             . 'function pickCount(){var n=picks().filter(function(c){return c.checked}).length;'
-            . 'document.getElementById("pickcount").textContent="已选 "+n+" 个";'
+            . 'var el=document.getElementById("pickcount");if(el)el.textContent="已选 "+n+" 个";'
             . 'var all=document.getElementById("pickall");if(all)all.checked=n>0&&n===picks().length;return n}'
             . 'function toggleAll(on){picks().forEach(function(c){c.checked=on});pickCount()}'
             . 'function pickAll(){toggleAll(true)}'
             . 'function pickNone(){toggleAll(false)}'
-            . 'function postDelete(names,done){'
-            . 'fetch("' . $this->actionPath('mirror/delete') . '" + q,{method:"POST",'
-            . 'headers:{"Content-Type":"application/json"},body:JSON.stringify({names:names})})'
-            . '.then(function(r){return r.json()}).then(function(d){'
-            . 'if(d.code===200){var f=(d.data&&d.data.failed)||[];'
-            . 'if(f.length){document.getElementById("mirror-tip").textContent='
-            . '"部分失败："+f.map(function(x){return x.name+"（"+x.reason+"）"}).join("，")}else{location.reload()}}'
-            . 'else{document.getElementById("mirror-tip").textContent="删除失败："+(d.message||"未知错误");done&&done()}})'
-            . '.catch(function(e){document.getElementById("mirror-tip").textContent="删除失败："+e;done&&done()})}'
-            . 'function delSelected(){var names=picks().filter(function(c){return c.checked})'
-            . '.map(function(c){return c.value});'
-            . 'if(!names.length){alert("先勾选要删除的安装包");return}'
-            . 'if(!confirm("删除服务器上的 "+names.length+" 个安装包？删掉后这些版本就没人能下载了"))return;'
-            . 'postDelete(names,null)}'
-            . 'function delMirror(btn){var name=btn.getAttribute("data-name");'
-            . 'if(!confirm("删除服务器上的 "+name+" ？删掉后这个版本就没人能下载了"))return;'
-            . 'btn.disabled=true;'
-            . 'btn.disabled=true;postDelete([name],function(){btn.disabled=false});}'
+            . 'function needPick(){if(picks().filter(function(c){return c.checked}).length===0){'
+            . 'document.getElementById("pickcount").textContent="先在左边勾要删的包";return false}'
+            . 'var n=picks().filter(function(c){return c.checked}).length;return true}'
             . 'function tip(t){document.getElementById("tip").textContent=t}'
             . 'function localize(){document.querySelectorAll("[data-utc]").forEach(function(el){'
             . 'const raw=el.getAttribute("data-utc");if(!raw)return;'
@@ -1524,17 +1526,20 @@ class UpdateController extends Controller
         return response()->json(['code' => 200, 'data' => ['files' => $this->mirrorFiles()]]);
     }
 
-    /** 删除镜像包：支持单个（name）或批量（names[]），只接受文件名，不接受路径 */
+    /** 删除镜像包：支持单个（single）或批量（names[]），只接受文件名，不接受路径 */
     public function mirrorDelete(Request $request)
     {
         if (!$this->adminAuthorized($request)) {
-            return response()->json(['code' => 403, 'message' => 'forbidden']);
+            return response()->json(['code' => 403, 'message' => 'forbidden'], 403);
         }
-        $raw = $request->input('names');
-        if ($raw === null) {
-            $raw = $request->input('name', '');
+        // 单行「删除」按钮带 single，优先只删这一个
+        $single = trim((string) $request->input('single', ''));
+        if ($single !== '') {
+            $list = [$single];
+        } else {
+            $raw = $request->input('names', []);
+            $list = is_array($raw) ? $raw : [$raw];
         }
-        $list = is_array($raw) ? $raw : [$raw];
         $deleted = [];
         $failed = [];
         foreach ($list as $item) {
@@ -1548,64 +1553,54 @@ class UpdateController extends Controller
                 $failed[] = ['name' => $name, 'reason' => '文件不存在'];
                 continue;
             }
-            $err = '';
             if (@unlink($path)) {
                 $deleted[] = $name;
                 continue;
             }
-            $err = (string) (error_get_last()['message'] ?? '');
-            // 目录权限不对时先试着把文件改成可写，再删一次
             @chmod($path, 0666);
             if (@unlink($path)) {
                 $deleted[] = $name;
                 continue;
             }
-            $owner = @fileowner($path);
-            $ownerName = $owner !== false && function_exists('posix_getpwuid')
-                ? (posix_getpwuid($owner)['name'] ?? (string) $owner)
-                : (string) $owner;
-            $failed[] = [
-                'name' => $name,
-                'reason' => trim(($err !== '' ? $err . '；' : '')
-                    . '文件属主 ' . $ownerName
-                    . '，当前 PHP 用户 ' . $this->phpUser()
-                    . '（需要该用户对目录有写权限）'),
-            ];
+            $failed[] = ['name' => $name, 'reason' => $this->deleteError($path)];
         }
         if (!empty($deleted)) {
-            // 包被删了，清单缓存里可能还挂着它，直接作废
             $this->cacheForget();
         }
-        return response()->json([
-            'code' => 200,
-            'data' => [
-                'deleted' => $deleted,
-                'failed' => $failed,
-                'files' => $this->mirrorFiles(),
-            ],
-        ]);
-    }
-
-    private function phpUser(): string
-    {
-        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
-            $u = @posix_getpwuid(posix_geteuid());
-            if (is_array($u) && isset($u['name'])) {
-                return (string) $u['name'];
-            }
+        if ($request->expectsJson()) {
+            return response()->json([
+                'code' => 200,
+                'data' => ['deleted' => $deleted, 'failed' => $failed, 'files' => $this->mirrorFiles()],
+            ]);
         }
-        return (string) get_current_user();
+        $tk = trim((string) $request->query('token', ''));
+        if ($tk === '') {
+            $tk = trim((string) $request->input('token', ''));
+        }
+        $url = $this->pagePath();
+        $url .= '?del=' . count($deleted) . '&delf=' . count($failed);
+        if ($tk !== '') {
+            $url .= '&token=' . rawurlencode($tk);
+        }
+        if (!empty($failed)) {
+            $url .= '&why=' . rawurlencode($failed[0]['reason']);
+        }
+        return redirect($url);
     }
 
-    /** 目录诊断：路径、跑 PHP 的用户、目录是否可写 */
-    private function dirDiag(): array
+    /** 删除失败的具体原因（属主 / PHP 用户 / 目录可写） */
+    private function deleteError(string $path): string
     {
-        $dir = $this->mirrorDir();
-        return [
-            'dir' => $dir,
-            'php_user' => $this->phpUser(),
-            'dir_writable' => is_writable($dir),
-        ];
+        $err = (string) (error_get_last()['message'] ?? '');
+        $owner = @fileowner($path);
+        $ownerName = $owner !== false && function_exists('posix_getpwuid')
+            ? (posix_getpwuid($owner)['name'] ?? (string) $owner)
+            : (string) $owner;
+        $perm = @substr(sprintf('%o', @fileperms($path)), -4);
+        return trim(($err !== '' ? $err . '；' : '')
+            . '文件属主 ' . $ownerName . ' 权限 ' . $perm
+            . '，PHP 用户 ' . $this->phpUser()
+            . ($this->phpUser() === 'root' ? '（root 也删不掉说明文件系统只读或被杀软锁定）' : '（需要该用户对目录有写权限）'));
     }
 
     /** 镜像目录里的包：名字、大小、时间、是否还被某个已发布版本引用 */
@@ -1626,6 +1621,10 @@ class UpdateController extends Controller
                 continue;
             }
             $base = basename($file);
+            // 只列真正的安装包，.lock / .part 这些内部文件不显示也不能删
+            if (!preg_match('/^XBONE-[0-9a-fA-F]{7,40}-.+\.(apk|exe|zip|dmg|deb|rpm|AppImage|ipk)$/i', $base)) {
+                continue;
+            }
             $ver = '';
             if (preg_match('/^XBONE-([0-9a-fA-F]{7,40})-/', $base, $m)) {
                 $ver = strtolower($m[1]);
