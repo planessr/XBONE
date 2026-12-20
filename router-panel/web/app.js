@@ -67,10 +67,16 @@ function renderPaged(containerId, items, renderItem, onRender) {
 
 // ---- 分类页签切换 ----
 function switchTab(tab) {
+  // 节点不是普通分页：它是一张全屏节点页（和客户端一致）
+  if (tab === 'nodes') { openSheet(); return; }
+  closeSheet(false);
+  const sub = $('subPages');
+  if (sub) sub.classList.add('hidden');
   document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
   const pane = $('pane-' + tab);
   if (pane) pane.classList.remove('hidden');
   document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
 document.querySelectorAll('.cat-tab').forEach(b => {
   b.onclick = () => switchTab(b.dataset.tab);
@@ -372,8 +378,17 @@ function renderSheet() {
   }
 }
 
-function openSheet() { $('sheetMask').classList.remove('hidden'); renderSheet(); }
-function closeSheet() { $('sheetMask').classList.add('hidden'); }
+function openSheet() {
+  $('sheetMask').classList.remove('hidden');
+  renderSheet();
+  document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'nodes'));
+}
+function closeSheet(goHome = true) {
+  $('sheetMask').classList.add('hidden');
+  if (goHome) {
+    document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'overview'));
+  }
+}
 
 // ---- 运行时间计时（页面内计时） ----
 let runStart = 0, runTimer = null;
@@ -946,8 +961,8 @@ $('restartCore').onclick = async () => {
   btn.classList.remove('spinning');
 };
 // 节点横条「切换」→ 打开悬浮选择面板
-$('nodeSwitch').onclick = openSheet;
-$('sheetClose').onclick = closeSheet;
+$('nodeSwitch').onclick = () => openSheet();
+$('sheetClose').onclick = () => closeSheet();
 $('sheetMask').onclick = (e) => { if (e.target === $('sheetMask')) closeSheet(); };
 // 用量卡刷新：拉取最新订阅，按钮动效 转圈 → 成功对勾 / 失败叉号，随后复位
 const refreshBtn = $('usageRefresh');
@@ -1093,3 +1108,65 @@ async function enterApp() {
     enterApp();
   }
 })();
+
+// ================= 我的：二级页导航（对齐客户端「我的 → 各功能页」） =================
+function openSub(id) {
+  const wrap = $('subPages');
+  if (!wrap) return;
+  wrap.classList.remove('hidden');
+  // 二级页盖掉首页内容与底部导航（和客户端的 push 页面一致）
+  const home = $('homeView');
+  if (home) home.classList.add('hidden');
+  const tabs = $('catTabs');
+  if (tabs) tabs.classList.add('hidden');
+  document.querySelectorAll('.subpage').forEach(s => s.classList.add('hidden'));
+  const page = $('sub-' + id);
+  if (page) page.classList.remove('hidden');
+  document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'me'));
+  window.scrollTo(0, 0);
+  // 进页面就按需拉一次数据
+  const loaders = {
+    traffic: () => loadTraffic(),
+    invite: () => loadInvite(),
+    orders: () => loadOrders(),
+    tickets: () => loadTickets(),
+    help: () => loadKnowledge(),
+    health: () => loadHealth(),
+    settings: () => loadSettings(),
+  };
+  if (loaders[id]) { try { loaders[id](); } catch (e) { /* 忽略：页面本身会显示错误 */ } }
+}
+function closeSub() {
+  const wrap = $('subPages');
+  if (wrap) wrap.classList.add('hidden');
+  const home = $('homeView');
+  if (home) home.classList.remove('hidden');
+  const tabs = $('catTabs');
+  if (tabs) tabs.classList.remove('hidden');
+  document.querySelectorAll('.subpage').forEach(s => s.classList.add('hidden'));
+  switchTab('me');
+}
+document.querySelectorAll('[data-sub]').forEach(b => { b.onclick = () => openSub(b.dataset.sub); });
+document.querySelectorAll('[data-back]').forEach(b => { b.onclick = closeSub; });
+
+// 我的：头像卡填名字（账号接口里的邮箱/昵称）
+async function loadMeCard() {
+  try {
+    const me = await api('/api/me');
+    const u = me.user || me || {};
+    const name = u.name || u.email || 'XBONE 用户';
+    if ($('meName')) $('meName').textContent = name;
+    if ($('meSub')) {
+      const parts = [];
+      if (u.email && u.email !== name) parts.push(u.email);
+      if (u.plan_name) parts.push(u.plan_name);
+      $('meSub').textContent = parts.join(' · ') || '已登录';
+    }
+  } catch (e) { /* 未登录由上层处理 */ }
+}
+
+const _origEnterApp = enterApp;
+enterApp = async function () {
+  await _origEnterApp();
+  loadMeCard();
+};
