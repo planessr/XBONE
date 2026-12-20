@@ -61,7 +61,6 @@ info: {
 | `terms.html` | 用户协议 |
 | `guide/XBONE_linux.html` | 软路由 / 梅林固件安装引导页（备用） |
 | `guide/tf-Tutorial.html` | iOS 内测邀请引导页（备用） |
-| `preview.png` | 首页预览图 |
 
 ## 四、部署与注意事项
 
