@@ -160,3 +160,34 @@ jobs:
             gh release create "$TAG" --title "XBONE latest" --prerelease --notes-file "$NOTES"
           fi
           gh release upload "$TAG" assets-out/* --clobber
+
+      - name: Prune old builds
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          SHORT=$(git rev-parse --short=7 HEAD)
+          NOW=$(date -u +%s)
+          echo "保留哈希: $SHORT"
+          # 只删「哈希不是本版」且「超过 30 分钟」的旧产物：
+          # 30 分钟内的同批产物先留着，避免各平台分开重跑时互相删掉对方的包
+          gh release view latest --json assets \
+            -q '.assets[] | [.name, .createdAt] | @tsv' | while IFS=$'\t' read -r n ts; do
+            [ -z "$n" ] && continue
+            case "$n" in
+              XBONE-*|xbone-panel-*) ;;
+              *) continue ;;
+            esac
+            case "$n" in
+              *"$SHORT"*) continue ;;
+            esac
+            epoch=$(date -u -d "$ts" +%s 2>/dev/null || echo "$NOW")
+            age=$(( NOW - epoch ))
+            if [ "$age" -lt 1800 ]; then
+              echo "跳过（同批产物，$(($age/60)) 分钟前）: $n"
+              continue
+            fi
+            echo "删除旧构建: $n"
+            gh release delete-asset latest "$n" -y || true
+          done
