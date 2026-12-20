@@ -13,14 +13,12 @@ class XbHtmlContent extends StatelessWidget {
   /// 纯文本/Markdown 分支的文本样式（HTML 分支由主题决定）
   final TextStyle? textStyle;
   final EdgeInsetsGeometry padding;
-  final ScrollPhysics? physics;
 
   const XbHtmlContent({
     super.key,
     required this.content,
     this.textStyle,
     this.padding = EdgeInsets.zero,
-    this.physics,
   });
 
   /// 常见 HTML 标签检测
@@ -74,7 +72,6 @@ class XbHtmlContent extends StatelessWidget {
           )
         : MarkdownBody(
             data: text,
-            physics: physics,
             styleSheet:
                 NoticeMarkdownStyles.getNoticeContentStyle(context).copyWith(
               p: textStyle ??
