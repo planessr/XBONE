@@ -123,21 +123,44 @@ candidate_urls() {
   done
 }
 
-# 下载文件到 $2，依次尝试候选源；成功返回 0。
+# GitHub Release 原始地址：服务器镜像缺文件时用它兜底
+GITHUB_BASE_URL="https://github.com/${REPO}/releases/download/latest"
+
+# 尝试单个地址，成功返回 0
+try_url() {
+  _u="$1"; _o="$2"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fSL --connect-timeout 8 --retry 1 -o "$_o" "$_u"
+  elif command -v wget >/dev/null 2>&1; then
+    wget --timeout=8 -O "$_o" "$_u"
+  else
+    echo "❌ 需要 curl 或 wget。"
+    return 1
+  fi
+}
+
+# 下载文件到 $2，依次尝试候选源；服务器没有该文件时自动回退 GitHub 同名资产。
 download_file() {
   url="$1"; out="$2"
   first=1
   for u in $(candidate_urls "$url"); do
     if [ "$first" -eq 1 ]; then first=0; else echo ">> 切换下载源重试"; fi
     echo ">> 下载: $u"
-    if command -v curl >/dev/null 2>&1; then
-      if curl -fSL --connect-timeout 8 --retry 1 -o "$out" "$u"; then return 0; fi
-    elif command -v wget >/dev/null 2>&1; then
-      if wget --timeout=8 -O "$out" "$u"; then return 0; fi
-    else
-      echo "❌ 需要 curl 或 wget。"; return 1
-    fi
+    if try_url "$u" "$out"; then return 0; fi
   done
+  # 走的是自己的服务器（镜像还没同步到这一版）→ 回退 GitHub 上的同名资产
+  name="$(basename "$url")"
+  case "$url" in
+    *github.com*) ;;
+    *)
+      gh_url="${GITHUB_BASE_URL}/${name}"
+      echo ">> 服务器上没有这个包，回退 GitHub: $gh_url"
+      for u in $(candidate_urls "$gh_url"); do
+        echo ">> 下载: $u"
+        if try_url "$u" "$out"; then return 0; fi
+      done
+      ;;
+  esac
   echo "❌ 所有下载源均失败，请检查网络后重试"
   return 1
 }

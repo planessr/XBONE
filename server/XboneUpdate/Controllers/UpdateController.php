@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.38';
+    public const VERSION = '1.5.39';
 
 
     /** 插件配置缓存（本请求内） */
@@ -435,6 +435,13 @@ class UpdateController extends Controller
             return response('bad name', 400);
         }
         $local = $this->mirrorDir() . '/' . $name;
+        // 镜像里没有就当场从 GitHub Release 补下来并落盘：
+        // 客户端/软路由永远只连自己的域名，不必等后台「检测更新」，也不会因为
+        // 镜像暂时没同步就 404（软路由更新面板反复下载失败就是这个原因）。
+        if (!is_file($local)) {
+            $this->fetchFromRelease($name);
+            clearstatcache(true, $local);
+        }
         if (is_file($local)) {
             // 交给框架的 BinaryFileResponse：自带 Range/断点续传，不会出现手工 header 冲突
             return response()->download(
@@ -450,9 +457,38 @@ class UpdateController extends Controller
             );
         }
         return response(
-            '这个包还没同步到服务器：请在面板后台点一次「检测更新」',
+            '这个包在服务器与 GitHub 上都不存在：' . $name,
             404
         );
+    }
+
+    /**
+     * 从 GitHub Release 拉取单个资产并写入镜像目录。
+     * 成功返回 true；GitHub 上没有该名字、或网络/权限问题返回 false。
+     */
+    private function fetchFromRelease(string $name): bool
+    {
+        $repo = trim((string) $this->getConfig('repo', 'planessr/XBONE')) ?: 'planessr/XBONE';
+        $tag = trim((string) $this->getConfig('release_tag', 'latest')) ?: 'latest';
+        $url = 'https://github.com/' . $repo . '/releases/download/' . $tag . '/' . rawurlencode($name);
+        $dir = $this->mirrorDir();
+        if (!is_dir($dir) || !is_writable($dir)) {
+            return false;
+        }
+        $tmp = $dir . '/.fetch-' . md5($name) . '.part';
+        @unlink($tmp);
+        @set_time_limit(0);
+        $cmd = 'curl -fsSL --connect-timeout 10 --max-time 600 -o '
+            . escapeshellarg($tmp) . ' ' . escapeshellarg($url) . ' 2>/dev/null';
+        $code = 1;
+        @exec($cmd, $out, $code);
+        clearstatcache(true, $tmp);
+        // 明显不是安装包（错误页等）就丢掉
+        if ($code !== 0 || !is_file($tmp) || filesize($tmp) < 1024) {
+            @unlink($tmp);
+            return false;
+        }
+        return @rename($tmp, $dir . '/' . $name);
     }
 
 
