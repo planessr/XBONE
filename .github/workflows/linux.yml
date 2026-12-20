@@ -154,8 +154,8 @@ jobs:
           find release-out -type f \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) | while read -r f; do
             base=$(basename "$f"); ext="${base##*.}"
             arch=$(echo "$base" | grep -oE 'arm64|amd64|x64' | head -1)
-            [ -z "$arch" ] && arch=amd64
-            [ "$arch" = "x64" ] && arch=amd64
+            if [ -z "$arch" ]; then arch=amd64; fi
+            if [ "$arch" = "x64" ]; then arch=amd64; fi
             case "$ext" in
               deb|rpm|AppImage) ;;   # 后缀本身就能区分形态，不再重复
               *) continue ;;
