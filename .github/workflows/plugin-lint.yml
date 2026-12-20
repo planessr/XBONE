@@ -26,11 +26,9 @@ jobs:
           CTRL=server/XboneUpdate/Controllers/UpdateController.php
           V=$(grep -oE "public const VERSION = '[^']+'" "$CTRL" | sed -E "s/.*'([^']+)'/\1/")
           C=$(python3 -c "import json;print(json.load(open('server/XboneUpdate/config.json'))['version'])")
-          S=$(python3 -c "import json;print(json.load(open('server/XboneUpdate/config.json'))['config']['version_show']['default'])")
           echo "UpdateController::VERSION = $V"
           echo "config.json version      = $C"
-          echo "config 当前版本 default  = $S"
-          if [ "$V" != "$C" ] || [ "$V" != "$S" ]; then
+          if [ "$V" != "$C" ]; then
             echo "::error::三处版本号不一致，面板会显示旧版本。用 server/build-plugin.sh 打包。"
             exit 1
           fi

@@ -25,14 +25,8 @@ import json, sys
 path, ver = sys.argv[1], sys.argv[2]
 d = json.load(open(path))
 d['version'] = ver
-cfg = d.setdefault('config', {})
-show = cfg.setdefault('version_show', {
-    'type': 'string',
-    'default': ver,
-    'label': '当前版本',
-    'description': '只读，用来确认装的是哪一版',
-})
-show['default'] = ver
+# 面板的插件配置只记住「首次安装时」的默认值，放一个“当前版本”字段早晚会过期，
+# 版本改由插件卡片上的 vX.Y.Z 和 /APP 页面标题体现，两处都是实时读的。
 json.dump(d, open(path, 'w'), ensure_ascii=False, indent=2)
 print('config.json 已同步为', ver)
 PY

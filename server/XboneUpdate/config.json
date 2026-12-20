@@ -1,19 +1,13 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.5.17",
+  "version": "1.5.18",
   "description": "发布页：站点地址 + /APP/<口令>（内置 xbone2026）｜客户端接口：固定 /api/v1/xbone/update/manifest",
   "author": "XBONE",
   "require": {
     "xboard": ">=1.0.0"
   },
   "config": {
-    "version_show": {
-      "type": "string",
-      "default": "1.5.17",
-      "label": "当前版本",
-      "description": "只读，用来确认装的是哪一版"
-    },
     "admin_token": {
       "type": "string",
       "default": "xbone2026",
