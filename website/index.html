@@ -408,7 +408,7 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
       '64 位（x86_64）桌面系统，按发行版选包：',
       'DEB 包：Ubuntu / Debian / Mint / Deepin',
       'RPM 包：Fedora / RHEL / CentOS / openSUSE',
-      '便携版：Arch / Manjaro 等其他系统通用'
+      'AppImage：Arch / Manjaro 等任意发行版通用'
     ] },
     { value: 'linux', label: '软路由', icon: 'router', action: '下载', req: ['OpenWrt / iStoreOS 等固件'] }
   ];
@@ -527,12 +527,12 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
       } else if (p.value === 'linux-desktop') {
         var guide = el('details');
         guide.appendChild(el('summary', '', '安装命令说明'));
-        guide.appendChild(el('p', '', 'DEB：sudo apt install ./安装包.deb\nRPM：sudo dnf install ./安装包.rpm\n便携版：解压 .tar.gz 后运行 ./XBONE'));
+        guide.appendChild(el('p', '', 'DEB：sudo apt install ./安装包.deb\nRPM：sudo dnf install ./安装包.rpm\nAppImage：chmod +x 安装包.AppImage 后直接运行'));
         card.appendChild(guide);
         var linuxBtns = [
           { url: l.url, label: '下载 DEB（Ubuntu / Debian 等）' },
           { url: l.urlRpm, label: '下载 RPM（Fedora / RHEL 等）' },
-          { url: l.urlTar, label: '下载便携版（其他通用）' }
+          { url: l.urlTar, label: '下载 AppImage（通用，免安装）' }
         ].filter(function (b) { return !!b.url; });
         if (!linuxBtns.length) {
           card.appendChild(el('a', 'btn btn-main off', '敬请期待'));
@@ -567,6 +567,11 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
           var btnArm = el('a', 'btn btn-ghost', '下载安装包（ARM 版）');
           btnArm.href = l.urlArm; btnArm.rel = 'noopener';
           card.appendChild(btnArm);
+        }
+        if (p.value === 'windows' && l.url && l.urlPortable) {
+          var btnPortable = el('a', 'btn btn-ghost', '下载便携版 zip（免安装）');
+          btnPortable.href = l.urlPortable; btnPortable.rel = 'noopener';
+          card.appendChild(btnPortable);
         }
         if (p.value === 'windows' && l.urlPortable) {
           var btnPort = el('a', 'btn btn-ghost', '下载便携版（zip）');
