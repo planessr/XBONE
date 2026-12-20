@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.25';
+    public const VERSION = '1.5.26';
 
 
     /** 插件配置缓存（本请求内） */
@@ -604,6 +604,10 @@ class UpdateController extends Controller
     {
         try {
             $path = (string) request()->getPathInfo();
+            if ($path === '') {
+                // 少数 SAPI 下 getPathInfo() 为空，退回 path()
+                $path = '/' . ltrim((string) request()->path(), '/');
+            }
         } catch (\Throwable $e) {
             $path = '';
         }
@@ -1607,6 +1611,29 @@ class UpdateController extends Controller
             $url .= '&why=' . rawurlencode($failed[0]['reason']);
         }
         return redirect($url);
+    }
+
+    /** 当前 PHP 进程的运行用户 */
+    private function phpUser(): string
+    {
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $u = @posix_getpwuid(posix_geteuid());
+            if (is_array($u) && isset($u['name'])) {
+                return (string) $u['name'];
+            }
+        }
+        return (string) get_current_user();
+    }
+
+    /** 目录诊断：路径、PHP 用户、是否可写 */
+    private function dirDiag(): array
+    {
+        $dir = $this->mirrorDir();
+        return [
+            'dir' => $dir,
+            'php_user' => $this->phpUser(),
+            'dir_writable' => is_writable($dir),
+        ];
     }
 
     /** 删除失败的具体原因（属主 / PHP 用户 / 目录可写） */
