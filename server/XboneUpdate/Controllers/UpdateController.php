@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.23';
+    public const VERSION = '1.5.25';
 
 
     /** 插件配置缓存（本请求内） */
@@ -607,8 +607,9 @@ class UpdateController extends Controller
         } catch (\Throwable $e) {
             $path = '';
         }
-        if (str_starts_with($path, '/APP')) {
-            return '/APP';
+        if (str_starts_with(strtolower($path), '/app')) {
+            // 保持用户实际访问的大小写（有人用 /app，有人用 /APP）
+            return str_starts_with($path, '/APP') ? '/APP' : '/app';
         }
         return str_starts_with($path, '/api/v1/xbone-u')
             ? '/api/v1/xbone-u'
@@ -941,6 +942,7 @@ class UpdateController extends Controller
                 . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
         }
         $diag = $this->dirDiag();
+        $mirrorFilesCache = $this->mirrorFiles();
         $mirrorBanner = '';
         $delOk = (int) (request()->query('del', 0));
         $delNg = (int) (request()->query('delf', 0));
@@ -954,7 +956,7 @@ class UpdateController extends Controller
                 . htmlspecialchars($msg, ENT_QUOTES) . '</div>';
         }
         $mirrorRows = '';
-        foreach ($this->mirrorFiles() as $file) {
+        foreach ($mirrorFilesCache as $file) {
             $name = (string) $file['name'];
             $mb = $file['size'] / 1048576;
             $sizeText = $mb >= 1 ? number_format($mb, 1) . ' MB' : round($file['size'] / 1024) . ' KB';
@@ -1007,6 +1009,17 @@ class UpdateController extends Controller
             . '.notice{border-radius:10px;padding:8px 12px;font-size:12.5px;margin:0 0 10px}'
             . '.notice.ok{background:rgba(139,226,166,.12);color:#8BE2A6}'
             . '.notice.bad{background:rgba(239,91,91,.12);color:#FF9A9A;word-break:break-all}'
+            . 'details.card>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;outline:none}'
+            . 'details.card>summary::-webkit-details-marker{display:none}'
+            . 'details.card>summary .sum{font-size:14px;font-weight:600;color:#E8ECF8}'
+            . 'details.card>summary .cnt{font-size:11.5px;color:#8E9AB8;border:1px solid rgba(255,255,255,.12);'
+            . 'border-radius:99px;padding:1px 8px}'
+            . 'details.card>summary:after{content:"展开";margin-left:auto;font-size:11.5px;color:#6C7896}'
+            . 'details.card[open]>summary:after{content:"收起"}'
+            . 'details.card>summary .sum:before{content:"▸ ";color:#6C7896}'
+            . 'details.card[open]>summary .sum:before{content:"▾ "}'
+            . '.scroll{max-height:52vh;overflow:auto;margin-top:10px}'
+            . '.scroll table td{position:relative}'
             . 'table{width:100%;border-collapse:collapse;font-size:12.5px}'
             . 'td{border-top:1px solid rgba(255,255,255,.06);padding:8px 6px;vertical-align:top;color:#C6CDF0}'
             . 'td.v{color:#F2C14E;font-weight:600;white-space:nowrap}td.notes{color:#8E9AB8}'
@@ -1063,9 +1076,12 @@ class UpdateController extends Controller
             . '<div class="progtext"><span id="progmsg"></span><span id="progpct"></span></div></div>'
             . '<div class="tip" id="tip"></div>'
             . '</form>'
-            . '<div class="card"><h2>已发布的版本</h2><table>' . $rows . '</table></div>'
-            . '<form class="card" method="post" action="' . $this->actionPath('mirror/delete') . $q . '">'
-            . '<h2>服务器上的安装包</h2>'
+            . '<details class="card"><summary><span class="sum">已发布的版本</span>'
+            . '<span class="cnt">' . count($releases) . ' 个</span></summary>'
+            . '<div class="scroll"><table>' . $rows . '</table></div></details>'
+            . '<details class="card" open><summary><span class="sum">服务器上的安装包</span>'
+            . '<span class="cnt">' . count($mirrorFilesCache) . ' 个</span></summary>'
+            . '<form method="post" action="' . $this->actionPath('mirror') . $q . '">'
             . '<div class="tip">这些是「检测更新」拉到这台服务器的包，客户端只会下载这里有的文件。'
             . '删掉后对应版本就不会再被客户端下载到。</div>'
             . '<div class="tip">目录 ' . htmlspecialchars($diag['dir'], ENT_QUOTES)
@@ -1079,11 +1095,11 @@ class UpdateController extends Controller
             . '<button class="ghost" type="button" onclick="pickNone()">全不选</button>'
             . '<span class="tip" id="pickcount" style="margin:8px 0 0">已选 0 个</span>'
             . '</div>'
-            . '<table id="mirror-table"><tr><th style="width:34px">'
+            . '<div class="scroll"><table id="mirror-table"><tr><th style="width:34px">'
             . '<input type="checkbox" id="pickall" onchange="toggleAll(this.checked)"></th>'
             . '<th>文件</th><th>时间</th><th>大小</th><th>状态</th><th></th></tr>'
-            . $mirrorRows . '</table>'
-            . '</form>'
+            . $mirrorRows . '</table></div>'
+            . '</form></details>'
             . '<div class="card"><h2>地址</h2><table>'
             . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
@@ -1532,6 +1548,11 @@ class UpdateController extends Controller
         if (!$this->adminAuthorized($request)) {
             return response()->json(['code' => 403, 'message' => 'forbidden'], 403);
         }
+        return $this->doDelete($request);
+    }
+
+    private function doDelete(Request $request)
+    {
         // 单行「删除」按钮带 single，优先只删这一个
         $single = trim((string) $request->input('single', ''));
         if ($single !== '') {
@@ -1648,6 +1669,11 @@ class UpdateController extends Controller
     {
         if (!$this->adminAuthorized($request)) {
             return response()->json(['code' => 403, 'message' => 'forbidden']);
+        }
+        // 同一个地址兼容删除：带 names[]/single 就是删包，否则才是拉包
+        // （老版本插件升级后新路由可能没进缓存，这条老路由一定在）
+        if ($request->input('names') !== null || trim((string) $request->input('single', '')) !== '') {
+            return $this->doDelete($request);
         }
         $done = [];
         $failed = [];
