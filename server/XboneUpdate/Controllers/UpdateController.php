@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.18';
+    public const VERSION = '1.5.19';
 
 
     /** 插件配置缓存（本请求内） */
@@ -160,6 +160,14 @@ class UpdateController extends Controller
     {
         try {
             $data = $this->buildManifest();
+            // 每个平台只看得到自己那一份：单独打了一个平台，不该让别的平台也跟着提示更新
+            $data = $this->filterForPlatform(
+                $data,
+                strtolower((string) $request->query('os', '')),
+                strtolower((string) $request->query('arch', '')),
+                (string) $request->query('build', ''),
+                (string) $request->query('built_at', '')
+            );
             $data['force'] = $this->isForce(
                 (string) $request->query('build', ''),
                 $data
@@ -1371,6 +1379,67 @@ class UpdateController extends Controller
             $this->progressFail('检测失败：' . $e->getMessage());
             return response()->json(['code' => 500, 'message' => $e->getMessage(), 'data' => null]);
         }
+    }
+
+    /**
+     * 按 os/arch 过滤清单：
+     * - 只把「有你这个平台包」的版本当最新
+     * - 某个平台这版没出包时，回一个“就是你当前版本”的清单，客户端显示已是最新，而不是报错
+     */
+    private function filterForPlatform(array $data, string $os, string $arch, string $build, string $builtAt): array
+    {
+        if ($os === '') {
+            return $data;
+        }
+        $key = $arch !== '' ? $os . '-' . $arch : $os;
+        $match = function ($entry) use ($key, $os) {
+            foreach ((array) ($entry['downloads'] ?? []) as $k => $v) {
+                $k = strtolower((string) $k);
+                if (str_starts_with($k, $key) || str_starts_with($k, $os . '-')) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $history = [];
+        foreach ((array) ($data['history'] ?? []) as $entry) {
+            if ($match($entry)) {
+                $history[] = $entry;
+            }
+        }
+        $latest = $history[0] ?? null;
+        $data['history'] = $history;
+        $data['latest'] = $latest;
+        $data['platform'] = $key;
+
+        if ($latest === null) {
+            // 这个平台还没有对应包
+            $data['latest'] = [
+                'version' => $build !== '' ? $build : ($data['latest']['version'] ?? ''),
+                'build' => $build,
+                'published_at' => $builtAt !== '' ? $builtAt : null,
+                'notes' => '',
+                'size' => null,
+                'sha256' => null,
+                'downloads' => [],
+                'is_latest' => true,
+            ];
+            $data['no_platform_build'] = true;
+            $data['download_url'] = null;
+            return $data;
+        }
+
+        $urls = (array) ($latest['downloads'] ?? []);
+        $url = null;
+        foreach ($urls as $k => $v) {
+            $k = strtolower((string) $k);
+            if (str_starts_with($k, $key) || str_starts_with($k, $os . '-')) {
+                $url = (string) $v;
+                break;
+            }
+        }
+        $data['download_url'] = $url;
+        return $data;
     }
 
     /** 服务器上已下载的安装包列表（给后台页面用） */
