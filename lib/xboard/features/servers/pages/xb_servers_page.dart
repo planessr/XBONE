@@ -134,6 +134,46 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
     } catch (_) {}
   }
 
+  /// 把分组递归解析到真正生效的节点名。
+  ///
+  /// 组的 now 还没回包时按「组内已测到的最低延迟」兜底，而不是订阅里的第一个节点，
+  /// 否则会出现「自动选择」明明该走香港、界面却按日本算延迟的情况。
+  String _resolvedName(List<Group> groups, Group group, String testUrl) {
+    String fastest(Group g) {
+      var best = '';
+      var bestDelay = 1 << 30;
+      for (final proxy in g.all) {
+        if (groups.getGroup(proxy.name) != null) continue;
+        final d = _tested[proxy.name] ??
+            ref.watch(
+              getDelayProvider(proxyName: proxy.name, testUrl: testUrl),
+            );
+        if (d != null && d > 0 && d < bestDelay) {
+          bestDelay = d;
+          best = proxy.name;
+        }
+      }
+      if (best.isNotEmpty) return best;
+      return g.all
+          .map((p) => p.name)
+          .firstWhere((n) => groups.getGroup(n) == null, orElse: () => '');
+    }
+
+    var name = _localSelected[group.name] ?? group.now ?? '';
+    final seen = <String>{};
+    for (var i = 0; i < 8; i++) {
+      if (name.isEmpty) return '';
+      final sub = groups.getGroup(name);
+      if (sub == null) return name;
+      if (!seen.add(sub.name)) return '';
+      var next = sub.now ?? '';
+      if (next.isEmpty || next == sub.name) next = fastest(sub);
+      if (next.isEmpty) return '';
+      name = next;
+    }
+    return name;
+  }
+
   void _selectNode(Group group, Proxy proxy) {
     final canSelect =
         group.type == GroupType.Selector || group.type.isComputedSelected;
@@ -294,6 +334,7 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                               count: nodes.length,
                               selectedName:
                                   _localSelected[group.name] ?? group.now ?? '',
+                              delayName: _resolvedName(groups, group, testUrl),
                               testUrl: testUrl,
                               tested: _tested,
                               expanded: _expanded == group.name,
@@ -453,6 +494,9 @@ class _GroupCard extends ConsumerWidget {
   final bool isActive;
   final int count;
   final String selectedName;
+
+  /// 解析到真节点后的名字，延迟按它取（与首页服务器卡口径一致）
+  final String delayName;
   final String testUrl;
   final Map<String, int> tested;
   final bool expanded;
@@ -463,6 +507,7 @@ class _GroupCard extends ConsumerWidget {
     required this.isActive,
     required this.count,
     required this.selectedName,
+    required this.delayName,
     required this.testUrl,
     required this.tested,
     required this.expanded,
@@ -471,12 +516,12 @@ class _GroupCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final delay = selectedName.isEmpty
+    final delay = delayName.isEmpty
         ? null
-        : (tested.containsKey(selectedName)
-            ? tested[selectedName]
+        : (tested.containsKey(delayName)
+            ? tested[delayName]
             : ref.watch(
-                getDelayProvider(proxyName: selectedName, testUrl: testUrl)));
+                getDelayProvider(proxyName: delayName, testUrl: testUrl)));
     final title = switch (group.type) {
       GroupType.URLTest => context.xb('自动选择', 'Auto Select'),
       GroupType.LoadBalance => context.xb('负载均衡', 'Load Balance'),
@@ -557,7 +602,7 @@ class _GroupCard extends ConsumerWidget {
             ),
             if (delay != null)
               _DelayChip(
-                delay: xbFakeDelay(delay, selectedName),
+                delay: xbFakeDelay(delay, delayName),
                 onGradient: isActive,
               ),
             const SizedBox(width: 6),

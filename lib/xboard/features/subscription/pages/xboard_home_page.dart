@@ -381,7 +381,31 @@ class _XbHomeServerCard extends ConsumerWidget {
   static const _builtin = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'GLOBAL'};
 
   /// 从入口分组往下钻，直到落到真正的节点名
-  static String _resolveNode(List<Group> groups, Group? entry) {
+  ///
+  /// 组的 now 还没回包时，按「组内已测到的最低延迟」兜底（而不是订阅里的第一个），
+  /// 这样首页显示的节点和节点页「自动选择」实际生效的节点是同一条。
+  static String _resolveNode(
+    List<Group> groups,
+    Group? entry,
+    int? Function(String name) delayOf,
+  ) {
+    String fastest(Group group) {
+      var best = '';
+      var bestDelay = 1 << 30;
+      for (final proxy in group.all) {
+        if (groups.getGroup(proxy.name) != null) continue;
+        final d = delayOf(proxy.name);
+        if (d != null && d > 0 && d < bestDelay) {
+          bestDelay = d;
+          best = proxy.name;
+        }
+      }
+      if (best.isNotEmpty) return best;
+      return group.all
+          .map((p) => p.name)
+          .firstWhere((n) => groups.getGroup(n) == null, orElse: () => '');
+    }
+
     final seen = <String>{};
     var name = entry?.now ?? '';
     if (name.isEmpty) return '';
@@ -391,10 +415,7 @@ class _XbHomeServerCard extends ConsumerWidget {
       if (!seen.add(sub.name)) break;
       var next = sub.now ?? '';
       if (next.isEmpty || next == sub.name) {
-        // url-test / fallback 的 now 没回来时，用组内第一个真实节点兜底
-        next = sub.all
-            .map((p) => p.name)
-            .firstWhere((n) => groups.getGroup(n) == null, orElse: () => '');
+        next = fastest(sub);
       }
       if (next.isEmpty) return '';
       name = next;
@@ -417,7 +438,12 @@ class _XbHomeServerCard extends ConsumerWidget {
         ? (groups.getGroup(activeName) ?? groups.getGroup('GLOBAL'))
         : (real.getGroup(activeName) ?? (real.isNotEmpty ? real.first : null));
 
-    final picked = _resolveNode(groups, entry);
+    final probeUrl = ref.watch(appSettingProvider).testUrl;
+    final picked = _resolveNode(
+      groups,
+      entry,
+      (name) => ref.watch(getDelayProvider(proxyName: name, testUrl: probeUrl)),
+    );
     final isBuiltin = picked.isEmpty || _builtin.contains(picked.toUpperCase());
     final region = isBuiltin ? null : XbRegion.of(picked);
     final hasRegion = region != null && region != XbRegion.unknown;
@@ -439,10 +465,7 @@ class _XbHomeServerCard extends ConsumerWidget {
 
     final delay = isBuiltin
         ? null
-        : ref.watch(getDelayProvider(
-            proxyName: picked,
-            testUrl: ref.watch(appSettingProvider).testUrl,
-          ));
+        : ref.watch(getDelayProvider(proxyName: picked, testUrl: probeUrl));
 
     return _XbHomeCard(
       icon: Icons.public_rounded,
