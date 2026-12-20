@@ -148,6 +148,11 @@
     footer .wrap { flex-direction: column; text-align: center; }
   }
   @media (prefers-reduced-motion: reduce) { .logo-glow { animation: none; } .reveal { opacity: 1; transform: none; } }
+
+    .cmd { display:flex; align-items:stretch; gap:8px; margin:10px 0 8px; background:#0C1226; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px 12px; }
+    .cmd code { flex:1; font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; color:#C9D3F2; word-break:break-all; white-space:pre-wrap; }
+    .cmd button { flex:none; align-self:center; background:rgba(89,109,235,.18); color:#B9C2F5; border:1px solid rgba(89,109,235,.45); border-radius:9px; padding:6px 10px; font-size:12px; cursor:pointer; }
+    .hint { color:#8E9AB8; font-size:12px; margin:8px 0 0; line-height:1.7; }
 </style>
 </head>
 <body>
@@ -314,6 +319,7 @@
   var CFG = window.XBONE_CONFIG || {};
   var LINKS = CFG.links || {};
   var INFO = CFG.info || {};
+  var INSTALL = CFG.install || {};
   var API = typeof CFG.api === 'string' ? CFG.api.trim() : '';
 
   // 把发布页接口的数据落到页面用的 LINKS / INFO 结构里
@@ -340,6 +346,13 @@
       'linux-desktop': { url: pickFile(p['linux-desktop'], 'deb'), urlRpm: pickFile(p['linux-desktop'], 'rpm'), urlTar: pickFile(p['linux-desktop'], 'appimage') },
       linux: { url: pickFile(p.linux, 'ipk') }
     };
+    if (d.install && d.install.router && d.install.router.one_liner) {
+      INSTALL = {
+        router: d.install.router.one_liner,
+        opkg: d.install.router.opkg || '',
+        file: d.install.router.file || ''
+      };
+    }
     var date = (d.published_at || '').slice(0, 10);
     var notes = (d.notes || []).join('\n');
     var keys = ['ios', 'android', 'macos', 'windows', 'linux-desktop', 'linux'];
@@ -448,7 +461,47 @@
         card.appendChild(d);
       }
 
-      if (p.value === 'linux-desktop') {
+      if (p.value === 'linux') {
+        // 软路由：先给命令安装（命令由插件发布页下发），再给 ipk 直装
+        var cmdText = (INSTALL.router || '').trim()
+          || 'curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh';
+        var cmdBox = el('div', 'cmd');
+        var codeEl = el('code', '', cmdText);
+        cmdBox.appendChild(codeEl);
+        var copyBtn = el('button', '', '复制');
+        copyBtn.onclick = function () {
+          var done = function () { copyBtn.textContent = '已复制'; setTimeout(function () { copyBtn.textContent = '复制'; }, 1600); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmdText).then(done, fallbackCopy);
+          } else { fallbackCopy(); }
+          function fallbackCopy() {
+            var ta = document.createElement('textarea');
+            ta.value = cmdText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.focus(); ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) { copyBtn.textContent = '请长按选择'; }
+            document.body.removeChild(ta);
+          }
+        };
+        cmdBox.appendChild(copyBtn);
+        card.appendChild(cmdBox);
+        card.appendChild(el('p', 'hint', '一键装面板 + mihomo 内核（自动识别 x86_64 / arm64 / armv7）。装完浏览器打开 http://路由器IP:8088'));
+
+        if (info.changelog) {
+          var rn = el('details');
+          rn.appendChild(el('summary', '', '更新说明'));
+          var rp = el('p', '', info.changelog);
+          rp.style.whiteSpace = 'pre-line';
+          rn.appendChild(rp);
+          card.appendChild(rn);
+        }
+
+        var ipk = el('a', 'btn btn-main' + (mainUrl ? '' : ' off'), mainUrl ? '下载 OpenWrt 安装包（.ipk）' : '敬请期待');
+        if (mainUrl) { ipk.href = mainUrl; ipk.rel = 'noopener'; }
+        card.appendChild(ipk);
+        var opkgLine = (INSTALL.opkg || '').trim();
+        card.appendChild(el('p', 'hint', (opkgLine ? '或上传 ipk 后执行：' + opkgLine + '\n' : '')
+          + '系统 → 软件包 → 上传安装，也可以 ssh 里 opkg install 包名'));
+      } else if (p.value === 'linux-desktop') {
         var guide = el('details');
         guide.appendChild(el('summary', '', '安装命令说明'));
         guide.appendChild(el('p', '', 'DEB：sudo apt install ./安装包.deb\nRPM：sudo dnf install ./安装包.rpm\n便携版：解压 .tar.gz 后运行 ./XBONE'));

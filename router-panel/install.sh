@@ -19,7 +19,9 @@
 set -eu
 
 REPO="planessr/XBONE"
-BASE="https://github.com/${REPO}/releases/download/latest"
+# 面板包下载地址前缀：默认走 GitHub Release；
+# 设为插件域名（XBONE_BASE=https://gly.xbone.fyi/APP/download）就完全走自己的服务器。
+BASE="${XBONE_BASE:-https://github.com/${REPO}/releases/download/latest}"
 BIN_NAME="xbone-panel"
 SERVICE_NAME="xbone-panel"
 INSTALL_BIN="/usr/local/bin/${BIN_NAME}"

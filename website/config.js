@@ -47,6 +47,13 @@ window.XBONE_CONFIG = {
     }
   },
 
+  /* ---------- 软路由命令安装（发布页接口会覆盖这里） ----------
+     接口 /APP/site 返回 install.router.one_liner 时会用下发的命令，
+     这里只是接口不通时的兜底。 */
+  install: {
+    router: 'curl -fsSL https://gh-proxy.com/https://github.com/planessr/XBONE/releases/download/latest/install.sh | sh'
+  },
+
   /* ---------- 版本信息（不想显示就留空） ----------
      version   版本号，例如 '1.0.0'，留空则显示「即将上线」
      date      更新日期，格式 YYYY-MM-DD，留空则不显示日期

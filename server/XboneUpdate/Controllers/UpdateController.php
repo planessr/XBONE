@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.28';
+    public const VERSION = '1.5.32';
 
 
     /** 插件配置缓存（本请求内） */
@@ -236,6 +236,7 @@ class UpdateController extends Controller
             'published_at' => (string) ($latest['published_at'] ?? ''),
             'notes' => $notes,
             'platforms' => $platforms,
+            'install' => $this->buildInstallBlock($platforms),
             'site' => $this->publicBase(),
         ];
     }
@@ -273,6 +274,42 @@ class UpdateController extends Controller
             return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'router', 'label' => '软路由固件包'];
         }
         return null;
+    }
+
+    /**
+     * 官网下载页的「命令安装」信息：默认由插件按当前域名/加速前缀自动拼，
+     * 后台「下载页安装命令」填了内容就以下发的为准（改一次，下载页自动跟随）。
+     */
+    private function buildInstallBlock(array $platforms): array
+    {
+        $router = $platforms['linux'][0] ?? [];
+        $tag = trim((string) $this->getConfig('release_tag', 'latest')) ?: 'latest';
+        $scriptRaw = 'https://github.com/planessr/XBONE/releases/download/' . $tag . '/install.sh';
+        $proxy = trim((string) $this->getConfig('proxy_prefix', ''));
+        $scriptUrl = $proxy !== ''
+            ? rtrim($proxy, '/') . '/' . $scriptRaw
+            : $scriptRaw;
+        $auto = 'curl -fsSL ' . $scriptUrl . ' | sh';
+        $custom = trim((string) $this->getConfig('install_cmd', ''));
+        $fileName = (string) ($router['name'] ?? '');
+        // 插件自己镜像了 install.sh 就让命令走本站域名，软路由不必翻墙
+        $selfBase = rtrim($this->publicBase(), '/') . $this->basePath() . '/download';
+        if (is_file($this->mirrorDir() . '/install.sh')) {
+            $auto = 'curl -fsSL ' . $selfBase . '/install.sh | XBONE_BASE=' . $selfBase . ' sh';
+        }
+        return [
+            'router' => [
+                'one_liner' => $custom !== '' ? $custom : $auto,
+                'auto' => $auto,
+                'custom' => $custom !== '',
+                'script_url' => $scriptUrl,
+                'file' => $fileName,
+                'version' => (string) ($router['version'] ?? ''),
+                'url' => (string) ($router['url'] ?? ''),
+                'opkg' => $fileName !== '' ? 'opkg install --force-reinstall ' . $fileName : '',
+            ],
+            'generated_at' => gmdate('c'),
+        ];
     }
 
     public function manifest(Request $request)
@@ -316,11 +353,31 @@ class UpdateController extends Controller
     }
 
     /**
+     * 允许对外提供下载的文件名：
+     *  - 客户端包 XBONE-<hash>-<os>-<detail>.<ext>
+     *  - 软路由面板 xbone-panel-<hash>-router-<arch>.ipk（OpenWrt 固件包）
+     *  - 软路由面板 xbone-panel-<hash>-linux-<arch>（裸二进制，无扩展名）
+     */
+    private function isPackageName(string $name): bool
+    {
+        if (preg_match('/^XBONE-[0-9a-fA-F]{7,40}-[A-Za-z0-9._-]+$/', $name)) {
+            return true;
+        }
+        if ($name === 'install.sh') {
+            return true;
+        }
+        return (bool) preg_match(
+            '/^xbone-panel-[0-9a-fA-F]{6,40}-(router-[a-z0-9]+\.ipk|linux-[a-z0-9]+)$/',
+            $name
+        );
+    }
+
+    /**
      * 下载：redirect 模式直接 302（可拼加速前缀），proxy 模式由服务器中转并透传 Range
      */
     public function download(Request $request, string $name)
     {
-        if (!preg_match('/^XBONE-[0-9a-fA-F]{7,40}-[A-Za-z0-9._-]+$/i', $name)) {
+        if (!$this->isPackageName($name)) {
             return response('bad name', 400);
         }
         $local = $this->mirrorDir() . '/' . $name;
@@ -330,7 +387,9 @@ class UpdateController extends Controller
                 $local,
                 $name,
                 [
-                    'Content-Type' => 'application/vnd.android.package-archive',
+                    'Content-Type' => preg_match('/\.apk$/i', $name)
+                        ? 'application/vnd.android.package-archive'
+                        : 'application/octet-stream',
                     'Cache-Control' => 'public, max-age=86400',
                 ],
                 'attachment'
@@ -1091,7 +1150,10 @@ class UpdateController extends Controller
             $name = (string) $file['name'];
             $mb = $file['size'] / 1048576;
             $sizeText = $mb >= 1 ? number_format($mb, 1) . ' MB' : round($file['size'] / 1024) . ' KB';
-            $flag = $file['used']
+            $flag = (($file['platform'] ?? '') === 'router')
+                ? '<span class="tag">软路由</span>'
+                : '';
+            $flag .= $file['used']
                 ? '<span class="tag on">在用</span>'
                 : '<span class="tag">旧包</span>';
             if (empty($file['writable'])) {
@@ -1185,6 +1247,11 @@ class UpdateController extends Controller
             . '"></label>'
             . '<label class="field"><span>改成自己的口令（至少 6 位，留空不改）</span>'
             . '<input name="new_token" placeholder="例如 myapp-8823"></label>'
+            . '<label class="field"><span>下载页命令安装（软路由一键安装命令，留空=自动生成）</span>'
+            . '<textarea name="install_cmd" placeholder="curl -fsSL https://…/install.sh | sh"'
+            . ' style="min-height:64px">'
+            . htmlspecialchars((string) $this->getConfig('install_cmd', ''), ENT_QUOTES)
+            . '</textarea></label>'
             . '<div class="bar"><button class="ghost" type="submit">保存设置</button></div>'
             . '</form>'
             . '<form class="card" method="post" action="' . $this->actionPath('save') . $q . '">'
@@ -1362,7 +1429,7 @@ class UpdateController extends Controller
             @file_put_contents($this->mirrorDir() . '/.admin_token', $newToken . "\n", LOCK_EX);
             @chmod($this->mirrorDir() . '/.admin_token', 0600);
         }
-        foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token', 'public_url'] as $key) {
+        foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token', 'public_url', 'install_cmd'] as $key) {
             if ($request->has($key)) {
                 $data[$key] = trim((string) $request->input($key));
             }
@@ -1473,21 +1540,31 @@ class UpdateController extends Controller
             $this->cacheForget();
             $release = $this->fetchRelease();
             $build = '';
+            $panelBuild = '';
             $latestTs = 0;
+            $panelTs = 0;
+            // 客户端与软路由面板是两条独立的构建线（哈希不同），各取各的最新
             foreach (($release['assets'] ?? []) as $asset) {
                 $name = (string) ($asset['name'] ?? '');
-                if (!preg_match('/^XBONE-([0-9a-fA-F]{7,40})-/i', $name, $m0)) {
+                if (!preg_match('/^(XBONE|xbone-panel)-([0-9a-fA-F]{6,40})-/i', $name, $m0)) {
                     continue;
                 }
                 $ts = strtotime(
                     (string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')
                 ) ?: 0;
-                if ($ts >= $latestTs) {
-                    $latestTs = $ts;
-                    $build = strtolower($m0[1]);
+                if (strcasecmp($m0[1], 'XBONE') === 0) {
+                    if ($ts >= $latestTs) {
+                        $latestTs = $ts;
+                        $build = strtolower($m0[2]);
+                    }
+                } else {
+                    if ($ts >= $panelTs) {
+                        $panelTs = $ts;
+                        $panelBuild = strtolower($m0[2]);
+                    }
                 }
             }
-            if ($build === '') {
+            if ($build === '' && $panelBuild === '') {
                 $this->progressFail('Release 里没有形如 XBONE-<hash>-<os>-<arch> 的包');
                 return response()->json([
                     'code' => 404,
@@ -1500,6 +1577,36 @@ class UpdateController extends Controller
             $targets = [];
             foreach (($release['assets'] ?? []) as $asset) {
                 $name = (string) ($asset['name'] ?? '');
+                // 软路由面板：xbone-panel-<hash>-router-<arch>.ipk，跟着同一批构建一起镜像
+                if (preg_match('/^xbone-panel-([0-9a-fA-F]{6,40})-router-([a-z0-9]+)\.ipk$/i', $name, $mp)) {
+                    if (strtolower($mp[1]) !== $panelBuild) {
+                        continue;
+                    }
+                    $url = (string) ($asset['browser_download_url'] ?? '');
+                    if ($url === '') {
+                        continue;
+                    }
+                    $targets[] = [
+                        'name' => $name,
+                        'url' => $url,
+                        'size' => (int) ($asset['size'] ?? 0),
+                        'key' => 'router-' . strtolower($mp[2]),
+                    ];
+                    continue;
+                }
+                // 一键安装脚本：不区分构建，始终镜像最新一份，供下载页命令直接指向本站
+                if ($name === 'install.sh') {
+                    $url = (string) ($asset['browser_download_url'] ?? '');
+                    if ($url !== '') {
+                        $targets[] = [
+                            'name' => 'install.sh',
+                            'url' => $url,
+                            'size' => (int) ($asset['size'] ?? 0),
+                            'key' => 'install-script',
+                        ];
+                    }
+                    continue;
+                }
                 if (!preg_match(
                     '/^XBONE-([0-9a-fA-F]{7,40})-([a-z0-9]+)-([A-Za-z0-9._-]+?)\.'
                     . '(apk|exe|zip|deb|rpm|AppImage|dmg|ipk)$/',
@@ -1542,6 +1649,10 @@ class UpdateController extends Controller
             $this->progressSpan = null;
             $this->progressWrite(95, '下载完成，正在写入发布记录…');
 
+            if ($build === '') {
+                $build = $panelBuild;
+                $latestTs = $panelTs;
+            }
             $notes = '';
             foreach ($this->safeCommits() as $item) {
                 $sha = strtolower(substr((string) ($item['sha'] ?? ''), 0, 7));
@@ -1791,17 +1902,31 @@ class UpdateController extends Controller
                 }
             }
         }
-        foreach (glob($this->mirrorDir() . '/XBONE-*') ?: [] as $file) {
+        $candidates = array_merge(
+            glob($this->mirrorDir() . '/XBONE-*') ?: [],
+            glob($this->mirrorDir() . '/xbone-panel-*') ?: []
+        );
+        foreach ($candidates as $file) {
             if (!is_file($file)) {
                 continue;
             }
             $base = basename($file);
             // 只列真正的安装包，.lock / .part 这些内部文件不显示也不能删
-            if (!preg_match('/^XBONE-[0-9a-fA-F]{7,40}-.+\.(apk|exe|zip|dmg|deb|rpm|AppImage|ipk)$/i', $base)) {
+            $isClient = (bool) preg_match(
+                '/^XBONE-[0-9a-fA-F]{7,40}-.+\.(apk|exe|zip|dmg|deb|rpm|AppImage|ipk|msi)$/i',
+                $base
+            );
+            $isPanel = (bool) preg_match(
+                '/^xbone-panel-[0-9a-fA-F]{6,40}-(router-[a-z0-9]+\.ipk|linux-[a-z0-9]+)$/',
+                $base
+            );
+            if (!$isClient && !$isPanel) {
                 continue;
             }
             $ver = '';
             if (preg_match('/^XBONE-([0-9a-fA-F]{7,40})-/', $base, $m)) {
+                $ver = strtolower($m[1]);
+            } elseif (preg_match('/^xbone-panel-([0-9a-fA-F]{6,40})-/', $base, $m)) {
                 $ver = strtolower($m[1]);
             }
             $out[] = [
@@ -1809,6 +1934,7 @@ class UpdateController extends Controller
                 'size' => (int) @filesize($file),
                 'mtime' => gmdate('c', (int) @filemtime($file)),
                 'version' => $ver,
+                'platform' => $isPanel ? 'router' : '',
                 'used' => isset($used[$base]),
                 'writable' => is_writable($file),
             ];
