@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.33';
+    public const VERSION = '1.5.34';
 
 
     /** 插件配置缓存（本请求内） */
@@ -282,7 +282,16 @@ class UpdateController extends Controller
      */
     private function buildInstallBlock(array $platforms): array
     {
-        $router = $platforms['linux'][0] ?? [];
+        $router = [];
+        foreach ($platforms['linux'] as $candidate) {
+            if (str_contains(strtolower((string) ($candidate['name'] ?? '')), 'amd64')) {
+                $router = $candidate;
+                break;
+            }
+        }
+        if ($router === []) {
+            $router = $platforms['linux'][0] ?? [];
+        }
         $tag = trim((string) $this->getConfig('release_tag', 'latest')) ?: 'latest';
         $scriptRaw = 'https://github.com/planessr/XBONE/releases/download/' . $tag . '/install.sh';
         $proxy = trim((string) $this->getConfig('proxy_prefix', ''));
@@ -1590,7 +1599,9 @@ class UpdateController extends Controller
                         'name' => $name,
                         'url' => $url,
                         'size' => (int) ($asset['size'] ?? 0),
-                        'key' => 'router-' . strtolower($mp[2]),
+                        // 后台表单只有一个「软路由面板」输入框，key 必须是 router
+                        'key' => 'router',
+                        'arch' => strtolower($mp[2]),
                     ];
                     continue;
                 }
@@ -1630,6 +1641,15 @@ class UpdateController extends Controller
                 ];
             }
 
+            // 三个架构的 ipk 共用一个输入框，x86 软路由最常见，让 amd64 最后写、覆盖其他架构
+            usort($targets, function ($a, $b) {
+                $ka = (string) ($a['key'] ?? '');
+                $kb = (string) ($b['key'] ?? '');
+                if ($ka !== 'router' || $kb !== 'router') {
+                    return 0;
+                }
+                return (($a['arch'] ?? '') === 'amd64') <=> (($b['arch'] ?? '') === 'amd64');
+            });
             // 以最近一条发布记录的地址为基础，本次能下到的再覆盖，
             // 避免某次只同步到面板包时把客户端各平台的地址整段清空
             $files = [];
