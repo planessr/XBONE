@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/traffic/providers/traffic_log_provider.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
@@ -35,13 +36,22 @@ class TrafficLogPage extends ConsumerWidget {
     final sumDown = logs.fold<int>(0, (a, b) => a + b.download);
     final sumTotal = sumUp + sumDown;
 
-    final up =
-        (userInfo?.uploadedBytes ?? 0) > 0 ? userInfo!.uploadedBytes : sumUp;
-    final down = (userInfo?.downloadedBytes ?? 0) > 0
-        ? userInfo!.downloadedBytes
-        : sumDown;
-    final used = up + down;
-    final total = userInfo?.transferLimit ?? subInfo?.transferLimit ?? 0;
+    // 本期已用必须取自订阅头（服务端当前周期统计，重置/续费后会归零），
+    // 日志是历史累计、含重置前的数据，只能用来画趋势，不能拿来算剩余。
+    final profileSub = ref.watch(currentProfileProvider)?.subscriptionInfo;
+    final hasHeader = (profileSub?.total ?? 0) > 0;
+    final headerUsed = (profileSub?.upload ?? 0) + (profileSub?.download ?? 0);
+    final userUsed =
+        (userInfo?.uploadedBytes ?? 0) + (userInfo?.downloadedBytes ?? 0);
+
+    final up = hasHeader ? (profileSub?.upload ?? 0) : sumUp;
+    final down = hasHeader ? (profileSub?.download ?? 0) : sumDown;
+    final used = hasHeader
+        ? (headerUsed > userUsed ? headerUsed : userUsed)
+        : (userUsed > 0 ? userUsed : sumTotal);
+    final total = hasHeader
+        ? profileSub!.total
+        : (userInfo?.transferLimit ?? subInfo?.transferLimit ?? 0);
     final left = total > used ? total - used : 0;
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.02;
 
@@ -52,7 +62,8 @@ class TrafficLogPage extends ConsumerWidget {
         break;
       }
     }
-    final charged = sumTotal > 0 ? sumTotal : used;
+    // 计费同样按本期口径，避免出现「已用 0 / 计费 85 GB」这种自相矛盾的展示
+    final charged = used;
 
     // 按天聚合
     final upMap = <String, int>{};
@@ -141,7 +152,7 @@ class TrafficLogPage extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  XbSectionTitle(context.xb('本月', 'This month')),
+                  XbSectionTitle(context.xb('本周期', 'This cycle')),
                   XbCard(
                     padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
                     child: Column(
