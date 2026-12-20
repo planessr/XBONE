@@ -93,26 +93,22 @@ jobs:
         run: |
           set -e
           SHORT="${GITHUB_SHA::7}"
-          NOW=$(date -u +%s)
-          echo "保留哈希: $SHORT"
-          # 只删「哈希不是本版」且「超过 30 分钟」的旧产物：
-          # 30 分钟内的同批产物先留着，避免各平台分开重跑时互相删掉对方的包
-          gh release view latest --json assets \
-            -q '.assets[] | [.name, .createdAt] | @tsv' | while IFS=$'\t' read -r n ts; do
-            [ -z "$n" ] && continue
-            case "$n" in
-              XBONE-*|xbone-panel-*) ;;
-              *) continue ;;
-            esac
-            case "$n" in
-              *"$SHORT"*) continue ;;
-            esac
-            epoch=$(date -u -d "$ts" +%s 2>/dev/null || echo "$NOW")
-            age=$(( NOW - epoch ))
-            if [ "$age" -lt 1800 ]; then
-              echo "跳过（同批产物，$(($age/60)) 分钟前）: $n"
-              continue
-            fi
-            echo "删除旧构建: $n"
-            gh release delete-asset latest "$n" -y || true
+          echo "本版哈希: $SHORT"
+          # 客户端包（XBONE-*）与软路由面板（xbone-panel-*）是两条独立构建线，
+          # 必须分族清理：拿一族的哈希去删另一族会把对方的包全删光。
+          # 每族保留最近 3 个哈希，本版哈希永远保留。
+          gh release view latest --json assets -q '.assets[] | [.name, .createdAt] | @tsv' > /tmp/assets.tsv || true
+          for FAM in XBONE xbone-panel; do
+            awk -F'\t' -v fam="$FAM" '$1 ~ ("^" fam "-") { n=$1; sub("^" fam "-", "", n); split(n, p, "-"); print p[1] "\t" $2 }' /tmp/assets.tsv \
+              | awk -F'\t' '{ if ($2 > t[$1]) t[$1] = $2 } END { for (h in t) printf "%s\t%s\n", h, t[h] }' \
+              | sort -k2,2 | tail -3 | cut -f1 > /tmp/keep.txt
+            echo "$SHORT" >> /tmp/keep.txt
+            echo "[$FAM] 保留: $(tr '\n' ' ' < /tmp/keep.txt)"
+            awk -F'\t' -v fam="$FAM" -v keepfile=/tmp/keep.txt 'BEGIN { while ((getline line < keepfile) > 0) if (line != "") k[line] = 1 }
+              $1 ~ ("^" fam "-") { n=$1; sub("^" fam "-", "", n); split(n, p, "-"); if (!(p[1] in k)) print $1 }' /tmp/assets.tsv \
+              | while read -r n; do
+                  [ -z "$n" ] && continue
+                  echo "删除旧产物: $n"
+                  gh release delete-asset latest "$n" -y || true
+                done
           done

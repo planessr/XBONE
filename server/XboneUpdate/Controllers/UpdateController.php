@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.32';
+    public const VERSION = '1.5.33';
 
 
     /** 插件配置缓存（本请求内） */
@@ -1630,7 +1630,15 @@ class UpdateController extends Controller
                 ];
             }
 
+            // 以最近一条发布记录的地址为基础，本次能下到的再覆盖，
+            // 避免某次只同步到面板包时把客户端各平台的地址整段清空
             $files = [];
+            foreach ($this->loadAdminReleases() as $item) {
+                if (is_array($item) && !empty($item['files']) && is_array($item['files'])) {
+                    $files = (array) $item['files'];
+                    break;
+                }
+            }
             $mirrored = [];
             $failed = [];
             $count = max(1, count($targets));
