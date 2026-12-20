@@ -1129,7 +1129,10 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
             const SizedBox(height: 14),
           ],
           if ((plan.description ?? '').trim().isNotEmpty) ...[
-            PlanDescriptionWidget(content: plan.description!.trim()),
+            PlanDescriptionWidget(
+              content: plan.description!.trim(),
+              rich: true,
+            ),
             const SizedBox(height: 14),
           ],
           Container(

@@ -6,15 +6,21 @@ import 'package:flutter/material.dart';
 class PlanDescriptionWidget extends StatelessWidget {
   final String content;
 
+  /// true：按后台 HTML 原样渲染（渐变卡片、按钮都能还原），详情页用；
+  /// false：列表里用，渲染更快
+  final bool rich;
+
   const PlanDescriptionWidget({
     super.key,
     required this.content,
+    this.rich = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return XbHtmlContent(
       content: content,
+      rich: rich,
       textStyle: TextStyle(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 13,

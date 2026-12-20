@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'xb_html_webview.dart';
+
 /// 后端内容渲染：套餐描述 / 公告都是后台编辑器写的富文本，
 /// 既可能是 HTML（面板支持 HTML），也可能是 Markdown / 纯文本。
 /// 这里统一判断后选渲染器，避免把标签源码直接显示给用户。
@@ -14,11 +16,16 @@ class XbHtmlContent extends StatelessWidget {
   final TextStyle? textStyle;
   final EdgeInsetsGeometry padding;
 
+  /// 要求 1:1 还原后台 HTML（渐变、圆角、按钮等）。
+  /// 移动端走系统 WebView，其它平台自动退化为 Flutter 渲染。
+  final bool rich;
+
   const XbHtmlContent({
     super.key,
     required this.content,
     this.textStyle,
     this.padding = EdgeInsets.zero,
+    this.rich = false,
   });
 
   /// 常见 HTML 标签检测
@@ -47,7 +54,7 @@ class XbHtmlContent extends StatelessWidget {
         .trim();
   }
 
-  Future<void> _openLink(String url) async {
+  static Future<void> openExternal(String url) async {
     if (url.isEmpty) return;
     final uri = Uri.tryParse(url);
     if (uri == null) return;
@@ -56,10 +63,24 @@ class XbHtmlContent extends StatelessWidget {
     }
   }
 
+  Future<void> _openLink(String url) => openExternal(url);
+
   @override
   Widget build(BuildContext context) {
     final text = content.trim();
     if (text.isEmpty) return const SizedBox.shrink();
+
+    if (rich && XbHtmlWebView.isSupported && looksLikeHtml(text)) {
+      final body = XbHtmlWebView(
+        html: text,
+        textColor:
+            textStyle?.color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+        fontSize: textStyle?.fontSize ?? 13,
+      );
+      return padding == EdgeInsets.zero
+          ? body
+          : Padding(padding: padding, child: body);
+    }
 
     final child = looksLikeHtml(text)
         ? NoticeHtmlStyles.buildNoticeHtml(
