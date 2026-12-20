@@ -1,7 +1,7 @@
 {
   "name": "XBONE Update",
   "code": "xbone_update",
-  "version": "1.5.32",
+  "version": "1.5.33",
   "description": "发布页：站点地址 + /APP/<口令>（内置 xbone2026）｜客户端接口：固定 /api/v1/xbone/update/manifest",
   "author": "XBONE",
   "require": {
