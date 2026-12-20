@@ -1162,7 +1162,7 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
     );
   }
 
-  Widget _payButton({double height = 50}) {
+  Widget _payButton({double height = 48}) {
     final paymentState = ref.watch(userUIStateProvider);
     final busy = paymentState.isLoading;
     return GestureDetector(
@@ -1207,7 +1207,7 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
   Widget _bottomBar() {
     final payable = _finalPrice ?? _getCurrentPrice();
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
       decoration: BoxDecoration(
         color: XbColors.bgTop,
         border: Border(top: BorderSide(color: XbColors.outline)),
@@ -1228,7 +1228,7 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
                 Text(
                   _money(payable),
                   style: const TextStyle(
-                    fontSize: 25,
+                    fontSize: 23,
                     fontWeight: FontWeight.w800,
                     color: _priceOrange,
                     letterSpacing: -0.5,
@@ -1298,7 +1298,7 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 16 : 28),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 16 : 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: _contentSlivers(isCurrent),

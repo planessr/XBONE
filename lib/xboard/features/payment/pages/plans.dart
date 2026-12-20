@@ -7,7 +7,7 @@ import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscript
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'plan_purchase_page.dart';
-import 'package:fl_clash/xboard/features/shared/widgets/xb_html_content.dart';
+import '../widgets/plan_description_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -245,16 +245,10 @@ class _PlansViewState extends ConsumerState<PlansView> {
             ],
           ),
           if (plan.description != null && plan.description!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              XbHtmlContent.stripHtml(plan.description!),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.6,
-                color: XbColors.textSub,
-              ),
+            const SizedBox(height: 12),
+            PlanDescriptionWidget(
+              content: plan.description!,
+              rich: true,
             ),
           ],
           if (plan.hasPrice) ...[
@@ -314,11 +308,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
       });
     } else {
       // 移动端：使用 Navigator.push 导航，自动有返回按钮
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => PlanPurchasePage(plan: plan),
-        ),
-      );
+      context.push('/plans/purchase', extra: plan);
     }
   }
 
