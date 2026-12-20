@@ -120,12 +120,10 @@ jobs:
             [ -z "$arch" ] && arch=amd64
             [ "$arch" = "x64" ] && arch=amd64
             case "$ext" in
-              deb) fmt=deb ;;
-              rpm) fmt=rpm ;;
-              AppImage) fmt=appimage ;;
+              deb|rpm|AppImage) ;;   # 后缀本身就能区分形态，不再重复
               *) continue ;;
             esac
-            cp "$f" "assets-out/XBONE-${SHORT}-linux-${arch}-${fmt}.${ext}"
+            cp "$f" "assets-out/XBONE-${SHORT}-linux-${arch}.${ext}"
           done
           cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
           cp release-out/install.sh assets-out/ 2>/dev/null || true
