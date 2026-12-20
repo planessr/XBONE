@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.27';
+    public const VERSION = '1.5.28';
 
 
     /** 插件配置缓存（本请求内） */
@@ -744,14 +744,22 @@ class UpdateController extends Controller
     private function pagePath(): string
     {
         $base = $this->basePath();
-        return $base === '/APP' ? '/APP' : $base . '/admin';
+        // /APP 与 /app 都是发布页入口，不能再接 /admin（那两套只注册了 /APP 和 /app 本身）
+        return $this->isAppEntry($base) ? $base : $base . '/admin';
+    }
+
+    /** 当前是不是从 /APP 或 /app 这套入口进来（大小写都算） */
+    private function isAppEntry(string $base): bool
+    {
+        return str_starts_with(strtolower($base), '/app');
     }
 
     /** 动作地址（save/check/login...） */
     private function actionPath(string $name): string
     {
         $base = $this->basePath();
-        return $base === '/APP' ? '/APP/' . $name : $base . '/admin/' . $name;
+        // 从 /app 进来就继续用 /app/*，从 /APP 进来就用 /APP/*，两种路由都注册过
+        return $this->isAppEntry($base) ? rtrim($base, '/') . '/' . $name : $base . '/admin/' . $name;
     }
 
     private function normArch(string $arch): string
