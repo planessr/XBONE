@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.36';
+    public const VERSION = '1.5.37';
 
 
     /** 插件配置缓存（本请求内） */
@@ -941,9 +941,9 @@ class UpdateController extends Controller
                 $hasFile = true;
                 break;
             }
-            if (!$hasFile) {
-                continue;
-            }
+            // 包已经不在服务器上的老版本：照样列进历史（只展示版本号和说明），
+            // 标记 available=false，避免客户端把它当成可下载目标
+            
             $entry = [
                 'version' => $version,
                 'build' => $version,
@@ -953,6 +953,7 @@ class UpdateController extends Controller
                 'sha256' => isset($item['sha256']) ? (string) $item['sha256'] : null,
                 'downloads' => $files,
                 'manual' => true,
+                'available' => $hasFile,
             ];
             $history[] = $entry;
         }
@@ -967,8 +968,18 @@ class UpdateController extends Controller
         if (empty($history)) {
             return $base;
         }
-        // 手工记录排最前（发布即生效），其余按原顺序
-        $latest = $history[0];
+        // 手工记录排最前（发布即生效），其余按原顺序；
+        // latest 要挑包还在服务器上的那条，否则客户端会提示更新到下载不了的老版本
+        $latest = null;
+        foreach ($history as $item) {
+            if (!empty($item['available'])) {
+                $latest = $item;
+                break;
+            }
+        }
+        if ($latest === null) {
+            $latest = $history[0];
+        }
         if (empty($latest['downloads'])) {
             $latest['downloads'] = $ghDownloads;
         }
@@ -1818,7 +1829,16 @@ class UpdateController extends Controller
                 $history[] = $entry;
             }
         }
-        $latest = $history[0] ?? null;
+        $latest = null;
+        foreach ($history as $entry) {
+            if (!empty($entry['available'])) {
+                $latest = $entry;
+                break;
+            }
+        }
+        if ($latest === null) {
+            $latest = $history[0] ?? null;
+        }
         $data['history'] = $history;
         $data['latest'] = $latest;
         $data['platform'] = $key;
