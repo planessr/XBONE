@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.26';
+    public const VERSION = '1.5.27';
 
 
     /** 插件配置缓存（本请求内） */
@@ -154,6 +154,125 @@ class UpdateController extends Controller
             'php' => PHP_VERSION,
             'time' => date('c'),
         ]);
+    }
+
+    /** 官网下载页枚举：客户端各平台安装包 + 软路由 ipk（后台列表只显示 XBONE-*，这里是全量） */
+    private function siteFiles(): array
+    {
+        $out = [];
+        $seen = [];
+        $patterns = ['XBONE-*', 'xbone-panel-*'];
+        foreach ($patterns as $pattern) {
+            foreach (glob($this->mirrorDir() . '/' . $pattern) ?: [] as $file) {
+                if (!is_file($file)) {
+                    continue;
+                }
+                $base = basename($file);
+                if (isset($seen[$base])) {
+                    continue;
+                }
+                if (!preg_match('/\.(apk|exe|msi|zip|dmg|deb|rpm|appimage|ipk)$/i', $base)) {
+                    continue;
+                }
+                $ver = '';
+                if (preg_match('/^(?:XBONE|xbone-panel)-([0-9a-fA-F]{7,40})-/', $base, $m)) {
+                    $ver = strtolower($m[1]);
+                }
+                $seen[$base] = true;
+                $out[] = [
+                    'name' => $base,
+                    'size' => (int) @filesize($file),
+                    'mtime' => (int) @filemtime($file),
+                    'version' => $ver,
+                ];
+            }
+        }
+        usort($out, function ($a, $b) {
+            return $b['mtime'] <=> $a['mtime'];
+        });
+        return $out;
+    }
+
+    /** 官网下载页用的公开数据：最新版本、更新说明、各平台最新包地址 */
+    public function site(Request $request)
+    {
+        try {
+            return $this->success($this->buildSite())
+                ->header('Access-Control-Allow-Origin', '*')
+                ->header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+                ->header('Cache-Control', 'no-store, max-age=0');
+        } catch (\Throwable $e) {
+            return $this->fail('site data unavailable: ' . $e->getMessage())
+                ->header('Access-Control-Allow-Origin', '*')
+                ->header('Cache-Control', 'no-store, max-age=0');
+        }
+    }
+
+    private function buildSite(): array
+    {
+        $releases = $this->loadAdminReleases();
+        $latest = $releases[0] ?? [];
+        $platforms = ['android' => [], 'ios' => [], 'macos' => [], 'windows' => [], 'linux-desktop' => [], 'linux' => []];
+        foreach ($this->siteFiles() as $file) {
+            $info = $this->siteFileInfo($file['name'], $file['version'], $file['size']);
+            if ($info === null) {
+                continue;
+            }
+            $platforms[$info['platform']][] = [
+                'name' => $file['name'],
+                'kind' => $info['kind'],
+                'arch' => $info['arch'],
+                'label' => $info['label'],
+                'size' => $file['size'],
+                'version' => $file['version'],
+                'url' => $this->downloadUrlFor($file['name']),
+            ];
+        }
+        // mirrorFiles() 已按修改时间从新到旧，各平台第一个就是最新的
+        $notes = array_values(array_filter(array_map('strval', (array) ($latest['notes'] ?? []))));
+        return [
+            'name' => 'XBONE',
+            'version' => (string) ($latest['version'] ?? ''),
+            'published_at' => (string) ($latest['published_at'] ?? ''),
+            'notes' => $notes,
+            'platforms' => $platforms,
+            'site' => $this->publicBase(),
+        ];
+    }
+
+    /** 安装包文件名 → 官网下载页要的平台/形态/架构 */
+    private function siteFileInfo(string $name, string $version, int $size): ?array
+    {
+        $n = strtolower($name);
+        if (str_ends_with($n, '.apk')) {
+            $arm32 = str_contains($n, 'v7a') || str_contains($n, 'armv7') || str_contains($n, 'armeabi');
+            return ['platform' => 'android', 'kind' => 'apk', 'arch' => $arm32 ? 'arm32' : 'arm64',
+                'label' => $arm32 ? '32 位 APK（电视 / 老设备）' : '64 位 APK'];
+        }
+        if (str_ends_with($n, '.dmg')) {
+            $intel = str_contains($n, 'amd64') || str_contains($n, 'x86_64') || str_contains($n, 'intel');
+            return ['platform' => 'macos', 'kind' => 'dmg', 'arch' => $intel ? 'amd64' : 'arm64',
+                'label' => $intel ? 'Intel 芯片版 DMG' : 'Apple 芯片版 DMG'];
+        }
+        if (str_ends_with($n, '.exe') || str_ends_with($n, '.msi')) {
+            return ['platform' => 'windows', 'kind' => 'setup', 'arch' => 'amd64', 'label' => '安装版'];
+        }
+        if (str_ends_with($n, '.zip') && str_contains($n, 'windows')) {
+            return ['platform' => 'windows', 'kind' => 'portable', 'arch' => 'amd64', 'label' => '便携版 zip'];
+        }
+        if (str_ends_with($n, '.deb')) {
+            return ['platform' => 'linux-desktop', 'kind' => 'deb', 'arch' => 'amd64', 'label' => 'DEB（Ubuntu / Debian 等）'];
+        }
+        if (str_ends_with($n, '.rpm')) {
+            return ['platform' => 'linux-desktop', 'kind' => 'rpm', 'arch' => 'amd64', 'label' => 'RPM（Fedora / RHEL 等）'];
+        }
+        if (str_ends_with($n, '.appimage')) {
+            return ['platform' => 'linux-desktop', 'kind' => 'appimage', 'arch' => 'amd64', 'label' => 'AppImage（通用）'];
+        }
+        if (str_ends_with($n, '.ipk')) {
+            return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'router', 'label' => '软路由固件包'];
+        }
+        return null;
     }
 
     public function manifest(Request $request)

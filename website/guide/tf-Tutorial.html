@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>加入 XBONE 内测</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: #000;
+      color: #f5f5f7;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      position: relative;
+      text-align: center;
+      padding: calc(env(safe-area-inset-top, 20px) + 40px) 24px 40px;
+      background: linear-gradient(180deg, #1a1a2e 0%, #0a0a12 100%);
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(88,130,255,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .logo {
+      width: 80px;
+      height: 80px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 8px 32px rgba(102,126,234,0.3);
+    }
+    .hero h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+    .hero p {
+      color: #86868b;
+      font-size: 1.05rem;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+
+    .main {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    .flow {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin-top: 32px;
+    }
+
+    .step {
+      position: relative;
+      padding: 24px;
+      border-radius: 16px;
+      background: #1c1c1e;
+      border: 1px solid #2c2c2e;
+      transition: all 0.2s;
+    }
+    .step + .step { margin-top: 16px; }
+
+    .step-connector {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0;
+    }
+    .step-connector svg { color: #48484a; }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #86868b;
+      margin-bottom: 10px;
+    }
+    .step-badge .num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2c2c2e;
+      color: #a1a1a6;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .step h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .step p {
+      color: #a1a1a6;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .step.done {
+      border-color: #2a3a2a;
+      background: linear-gradient(135deg, #1a2a1a 0%, #1c1c1e 100%);
+    }
+    .step.done .num { background: #0a3a0a; color: #30d158; }
+    .step.done h3 { color: #30d158; }
+    .step.done .check { color: #30d158; margin-left: 6px; }
+
+    .step.active {
+      border-color: rgba(88,130,255,0.4);
+      background: linear-gradient(135deg, #1a1a3a 0%, #1c1c1e 100%);
+      box-shadow: 0 0 40px rgba(88,130,255,0.08);
+    }
+    .step.active .num { background: #2962ff; color: #fff; }
+    .step.active h3 { color: #fff; }
+    .pulse {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2962ff;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+      vertical-align: middle;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(41,98,255,0.5); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 8px rgba(41,98,255,0); }
+    }
+
+    .cta-wrap { margin-top: 28px; }
+    .cta {
+      display: block;
+      text-align: center;
+      padding: 16px;
+      background: linear-gradient(135deg, #2962ff 0%, #667eea 100%);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 24px rgba(41,98,255,0.25);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .cta:active { transform: scale(0.98); }
+
+    .copy-row {
+      display: flex;
+      align-items: center;
+      margin-top: 12px;
+      background: #1c1c1e;
+      border: 1px solid #2c2c2e;
+      border-radius: 10px;
+      padding: 10px 14px;
+      gap: 10px;
+    }
+    .copy-row code {
+      flex: 1;
+      font-size: 0.78rem;
+      color: #86868b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: "SF Mono", Menlo, monospace;
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid #3a3a3c;
+      border-radius: 8px;
+      color: #667eea;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .copy-btn:active { background: #2c2c2e; }
+
+    .faq {
+      margin-top: 32px;
+      padding-top: 32px;
+      border-top: 1px solid #1c1c1e;
+    }
+    .faq h2 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #48484a;
+      margin-bottom: 16px;
+    }
+    .faq-item {
+      padding: 16px 0;
+      border-bottom: 1px solid #1c1c1e;
+    }
+    .faq-item:last-child { border-bottom: none; }
+    .faq-q {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e5e5e7;
+      margin-bottom: 6px;
+    }
+    .faq-a {
+      font-size: 0.88rem;
+      color: #86868b;
+      line-height: 1.55;
+    }
+    .faq-a strong { color: #a1a1a6; }
+
+    .foot {
+      text-align: center;
+      padding: 20px 20px calc(env(safe-area-inset-bottom, 8px) + 20px);
+      font-size: 0.75rem;
+      color: #48484a;
+    }
+
+    .cta:hover { transform: translateY(-1px); box-shadow: 0 6px 32px rgba(41,98,255,0.35); }
+    .copy-btn:hover { background: #2c2c2e; }
+
+    @media (max-width: 390px) {
+      .hero h1 { font-size: 1.7rem; }
+      .step { padding: 20px 18px; }
+      .step h3 { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <div class="logo">N</div>
+    <h1>XBONE 内测</h1>
+    <p>通过 TestFlight 抢先体验</p>
+  </div>
+
+  <div class="main">
+    <div class="flow">
+
+      <div class="step done">
+        <div class="step-badge">
+          <span class="num">✓</span>
+          大部分人已完成
+        </div>
+        <h3>安装 TestFlight<span class="check"></span></h3>
+        <p>在 App Store 搜索 <strong>TestFlight</strong> 下载安装。它是苹果官方的测试工具，蓝色纸飞机图标。</p>
+      </div>
+
+      <div class="step-connector">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+      </div>
+
+      <div class="step active">
+        <div class="step-badge">
+          <span class="num">2</span>
+          <span class="pulse"></span>你在这一步
+        </div>
+        <h3>点击下方按钮加入内测</h3>
+        <p>用<strong>本设备</strong>点击下方按钮 → 网页弹出 <strong>「在 TestFlight 中查看」</strong> → 点它跳转 → 点 <strong>接受</strong> → 点 <strong>安装</strong>。</p>
+      </div>
+
+      <div class="step-connector">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+      </div>
+
+      <div class="step">
+        <div class="step-badge">
+          <span class="num">3</span>
+          完成
+        </div>
+        <h3>打开 XBONE</h3>
+        <p>回到主屏幕，找到 XBONE（图标旁带橙色圆点），打开即可使用。</p>
+      </div>
+
+    </div>
+
+    <div class="cta-wrap">
+      <a class="cta" href="#">加入 XBONE 内测</a>
+      <div class="copy-row">
+        <code id="link">（在此填写你的 TestFlight 邀请链接）</code>
+        <button class="copy-btn" onclick="copyLink()">复制链接</button>
+      </div>
+    </div>
+
+    <div class="faq">
+      <h2>常见问题</h2>
+
+      <div class="faq-item">
+        <div class="faq-q">苹果页面让我输入「激活码/兑换码」？</div>
+        <div class="faq-a">不需要输入任何码。你看到的激活码入口是给 Apple TV 等设备用的。iPhone / iPad / Mac 用户直接<strong>点「在 TestFlight 中查看」</strong>按钮即可。</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">点了按钮没反应？</div>
+        <div class="faq-a">请用 <strong>Safari</strong> 打开本页面。微信/QQ 等应用内浏览器可能无法唤起 TestFlight。点右上角 <strong>「...」→ 在 Safari 中打开」</strong>。</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">跳转到 TestFlight 后看不到 XBONE？</div>
+        <div class="faq-a">退出 TestFlight 后再次点击上方按钮重试。确保 iOS 系统 ≥ 16。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">XBONE · TestFlight 内测邀请</div>
+
+  <script>
+    function copyLink() {
+      const link = document.getElementById('link').textContent;
+      const btn = document.querySelector('.copy-btn');
+      navigator.clipboard.writeText(link).then(() => {
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = '复制链接', 1500);
+      }).catch(() => {
+        const t = document.createElement('textarea');
+        t.value = link;
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand('copy');
+        document.body.removeChild(t);
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = '复制链接', 1500);
+      });
+    }
+  </script>
+</body>
+</html>

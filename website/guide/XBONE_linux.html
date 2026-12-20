@@ -1,0 +1,1103 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>XBONE 路由插件安装指南</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: #000;
+      color: #f5f5f7;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: calc(env(safe-area-inset-top, 20px) + 40px) 24px 40px;
+      background: linear-gradient(180deg, #1a1a2e 0%, #0a0a12 100%);
+      overflow: hidden;
+      transition: padding 0.3s ease, background 0.3s ease;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(88,130,255,0.15) 0%, transparent 70%);
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .logo {
+      width: 80px;
+      height: 80px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 8px 32px rgba(102,126,234,0.3);
+      flex-shrink: 0;
+      transition: width 0.3s ease, height 0.3s ease, border-radius 0.3s ease, font-size 0.3s ease, margin 0.3s ease;
+    }
+    .hero h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+      transition: font-size 0.3s ease, margin 0.3s ease;
+    }
+    .hero p {
+      color: #86868b;
+      font-size: 1.05rem;
+      max-width: 360px;
+      margin: 0 auto;
+      transition: opacity 0.2s ease, max-height 0.3s ease;
+      overflow: hidden;
+      max-height: 80px;
+    }
+    .hero-text { width: 100%; }
+
+    .hero.shrunk {
+      flex-direction: row;
+      justify-content: center;
+      padding: 10px 20px;
+      gap: 14px;
+      background: rgba(10, 10, 18, 0.9);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .hero.shrunk::before { opacity: 0; }
+
+    .sidebar-nav {
+      position: fixed;
+      left: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 50;
+      background: rgba(28, 28, 30, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid #2c2c2e;
+      border-radius: 14px;
+      padding: 12px 0;
+      min-width: 120px;
+    }
+    .sidebar-toggle { display: none; }
+    .sidebar-links { display: contents; }
+
+    .sidebar-nav a {
+      display: block;
+      color: #86868b;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .sidebar-nav a:hover,
+    .sidebar-nav a.active {
+      color: #f5f5f7;
+      background: rgba(255,255,255,0.06);
+    }
+    .sidebar-nav a.nav-sub {
+      position: relative;
+      padding: 6px 14px 6px 28px;
+      color: #626267;
+      font-size: 0.74rem;
+      line-height: 1.35;
+    }
+    .sidebar-nav a.nav-sub::before {
+      content: '';
+      position: absolute;
+      left: 17px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: #34343a;
+    }
+    .sidebar-nav a.nav-sub:hover::before,
+    .sidebar-nav a.nav-sub.active::before {
+      background: #667eea;
+    }
+
+    @media (max-width: 720px) {
+      .sidebar-nav {
+        top: 88px;
+        transform: none;
+        background: transparent;
+        border: none;
+        padding: 0;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        min-width: unset;
+      }
+      .sidebar-toggle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        background: rgba(28,28,30,0.92);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid #3a3a3c;
+        border-radius: 20px;
+        cursor: pointer;
+        color: #e5e5e7;
+        font-size: 0.82rem;
+        font-weight: 600;
+        transition: background 0.2s, border-color 0.2s;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+      }
+      .sidebar-toggle::before {
+        content: '';
+        display: block;
+        width: 14px;
+        height: 10px;
+        background: linear-gradient(
+          to bottom,
+          #e5e5e7 0%, #e5e5e7 20%,
+          transparent 20%, transparent 40%,
+          #e5e5e7 40%, #e5e5e7 60%,
+          transparent 60%, transparent 80%,
+          #e5e5e7 80%, #e5e5e7 100%
+        );
+        flex-shrink: 0;
+        border-radius: 1px;
+        opacity: 0.8;
+      }
+      .sidebar-nav.open .sidebar-toggle {
+        background: rgba(41,98,255,0.2);
+        border-color: rgba(102,126,234,0.5);
+        color: #a8b8ff;
+      }
+      .sidebar-nav.open .sidebar-toggle::before {
+        background: linear-gradient(
+          to bottom,
+          #a8b8ff 0%, #a8b8ff 20%,
+          transparent 20%, transparent 40%,
+          #a8b8ff 40%, #a8b8ff 60%,
+          transparent 60%, transparent 80%,
+          #a8b8ff 80%, #a8b8ff 100%
+        );
+      }
+      .sidebar-links {
+        display: none;
+        flex-direction: column;
+        margin-top: 8px;
+        background: rgba(28,28,30,0.95);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid #2c2c2e;
+        border-radius: 14px;
+        padding: 8px 0;
+        width: 220px;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      }
+      .sidebar-nav.open .sidebar-links {
+        display: flex;
+      }
+    }
+    .hero.shrunk .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      font-size: 1rem;
+      margin: 0;
+    }
+    .hero.shrunk .hero-text { flex: none; width: auto; text-align: left; }
+    .hero.shrunk h1 { font-size: 1rem; margin-bottom: 0; }
+    .hero.shrunk p { display: none; }
+
+    .main {
+      width: 70%;
+      margin: 0 auto;
+      padding: 0 40px 60px;
+    }
+
+    @media (max-width: 720px) {
+      .main {
+        width: 100%;
+        padding: 0 20px 60px;
+      }
+    }
+
+    .flow {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin-top: 32px;
+    }
+
+    .step {
+      position: relative;
+      padding: 24px;
+      border-radius: 16px;
+      background: #1c1c1e;
+      border: 1px solid #2c2c2e;
+      transition: all 0.2s;
+    }
+    .step + .step { margin-top: 16px; }
+
+    .step-connector {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0;
+    }
+    .step-connector svg { color: #48484a; }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #86868b;
+      margin-bottom: 10px;
+    }
+    .step-badge .num, .step-sub .num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2c2c2e;
+      color: #a1a1a6;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    #section1, #section2, #section3, #section4, #section5,
+    #platform-openwrt, #platform-merlin {
+      scroll-margin-top: 100px;
+    }
+
+    .step h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .step-divider {
+      border: none;
+      border-top: 1px solid #2c2c2e;
+      margin: 16px 0;
+    }
+
+    .step-sub {
+      font-size: 0.78rem;
+      color: #48484a;
+      margin-bottom: 8px;
+    }
+    .step-sub .num {
+      background: #2962ff;
+      color: #fff;
+    }
+    #section3 .step-sub .num {
+      background: linear-gradient(135deg, #bf5af2, #9b40d4);
+    }
+    #section3 {
+      border-color: rgba(191,90,242,0.4);
+      background: linear-gradient(135deg, #2a1a3a 0%, #1c1c1e 100%);
+      box-shadow: 0 0 40px rgba(191,90,242,0.08);
+    }
+    #section3 h3 { color: #bf5af2; }
+
+    #section5 {
+      border-color: rgba(255,159,10,0.4);
+      background: linear-gradient(135deg, #2a1e0a 0%, #1c1c1e 100%);
+      box-shadow: 0 0 40px rgba(255,159,10,0.08);
+    }
+    #section5 h3 { color: #ff9f0a; }
+    #section5 .step-sub .num { background: linear-gradient(135deg, #ff9f0a, #e07b00); }
+    .step p {
+      color: #a1a1a6;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .step-lead {
+      margin: 8px 0 18px;
+      color: #c7c7cc;
+    }
+
+    .platform-section {
+      padding-top: 18px;
+      margin-top: 18px;
+      border-top: 1px solid #2c2c2e;
+    }
+    .platform-section:first-of-type {
+      padding-top: 0;
+      margin-top: 0;
+      border-top: none;
+    }
+    .platform-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .platform-head h4 {
+      color: #f5f5f7;
+      font-size: 0.98rem;
+      font-weight: 650;
+    }
+    .platform-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 72px;
+      min-height: 28px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #d8f5ee;
+      background: rgba(0, 168, 132, 0.16);
+      border: 1px solid rgba(0, 168, 132, 0.4);
+    }
+    .platform-tag.merlin {
+      color: #ffe2bb;
+      background: rgba(255, 159, 10, 0.15);
+      border-color: rgba(255, 159, 10, 0.38);
+    }
+
+    .install-list {
+      display: grid;
+      gap: 12px;
+      list-style: none;
+      counter-reset: install-step;
+    }
+    .install-list li {
+      position: relative;
+      padding-left: 38px;
+      color: #a1a1a6;
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    .install-list li::before {
+      counter-increment: install-step;
+      content: counter(install-step);
+      position: absolute;
+      left: 0;
+      top: 1px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      background: #2962ff;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .install-list strong { color: #e5e5e7; }
+
+    .install-version {
+      margin-top: 10px;
+      padding-left: 14px;
+    }
+    .install-version > strong {
+      display: block;
+      margin-bottom: 3px;
+    }
+    .install-version-content {
+      padding-left: 14px;
+    }
+    .ssh-method {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border: 1px solid #34343a;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.025);
+    }
+    .ssh-method-title {
+      display: block;
+      margin-bottom: 8px;
+      color: #e5e5e7;
+      font-size: 0.88rem;
+    }
+    .ssh-method-step {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      gap: 7px;
+      margin-top: 6px;
+      color: #a1a1a6;
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+    .ssh-method-step:first-of-type { margin-top: 0; }
+    .ssh-method-step .num {
+      color: #a8b8ff;
+      font-weight: 700;
+    }
+    .ssh-method-step code {
+      color: #c5ceff;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      overflow-wrap: anywhere;
+    }
+    .code-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 100%;
+      margin-top: 12px;
+      padding: 14px 16px;
+      border: 1px solid #34343a;
+      border-radius: 10px;
+      background: #101012;
+    }
+    .code-block pre {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .code-block code {
+      color: #d8dee9;
+      font: 0.82rem/1.65 "SF Mono", Menlo, Consolas, monospace;
+      white-space: pre;
+      tab-size: 2;
+    }
+    .code-copy-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border: 1px solid #3a3a3c;
+      border-radius: 8px;
+      background: #1c1c1e;
+      color: #a8b8ff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .code-copy-btn:hover {
+      background: #2c2c2e;
+      border-color: #667eea;
+      color: #fff;
+    }
+    .code-copy-btn:active { transform: scale(0.96); }
+    .code-copy-btn.copied {
+      border-color: rgba(48, 209, 88, 0.55);
+      color: #30d158;
+    }
+
+    .path-table {
+      display: grid;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .path-row {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 0;
+      border-top: 1px solid #2c2c2e;
+    }
+    .path-row:first-child { border-top: none; }
+    .path-row span {
+      color: #f5f5f7;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .path-row p { margin: 0; }
+
+    .note-line {
+      margin-top: 12px;
+      padding-left: 12px;
+      border-left: 3px solid rgba(255, 159, 10, 0.65);
+      color: #c7c7cc;
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+
+    .dl-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .package-download-group {
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid rgba(102,126,234,0.25);
+      border-radius: 12px;
+      background: rgba(41,98,255,0.05);
+    }
+    .package-download-group.apk {
+      border-color: rgba(191,90,242,0.28);
+      background: rgba(191,90,242,0.05);
+    }
+    .package-download-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .package-download-head strong {
+      color: #e5e5e7;
+      font-size: 0.88rem;
+    }
+    .package-format {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #a8b8ff;
+      background: rgba(41,98,255,0.14);
+      border: 1px solid rgba(102,126,234,0.35);
+      font-size: 0.7rem;
+      font-weight: 800;
+    }
+    .package-format.apk {
+      color: #dda8ff;
+      background: rgba(191,90,242,0.12);
+      border-color: rgba(191,90,242,0.35);
+    }
+    .package-download-note {
+      margin-top: 5px;
+      color: #86868b;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background: linear-gradient(135deg, rgba(41,98,255,0.15), rgba(102,126,234,0.1));
+      border: 1px solid rgba(102,126,234,0.35);
+      border-radius: 10px;
+      color: #a8b8ff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: "SF Mono", Menlo, monospace;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+    .dl-btn:hover {
+      background: linear-gradient(135deg, rgba(41,98,255,0.3), rgba(102,126,234,0.2));
+      border-color: #667eea;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(102,126,234,0.25);
+    }
+    .dl-btn[href=""] {
+      opacity: 0.48;
+      cursor: not-allowed;
+      pointer-events: none;
+      background: linear-gradient(135deg, rgba(41,98,255,0.15), rgba(102,126,234,0.1));
+      border-color: rgba(102,126,234,0.35);
+      color: #a8b8ff;
+      box-shadow: none;
+    }
+    .dl-btn svg { flex-shrink: 0; }
+    .step.done {
+      border-color: #2a3a2a;
+      background: linear-gradient(135deg, #1a2a1a 0%, #1c1c1e 100%);
+    }
+    .step.done .num { background: #0a3a0a; color: #30d158; }
+    .step.done h3 { color: #30d158; }
+    .step.done .check { color: #30d158; margin-left: 6px; }
+
+    .step.active {
+      border-color: rgba(88,130,255,0.4);
+      background: linear-gradient(135deg, #1a1a3a 0%, #1c1c1e 100%);
+      box-shadow: 0 0 40px rgba(88,130,255,0.08);
+    }
+    .step.active .num { background: #2962ff; color: #fff; }
+    .step.active h3 { color: #667eea; }
+    .pulse {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2962ff;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+      vertical-align: middle;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(41,98,255,0.5); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 8px rgba(41,98,255,0); }
+    }
+
+    .cta-wrap { margin-top: 28px; }
+    .cta {
+      display: block;
+      text-align: center;
+      padding: 16px;
+      background: linear-gradient(135deg, #2962ff 0%, #667eea 100%);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 24px rgba(41,98,255,0.25);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .cta:active { transform: scale(0.98); }
+
+    .copy-row {
+      display: flex;
+      align-items: center;
+      margin-top: 12px;
+      background: #1c1c1e;
+      border: 1px solid #2c2c2e;
+      border-radius: 10px;
+      padding: 10px 14px;
+      gap: 10px;
+    }
+    .copy-row code {
+      flex: 1;
+      font-size: 0.78rem;
+      color: #86868b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: "SF Mono", Menlo, monospace;
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid #3a3a3c;
+      border-radius: 8px;
+      color: #667eea;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .copy-btn:active { background: #2c2c2e; }
+
+    .faq {
+      margin-top: 32px;
+      padding-top: 32px;
+      border-top: 1px solid #1c1c1e;
+    }
+    .faq h2 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #48484a;
+      margin-bottom: 16px;
+    }
+    .faq-item {
+      padding: 16px 0;
+      border-bottom: 1px solid #1c1c1e;
+    }
+    .faq-item:last-child { border-bottom: none; }
+    .faq-q {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e5e5e7;
+      margin-bottom: 6px;
+    }
+    .faq-a {
+      font-size: 0.88rem;
+      color: #86868b;
+      line-height: 1.55;
+    }
+    .faq-a strong { color: #a1a1a6; }
+
+    .foot {
+      text-align: center;
+      padding: 20px 20px calc(env(safe-area-inset-bottom, 8px) + 20px);
+      font-size: 0.75rem;
+      color: #48484a;
+    }
+
+    .cta:hover { transform: translateY(-1px); box-shadow: 0 6px 32px rgba(41,98,255,0.35); }
+    .copy-btn:hover { background: #2c2c2e; }
+
+    @media (max-width: 390px) {
+      .hero h1 { font-size: 1.7rem; }
+      .step { padding: 20px 18px; }
+      .step h3 { font-size: 1rem; }
+      .platform-head {
+        align-items: flex-start;
+        flex-direction: column-reverse;
+      }
+      .path-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <div class="logo">N</div>
+    <div class="hero-text">
+      <h1>XBONE 路由插件</h1>
+      <p>适用于 OpenWrt / iStoreOS 与梅林固件的安装配置指南</p>
+    </div>
+  </div>
+
+  <aside class="sidebar-nav">
+    <div class="sidebar-toggle">目录</div>
+    <div class="sidebar-links">
+      <a href="#section1">下载与安装</a>
+      <a class="nav-sub" href="#platform-openwrt">OpenWrt / ImmortalWrt / iStoreOS</a>
+      <a class="nav-sub" href="#platform-merlin">华硕 / 梅林固件</a>
+      <a href="#section2">插件配置</a>
+      <a href="#section3">XBONE 使用</a>
+      <a href="#section5">补充</a>
+      <a href="#section4">常见问题</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="flow">
+
+      <div id="section1" class="step done">
+        <h3>下载与安装<span class="check"></span></h3>
+        <p class="step-lead">先确认路由器固件类型，再下载对应插件包。OpenWrt 24.10 及之前使用 <strong>.ipk</strong>，OpenWrt 25.12 及之后使用 <strong>.apk</strong>，梅林固件使用软件中心离线安装包。</p>
+
+        <div id="platform-openwrt" class="platform-section">
+          <div class="platform-head">
+            <h4>OpenWrt / ImmortalWrt / iStoreOS</h4>
+            <span class="platform-tag">OpenWrt</span>
+          </div>
+          <ol class="install-list">
+            <li><strong>查看设备架构及版本：</strong>进入路由器后台，点击 <strong>状态</strong> ➜ <strong>概览</strong>，查看「架构」一栏，重点确认 <strong>x86_64</strong>、<strong>arm64</strong>、<strong>armv7</strong>、<strong>mips</strong> 或 <strong>mipsle</strong>；同时查看「固件版本」一栏，确认当前使用的是 <strong>OpenWrt 24.10 及之前</strong>还是 <strong>OpenWrt 25.12 及之后</strong>，以便选择对应的软件包格式和安装方式。</li>
+            <li>
+              <strong>选择对应架构下载：</strong>确认固件版本和设备架构后，从对应分组下载 XBONE 插件包。
+
+              <div class="package-download-group">
+                <div class="package-download-head">
+                  <strong>OpenWrt 24.10 及之前</strong>
+                  <span class="package-format">IPK</span>
+                </div>
+                <div class="package-download-note">选择与设备架构一致的 .ipk 安装包。</div>
+                <div class="dl-grid">
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    x86_64
+                  </a>
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    armv8
+                  </a>
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    armv7
+                  </a>
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    mipsle
+                  </a>
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    mips
+                  </a>
+                </div>
+              </div>
+
+              <div class="package-download-group apk">
+                <div class="package-download-head">
+                  <strong>OpenWrt 25.12 及之后</strong>
+                  <span class="package-format apk">APK</span>
+                </div>
+                <div class="package-download-note">请选择与设备架构一致的 .apk 安装包。</div>
+                <div class="dl-grid">
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    x86_64
+                  </a>
+                  <a class="dl-btn" href="#">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    armv8
+                  </a>
+                </div>
+              </div>
+            </li>
+            <li>
+              <strong>上传并安装：</strong>
+              <div class="install-version">
+                <strong>OpenWrt 24 及之前的固件安装</strong>
+                <div class="install-version-content">
+                  点击 <strong>系统</strong> ➜ <strong>软件包</strong>，进入页面后选择「上传软件包」，上传下载好的 <strong>.ipk</strong> 文件并点击安装。
+                </div>
+              </div>
+              <div class="install-version">
+                <strong>OpenWrt 25 及之后的固件安装</strong>
+                <div class="install-version-content">
+                  先在路由器后台确认 SSH 服务已经开启，再根据电脑系统选择以下操作方式：
+
+                  <div class="ssh-method">
+                    <strong class="ssh-method-title">Windows · MobaXterm（推荐）</strong>
+                    <div class="ssh-method-step"><span class="num">1.</span><span>打开 MobaXterm，新建 SSH 会话，在 Remote host 中填写路由器管理地址，用户名填写 <strong>root</strong>。</span></div>
+                    <div class="ssh-method-step"><span class="num">2.</span><span>连接路由器并输入管理密码，登录成功后打开左侧的 SFTP 文件面板。</span></div>
+                    <div class="ssh-method-step"><span class="num">3.</span><span>无需切换目录，直接将与设备架构对应的 <strong>.apk</strong> 安装包拖入左侧 SFTP 面板当前显示的默认 <strong>/root</strong> 目录。</span></div>
+                  </div>
+
+                  <div class="ssh-method">
+                    <strong class="ssh-method-title">macOS · 系统终端</strong>
+                    <div class="ssh-method-step"><span class="num">1.</span><span>打开 macOS 自带的“终端”。</span></div>
+                    <div class="ssh-method-step"><span class="num">2.</span><span>使用 <code>scp /本地路径/XBONE_*.apk root@192.168.1.1:/root/</code>（请将 <strong>/本地路径/XBONE_*.apk</strong> 替换为 Mac 中安装包的实际完整路径，并将 <strong>192.168.1.1</strong> 替换为实际的路由器管理地址）将安装包上传到路由器的默认 /root 目录。</span></div>
+                    <div class="ssh-method-step"><span class="num">3.</span><span>执行 <code>ssh root@192.168.1.1</code>（请将 <strong>192.168.1.1</strong> 替换为实际的路由器管理地址）连接路由器并输入管理密码。</span></div>
+                  </div>
+
+                  SSH 登录成功后，执行以下安装命令：
+                  <div class="note-line">执行前，请将命令中的 <strong>XBONE_*.apk</strong> 替换为实际上传到 /root 目录的完整安装包文件名，并保留 <strong>.apk</strong> 后缀。</div>
+                  <div class="code-block">
+                    <pre><code>apk add --allow-untrusted /root/XBONE_*.apk</code></pre>
+                    <button type="button" class="code-copy-btn" aria-label="复制 apk 安装命令">复制</button>
+                  </div>
+
+                  <div class="note-line">注意：<strong>.ipk</strong> 与 <strong>.apk</strong> 是不同的软件包格式，不能通过修改文件扩展名互相转换。如果手中只有 .ipk 安装包，请勿使用 apk 强制安装，需要先获取适用于 OpenWrt 25.12 及之后版本的 XBONE .apk 安装包。</div>
+                  <div class="note-line">命令执行完成且没有安装报错后，刷新路由器后台，并确认「服务」菜单中已经出现 <strong>XBONE</strong>。</div>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div id="platform-merlin" class="platform-section">
+          <div class="platform-head">
+            <h4>华硕 / 梅林固件</h4>
+            <span class="platform-tag merlin">Merlin</span>
+          </div>
+          <ol class="install-list">
+            <li><strong>确认安装环境：</strong>进入路由器后台，确认当前固件为梅林或带「软件中心」的梅林改版固件，并确保 JFFS 分区已开启且可用。</li>
+            <li>
+              <strong>下载梅林版插件：</strong>梅林插件请使用离线安装包，不要下载 OpenWrt 的 <strong>.ipk</strong> 架构包。根据路由器 CPU 架构选择 <strong>arm32</strong> 或 <strong>arm64</strong>。
+              <div class="dl-grid">
+                <a class="dl-btn" href="#">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                  Merlin arm32
+                </a>
+                <a class="dl-btn" href="#">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                  Merlin arm64
+                </a>
+              </div>
+            </li>
+            <li><strong>离线安装：</strong>打开 <strong>软件中心</strong> ➜ <strong>离线安装</strong>，选择梅林版 XBONE 安装包并上传。安装完成后刷新路由器后台，确认左侧菜单或软件中心内出现 <strong>XBONE</strong>。</li>
+          </ol>
+          
+        </div>
+      </div>
+
+      <div class="step-connector">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+      </div>
+
+      <div id="section2" class="step active">
+        <h3>插件配置</h3>
+        <p class="step-lead">OpenWrt 与梅林的后台入口不同，但进入 XBONE 后配置流程一致：激活、登录、更新订阅，再启动代理。</p>
+
+        <div class="path-table">
+          <div class="path-row">
+            <span>OpenWrt</span>
+            <p>刷新后台后点击 <strong>服务</strong> ➜ <strong>XBONE</strong>。</p>
+          </div>
+          <div class="path-row">
+            <span>梅林</span>
+            <p>刷新后台后进入 <strong>软件中心</strong> ➜ <strong>已安装</strong> ➜ <strong>XBONE</strong>；若左侧菜单出现 XBONE，也可以直接进入。</p>
+          </div>
+        </div>
+
+        <p class="step-sub"><span class="num">1</span> 激活插件</p>
+        <p>进入 XBONE 页面后，输入获取的<strong>激活码</strong>并提交。右上角提示<strong>激活成功</strong>后，插件会进入账号登录流程。</p>
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">2</span> 登录账号</p>
+        <p>输入 XBONE <strong>账号</strong>和<strong>密码</strong>，点击登录。右上角提示<strong>登录成功</strong>后，继续获取订阅配置。</p>
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">3</span> 更新订阅</p>
+        <p>首次登录后，在「<strong>账号信息</strong>」模块旁点击<strong>更新订阅</strong>，等待处理完成。右上角提示<strong>订阅获取成功</strong>即可。</p>
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">4</span> 确认运行状态</p>
+        <p>回到「<strong>系统代理</strong>」模块，确认配置已经加载；如果梅林后台页面没有刷新出账号信息，先刷新网页，再重新进入 XBONE 插件页面。</p>
+      </div>
+
+      <div class="step-connector">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+      </div>
+
+      <div id="section3" class="step">
+        <h3>XBONE 使用</h3>
+        <p class="step-sub"><span class="num">1</span> 启动代理</p>
+        <p>找到「<strong>系统代理</strong>」模块，打开启动开关，右上角提示<strong>代理已启动</strong>后等待内核启动，直至仪表盘上的实时数据（指的是上传速度、下载速度、内存占用等）开始显示数据。（手机端若找不到向下滑动即可找到。）</p>
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">2</span> 查看仪表盘</p>
+        <p>启动代理后，仪表盘上的实时数据（上传速度、下载速度、内存占用等）开始刷新。找到「<strong>控制面板</strong>」模块，选择 <strong>metacubexd</strong> 后点击打开。</p>
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">3</span> 选择节点</p>
+        <p>打开控制面板后，<strong>电脑端</strong>导航栏显示在左侧一列，点击「<strong>代理</strong>」进入节点选择界面；<strong>手机端</strong>导航栏显示在底部，找到「<strong>代理</strong>」并点击，跳转至节点页面后选择所需节点即可。</p>
+        
+      </div>
+
+      <div class="step-connector">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+      </div>
+
+      <div id="section5" class="step">
+        <h3>补充（控制面板 metacubexd 的使用）</h3>
+
+        <p class="step-sub"><span class="num">1</span> 规则界面</p>
+        <p>在控制面板点击「<strong>规则</strong>」页面后会显示当前使用的规则列表。点击「<strong>规则提供者</strong>」可以手动更新规则内容。</p>
+
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">2</span> 连接界面</p>
+        <p>在控制面板点击「<strong>连接</strong>」界面后可以查看当前所有链路的连接信息及所使用的节点。也可在上方搜索框中输入目标网址或 IP 进行过滤筛选。</p>
+
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">3</span> 用量界面</p>
+        <p>在控制面板点击「<strong>用量</strong>」界面后可以查看内核的流量使用大小，右上角可切换统计的时间范围。</p>
+
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">4</span> 日志界面</p>
+        <p>在控制面板点击「<strong>日志</strong>」界面后可以查看内核的运行日志，确认是否有报错信息，主要用于排查问题。</p>
+
+        <hr class="step-divider">
+        <p class="step-sub"><span class="num">5</span> 设置界面</p>
+        <p>在控制面板点击「<strong>设置</strong>」界面后可以查看和修改部分配置。如不熟悉建议不要随意修改；若修改后出现报错，还原配置或重新安装插件即可恢复。</p>
+      </div>
+
+    </div>
+
+ 
+
+    <div id="section4" class="faq">
+      <h2>常见问题</h2>
+
+      <div class="faq-item">
+        <div class="faq-q">代理节点启动显示启动失败</div>
+        <div class="faq-a">OpenWrt 请检查软件包架构是否与路由器架构一致；梅林请确认安装的是梅林版离线安装包，而不是 OpenWrt 的 .ipk 文件。</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">控制面板显示为空</div>
+        <div class="faq-a">检查系统代理是否真正启动或者系统代理已经被关闭。</div>
+      </div>
+      
+      <div class="faq-item">
+        <div class="faq-q">控制面板显示需要填写地址</div>
+        <div class="faq-a">不同浏览器会出现url的拼接问题，如果出现这种情况把默认的127.0.0.1改成路由器的ip地址端口为默认的9090即可。</div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">账号信息不刷新</div>
+        <div class="faq-a">检查路由器本地网络是否正常，然后刷新网页；如果仍未刷新，退出登录后重新登录账号，并确认套餐信息可用。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">XBONE · OpenWrt / Merlin 路由插件</div>
+
+  <script>
+    const hero = document.querySelector('.hero');
+
+    const spacer = document.createElement('div');
+    hero.parentNode.insertBefore(spacer, hero);
+    spacer.style.height = hero.offsetHeight + 'px';
+
+    window.addEventListener('scroll', () => {
+      hero.classList.toggle('shrunk', window.scrollY > 50);
+    }, { passive: true });
+
+    // 手机侧边栏展开/收起
+    const sidebarNav = document.querySelector('.sidebar-nav');
+    const sidebarToggle = document.querySelector('.sidebar-toggle');
+    sidebarToggle.addEventListener('click', () => {
+      sidebarNav.classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!sidebarNav.contains(e.target)) sidebarNav.classList.remove('open');
+    });
+
+    // 高亮当前滚动到的章节
+    const navLinks = document.querySelectorAll('.sidebar-nav a');
+    const sections = Array.from(navLinks)
+      .map(a => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+
+    if (sections.length) {
+      const highlight = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            navLinks.forEach(a => a.classList.remove('active'));
+            const link = document.querySelector(`.sidebar-nav a[href="#${entry.target.id}"]`);
+            if (link) link.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-20% 0px -70% 0px' });
+      sections.forEach(s => highlight.observe(s));
+    }
+
+    function copyLink() {
+      const link = document.getElementById('link').textContent;
+      const btn = document.querySelector('.copy-btn');
+      navigator.clipboard.writeText(link).then(() => {
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = '复制链接', 1500);
+      }).catch(() => {
+        const t = document.createElement('textarea');
+        t.value = link;
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand('copy');
+        document.body.removeChild(t);
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = '复制链接', 1500);
+      });
+    }
+
+    // 复制代码块内容
+    document.querySelectorAll('.code-copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const code = btn.closest('.code-block').querySelector('code').textContent;
+
+        try {
+          await navigator.clipboard.writeText(code);
+        } catch (error) {
+          const textarea = document.createElement('textarea');
+          textarea.value = code;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          textarea.remove();
+        }
+
+        btn.textContent = '已复制';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = '复制';
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    });
+  </script>
+</body>
+</html>

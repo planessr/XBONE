@@ -34,6 +34,7 @@ class Plugin extends AbstractPlugin
         Route::post('/APP/mirror', [UpdateController::class, 'adminMirror']);
         Route::get('/APP/mirror/list', [UpdateController::class, 'mirrorList']);
         Route::post('/APP/mirror/delete', [UpdateController::class, 'mirrorDelete']);
+        Route::get('/APP/site', [UpdateController::class, 'site']);
         Route::get('/APP/manifest', [UpdateController::class, 'manifest']);
         Route::get('/APP/history', [UpdateController::class, 'history']);
         Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
@@ -53,6 +54,7 @@ class Plugin extends AbstractPlugin
         Route::post('/app/mirror', [UpdateController::class, 'adminMirror']);
         Route::get('/app/mirror/list', [UpdateController::class, 'mirrorList']);
         Route::post('/app/mirror/delete', [UpdateController::class, 'mirrorDelete']);
+        Route::get('/app/site', [UpdateController::class, 'site']);
         Route::get('/app/manifest', [UpdateController::class, 'manifest']);
         Route::get('/app/history', [UpdateController::class, 'history']);
         Route::get('/app/download/{name}', [UpdateController::class, 'download']);
@@ -67,6 +69,7 @@ class Plugin extends AbstractPlugin
             Route::get('/ping', [PingController::class, 'index']);
             Route::get('/ver', [UpdateController::class, 'ver']);
             Route::get('/progress', [UpdateController::class, 'progress']);
+            Route::get('/site', [UpdateController::class, 'site']);
             Route::get('/manifest', [UpdateController::class, 'manifest']);
             Route::get('/history', [UpdateController::class, 'history']);
             Route::get('/download/{name}', [UpdateController::class, 'download']);
