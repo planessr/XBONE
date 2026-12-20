@@ -12,12 +12,11 @@ import 'package:flutter_xboard_sdk/flutter_xboard_sdk.dart'
 import 'package:fl_clash/xboard/core/core.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/payment/providers/xboard_payment_provider.dart';
+import 'package:fl_clash/xboard/ui/xb_theme.dart';
+import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import '../widgets/payment_waiting_overlay.dart';
 import '../widgets/payment_method_selector_dialog.dart';
-import '../widgets/plan_header_card.dart';
-import '../widgets/period_selector.dart';
-import '../widgets/coupon_input_section.dart';
-import '../widgets/price_summary_card.dart';
+import '../widgets/plan_description_widget.dart';
 import '../models/payment_step.dart';
 import '../utils/price_calculator.dart';
 
@@ -554,142 +553,759 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
 
   // ========== UI 构建 ==========
 
+  /// 周期 → 月数（一次性为 0，不折算月价）
+  static const Map<String, int> _periodMonths = {
+    'month_price': 1,
+    'quarter_price': 3,
+    'half_year_price': 6,
+    'year_price': 12,
+    'two_year_price': 24,
+    'three_year_price': 36,
+    'onetime_price': 0,
+  };
+
+  /// 周期 → 大价格后面的后缀
+  static const Map<String, String> _periodSuffix = {
+    'month_price': '/月付',
+    'quarter_price': '/季付',
+    'half_year_price': '/半年付',
+    'year_price': '/年付',
+    'two_year_price': '/两年付',
+    'three_year_price': '/三年付',
+    'onetime_price': '',
+  };
+
+  static const Color _priceOrange = Color(0xFFFFB020);
+  static const Color _warnOrange = Color(0xFFF5A524);
+
+  String _money(double v) => '\u00a5${v.toStringAsFixed(2)}';
+  String _plain(double v) => v.toStringAsFixed(2);
+
+  int get _months => _periodMonths[_selectedPeriod] ?? 0;
+
+  /// 相对月付的折扣百分比（向上取整，1.96% → 2%）
+  int? _savePercent(Map<String, dynamic> period) {
+    final monthly = widget.plan.monthlyPrice;
+    final months = _periodMonths[period['period']] ?? 0;
+    final price = (period['price'] as num?)?.toDouble() ?? 0;
+    if (monthly == null || monthly <= 0 || months <= 1 || price <= 0) {
+      return null;
+    }
+    final full = monthly * months;
+    if (price >= full) return null;
+    final pct = ((1 - price / full) * 100).ceil();
+    return pct <= 0 ? null : pct;
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: XbColors.textSub,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+
+  /// 顶部套餐卡：名称 / 当前套餐 / 大价格 / 三个配额指标
+  Widget _heroCard(bool isCurrent) {
+    final plan = widget.plan;
+    final price = _getCurrentPrice();
+    final suffix = _periodSuffix[_selectedPeriod] ?? '';
+    final speed = (plan.speedLimit ?? 0) > 0
+        ? '${plan.speedLimit} Mbps'
+        : context.xb('不限', 'Unlimited');
+    final devices = (plan.deviceLimit ?? 0) > 0
+        ? '${plan.deviceLimit}'
+        : context.xb('不限', 'Unlimited');
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        gradient: XbColors.cardGradient,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        boxShadow: [
+          BoxShadow(
+            color: XbColors.brand.withValues(alpha: 0.28),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  plan.name,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: XbColors.onCard,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              if (isCurrent)
+                Container(
+                  margin: const EdgeInsets.only(left: 10, top: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: XbColors.teal.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                        color: XbColors.teal.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    context.xb('当前套餐', 'Current'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: XbColors.teal,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '\u00a5',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: XbColors.onCard,
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                _plain(price),
+                style: TextStyle(
+                  fontSize: 42,
+                  height: 1.0,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                  color: XbColors.onCard,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                suffix,
+                style: TextStyle(fontSize: 12.5, color: XbColors.onCardSub),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.xb('按周期计费，到期续费即可', 'Billed per cycle, renew anytime'),
+            style: TextStyle(fontSize: 11.5, color: XbColors.onCardSub),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            height: 1,
+            color: Colors.white.withValues(alpha: 0.08),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _metric(
+                  Icons.data_usage_rounded,
+                  plan.formattedTraffic,
+                  context.xb('每月流量', 'Traffic / mo'),
+                  const Color(0xFF8C93FF),
+                  const Color(0xFF5B4BD6),
+                ),
+              ),
+              Expanded(
+                child: _metric(
+                  Icons.speed_rounded,
+                  speed,
+                  context.xb('带宽', 'Speed'),
+                  const Color(0xFF59C3FF),
+                  const Color(0xFF3B6BE8),
+                ),
+              ),
+              Expanded(
+                child: _metric(
+                  Icons.devices_rounded,
+                  devices,
+                  context.xb('设备', 'Devices'),
+                  const Color(0xFF8B7BFF),
+                  const Color(0xFF5B4BD6),
+                ),
+              ),
+            ],
+          ),
+          if ((plan.resetPrice ?? 0) > 0) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.restart_alt_rounded,
+                    size: 15, color: XbColors.onCardSub),
+                const SizedBox(width: 6),
+                Text(
+                  context.xb('流量用完后可购买重置包', 'Top up traffic anytime'),
+                  style: TextStyle(fontSize: 11.5, color: XbColors.onCardSub),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _metric(
+    IconData icon,
+    String value,
+    String label,
+    Color a,
+    Color b,
+  ) {
+    return Column(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: XbDeco.icon(a, b, radius: 14),
+          child: Icon(icon, size: 21, color: Colors.white),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: XbColors.onCard,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, color: XbColors.onCardSub),
+        ),
+      ],
+    );
+  }
+
+  /// 选择周期：两列卡片
+  Widget _periodGrid(List<Map<String, dynamic>> periods) {
+    if (periods.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 12) / 2;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final p in periods)
+              SizedBox(width: width, child: _periodTile(p)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _periodTile(Map<String, dynamic> period) {
+    final key = period['period'] as String;
+    final selected = _selectedPeriod == key;
+    final price = (period['price'] as num).toDouble();
+    final months = _periodMonths[key] ?? 0;
+    final save = _savePercent(period);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() {
+          _selectedPeriod = key;
+          if (_couponCode != null) _recalculateDiscount();
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: selected
+              ? XbColors.brand.withValues(alpha: 0.16)
+              : XbColors.cardFill,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? XbColors.brandSoft : XbColors.outline,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    period['label'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? XbColors.text : XbColors.textSub,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                      color: XbColors.brandSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.check_rounded,
+                        size: 13, color: Colors.white),
+                  )
+                else if (save != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: _warnOrange.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      context.xb('省 $save%', 'Save $save%'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _warnOrange,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _money(price),
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: XbColors.text,
+                letterSpacing: -0.3,
+              ),
+            ),
+            if (months > 1) ...[
+              const SizedBox(height: 3),
+              Text(
+                '${_money(price / months)}${context.xb('/月', '/mo')}',
+                style: TextStyle(fontSize: 11, color: XbColors.textDim),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 重置流量：仅套餐带重置价时出现（纯展示，重置走套餐列表/客服，不伪造下单周期）
+  Widget _resetCard() {
+    final price = widget.plan.resetPrice ?? 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: XbColors.cardFill,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XbColors.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.xb('重置流量', 'Reset traffic'),
+            style: TextStyle(fontSize: 12.5, color: XbColors.textSub),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _money(price),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: XbColors.text,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            context.xb('重置本期流量', 'Reset current period usage'),
+            style: TextStyle(fontSize: 11, color: XbColors.textDim),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _couponRow() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: XbColors.fieldFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: XbColors.outline),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.local_offer_outlined, size: 18, color: XbColors.textDim),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: _couponController,
+              onChanged: (_) => _clearCoupon(),
+              style: TextStyle(fontSize: 13, color: XbColors.text),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: context.xb('输入优惠码（可选）', 'Coupon code (optional)'),
+                hintStyle: TextStyle(fontSize: 13, color: XbColors.textDim),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _isCouponValidating ? null : _validateCoupon,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(56, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: _isCouponValidating
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    context.xb('使用', 'Apply'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: XbColors.blue,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _descRow(IconData icon, String title, String value, Color tint) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 16, color: tint),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: XbColors.text,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: XbColors.textSub,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _descCard() {
+    final plan = widget.plan;
+    final speed = (plan.speedLimit ?? 0) > 0
+        ? '${plan.speedLimit} Mbps'
+        : context.xb('不限', 'Unlimited');
+    final devices = (plan.deviceLimit ?? 0) > 0
+        ? context.xb(
+            '${plan.deviceLimit} 台设备同时在线', '${plan.deviceLimit} devices')
+        : context.xb('不限设备数', 'Unlimited devices');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: XbDeco.card(radius: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _descRow(
+            Icons.bar_chart_rounded,
+            context.xb('每月流量配额', 'Monthly quota'),
+            '${plan.formattedTraffic} \u00b7 ${context.xb('按账期重置', 'resets each cycle')}',
+            const Color(0xFF8C93FF),
+          ),
+          _descRow(
+            Icons.speed_rounded,
+            context.xb('带宽', 'Bandwidth'),
+            speed,
+            const Color(0xFF59C3FF),
+          ),
+          _descRow(
+            Icons.devices_rounded,
+            context.xb('设备数量', 'Devices'),
+            devices,
+            const Color(0xFF8B7BFF),
+          ),
+          if (plan.tags.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final tag in plan.tags)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: XbColors.brand.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: XbColors.brandSoft,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          if ((plan.description ?? '').trim().isNotEmpty) ...[
+            PlanDescriptionWidget(content: plan.description!.trim()),
+            const SizedBox(height: 14),
+          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF8C471), Color(0xFFF79A6B)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              context.xb('仅限个人使用 \u00b7 不支持退款',
+                  'Personal use only \u00b7 non-refundable'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF35240A),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _payButton({double height = 50}) {
+    final paymentState = ref.watch(userUIStateProvider);
+    final busy = paymentState.isLoading;
+    return GestureDetector(
+      onTap: busy ? null : _proceedToPurchase,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          gradient: XbColors.brandGradient,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: XbColors.brand.withValues(alpha: busy ? 0.10 : 0.38),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: busy
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : Text(
+                AppLocalizations.of(context).xboardConfirmPurchase,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  letterSpacing: 0.6,
+                ),
+              ),
+      ),
+    );
+  }
+
+  /// 底部固定合计栏
+  Widget _bottomBar() {
+    final payable = _finalPrice ?? _getCurrentPrice();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      decoration: BoxDecoration(
+        color: XbColors.bgTop,
+        border: Border(top: BorderSide(color: XbColors.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.xb('合计', 'Total'),
+                  style: TextStyle(fontSize: 11.5, color: XbColors.textSub),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _money(payable),
+                  style: const TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: _priceOrange,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 18),
+            Expanded(child: _payButton()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _contentSlivers(bool isCurrent) {
+    final periods = _getAvailablePeriods(context);
+    final plan = widget.plan;
+    return [
+      _heroCard(isCurrent),
+      const SizedBox(height: 20),
+      if (periods.isNotEmpty) ...[
+        _sectionTitle(context.xb('选择周期', 'Billing cycle')),
+        _periodGrid(periods),
+        const SizedBox(height: 20),
+      ],
+      if ((plan.resetPrice ?? 0) > 0) ...[
+        _resetCard(),
+        const SizedBox(height: 20),
+      ],
+      _sectionTitle(context.xb('优惠券', 'Coupon')),
+      _couponRow(),
+      if (_couponErrorMessage != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _couponErrorMessage!,
+          style: TextStyle(fontSize: 11.5, color: XbColors.danger),
+        ),
+      ],
+      if ((_discountAmount ?? 0) > 0) ...[
+        const SizedBox(height: 8),
+        Text(
+          context.xb(
+            '已优惠 ${_money(_discountAmount!)}',
+            'Discount ${_money(_discountAmount!)}',
+          ),
+          style: TextStyle(fontSize: 11.5, color: XbColors.ok),
+        ),
+      ],
+      const SizedBox(height: 20),
+      _sectionTitle(context.xb('套餐说明', 'Plan details')),
+      _descCard(),
+      const SizedBox(height: 16),
+      if (widget.embedded) _payButton(height: 54),
+      const SizedBox(height: 8),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final periods = _getAvailablePeriods(context);
-    final currentPrice = _getCurrentPrice();
-    // 用于判断平台类型
-    final isPlatformDesktop = (Platform.isLinux ||
-            Platform.isWindows ||
-            Platform.isMacOS) &&
-        MediaQuery.sizeOf(context).width >= 720;
+    ref.watch(xbThemeTickProvider);
+    final user = ref.watch(xboardUserProvider).userInfo;
+    final isCurrent = user?.planId != null && user!.planId == widget.plan.id;
 
     final content = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 700,
-        ),
+        constraints: const BoxConstraints(maxWidth: 700),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 16 : 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 套餐信息卡片
-              PlanHeaderCard(plan: widget.plan),
-              const SizedBox(height: 20),
-
-              // 周期选择器
-              PeriodSelector(
-                periods: periods,
-                selectedPeriod: _selectedPeriod,
-                onPeriodSelected: (period) {
-                  setState(() {
-                    _selectedPeriod = period;
-                    if (_couponCode != null) {
-                      _recalculateDiscount();
-                    }
-                  });
-                },
-                couponType: _couponType,
-                couponValue: _couponValue,
-              ),
-              const SizedBox(height: 20),
-
-              // 优惠券输入
-              CouponInputSection(
-                controller: _couponController,
-                isValidating: _isCouponValidating,
-                isValid: _isCouponValid,
-                errorMessage: _couponErrorMessage,
-                discountAmount: _discountAmount,
-                onValidate: _validateCoupon,
-                onChanged: _clearCoupon,
-              ),
-              const SizedBox(height: 20),
-
-              // 价格汇总
-              if (_selectedPeriod != null)
-                PriceSummaryCard(
-                  originalPrice: currentPrice,
-                  finalPrice: _finalPrice,
-                  discountAmount: _discountAmount,
-                  userBalance: _userBalance,
-                ),
-              const SizedBox(height: 20),
-
-              // 确认购买按钮
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: Consumer(
-                  builder: (context, ref, child) {
-                    final paymentState = ref.watch(userUIStateProvider);
-                    return ElevatedButton(
-                      onPressed:
-                          paymentState.isLoading ? null : _proceedToPurchase,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue.shade600,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: paymentState.isLoading
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  AppLocalizations.of(context).xboardProcessing,
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                              ],
-                            )
-                          : Text(
-                              AppLocalizations.of(context)
-                                  .xboardConfirmPurchase,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
+            children: _contentSlivers(isCurrent),
           ),
         ),
       ),
     );
 
-    // 桌面端嵌入模式：只返回内容（外层已有 Scaffold）
     if (widget.embedded) {
       return content;
     }
 
-    // 移动端全屏或独立页面：带 AppBar 的 Scaffold
     return Scaffold(
-      appBar: isPlatformDesktop
-          ? null
-          : AppBar(
-              title:
-                  Text(AppLocalizations.of(context).xboardPurchaseSubscription),
-            ),
+      backgroundColor: XbColors.bg,
+      appBar: AppBar(
+        backgroundColor: XbColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: Text(context.xb('套餐详情', 'Plan details'), style: XbText.title),
+      ),
       body: content,
+      bottomNavigationBar: _bottomBar(),
     );
   }
 }
