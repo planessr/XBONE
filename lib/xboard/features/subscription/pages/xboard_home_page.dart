@@ -540,6 +540,12 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
     if (_refreshing) return;
     setState(() => _refreshing = true);
     try {
+      // 先重新下载订阅文件：剩余流量的总量/已用写在订阅响应头里，
+      // 只刷新用户信息而不重下订阅，数字不会动。
+      final profile = ref.read(currentProfileProvider);
+      if (profile != null) {
+        await globalState.appController.updateProfile(profile);
+      }
       await ref.read(xboardUserProvider.notifier).refreshSubscriptionInfo();
       await globalState.appController.updateGroups();
     } catch (_) {
@@ -569,9 +575,10 @@ class _XbHomeDataLeftCardState extends ConsumerState<_XbHomeDataLeftCard> {
     final subUsed = (profileSub?.upload ?? 0) + (profileSub?.download ?? 0);
     final userUsed = (user?.uploadedBytes ?? 0) + (user?.downloadedBytes ?? 0);
     final used = subUsed > userUsed ? subUsed : userUsed;
+    // 订阅头里的 total 是字节；面板下发的 transfer_enable 是 GB，兜底时要换算
     final totalBytes = (profileSub?.total ?? 0) > 0
         ? profileSub!.total
-        : (user?.transferLimit ?? 0);
+        : (user?.transferLimit ?? 0) * 1024 * 1024 * 1024;
     final leftBytes = totalBytes > used ? totalBytes - used : 0;
     final remaining = totalBytes > 0 ? _fmt(leftBytes) : '--';
     final total = totalBytes > 0 ? _fmt(totalBytes) : '--';

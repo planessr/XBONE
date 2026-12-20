@@ -427,6 +427,11 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
     try {
       _logger.info('刷新订阅信息...');
 
+      // 必须先把缓存失效：read(...future) 命中缓存会直接返回旧值，
+      // 这正是买完套餐后「剩余流量」不变化的原因。
+      ref.invalidate(getUserInfoProvider);
+      ref.invalidate(getSubscriptionProvider);
+
       DomainUser? userInfo;
       DomainSubscription? subscriptionData;
 
@@ -489,6 +494,10 @@ class XBoardUserAuthNotifier extends Notifier<UserAuthState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       _logger.info('刷新订阅信息...');
+
+      // 同上：不失效缓存就永远拿旧数据
+      ref.invalidate(getUserInfoProvider);
+      ref.invalidate(getSubscriptionProvider);
 
       DomainUser? userInfo;
       DomainSubscription? subscriptionData;
