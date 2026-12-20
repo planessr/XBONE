@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.15';
+    public const VERSION = '1.5.16';
 
 
     /** 插件配置缓存（本请求内） */
@@ -598,6 +598,12 @@ class UpdateController extends Controller
     private function normArch(string $arch): string
     {
         $a = strtolower($arch);
+        // 文件名里可能带形态后缀（windows-amd64-setup / linux-amd64-appimage），只取架构本身
+        foreach (['-setup', '-portable', '-deb', '-rpm', '-appimage', '-dmg', '-apk', '-zip'] as $suffix) {
+            if (str_ends_with($a, $suffix)) {
+                $a = substr($a, 0, -strlen($suffix));
+            }
+        }
         $map = [
             'arm64-v8a' => 'arm64',
             'aarch64' => 'arm64',
@@ -1455,9 +1461,26 @@ class UpdateController extends Controller
             if ($hash !== $build) {
                 continue;
             }
-            $downloads[strtolower($m[2]) . '-' . $this->normArch($m[3])] =
-                url($this->basePath() . '/download/' . rawurlencode($base));
+            $key = strtolower($m[2]) . '-' . $this->normArch($m[3]);
+            $ext = strtolower($m[4]);
+            $rank = ['exe' => 0, 'apk' => 0, 'dmg' => 1, 'deb' => 1, 'appimage' => 2, 'rpm' => 3, 'zip' => 4];
+            $prev = $downloads[$key] ?? null;
+            $prevRank = 9;
+            if (is_array($prev)) {
+                $prevRank = $rank[$prev['ext']] ?? 5;
+            }
+            if (!is_array($prev) || ($rank[$ext] ?? 5) < $prevRank) {
+                $downloads[$key] = [
+                    'url' => url($this->basePath() . '/download/' . rawurlencode($base)),
+                    'ext' => $ext,
+                ];
+            }
             $size = max($size, (int) @filesize($file));
+        }
+        foreach ($downloads as $k => $v) {
+            if (is_array($v)) {
+                $downloads[$k] = $v['url'];
+            }
         }
         return [
             'build' => $build,

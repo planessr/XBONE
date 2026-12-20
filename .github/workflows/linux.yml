@@ -114,24 +114,18 @@ jobs:
           set -e
           SHORT="${GITHUB_SHA::7}"
           mkdir -p assets-out
-          find release-out -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
-            -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \
-            -o -name "*.dmg" -o -name "*.ipk" \) | while read -r f; do
-            base=$(basename "$f")
-            plat=""
-            case "$base" in
-              *windows*) plat=windows ;;
-              *linux*)   plat=linux ;;
-              *macos*)   plat=macos ;;
+          find release-out -type f \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) | while read -r f; do
+            base=$(basename "$f"); ext="${base##*.}"
+            arch=$(echo "$base" | grep -oE 'arm64|amd64|x64' | head -1)
+            [ -z "$arch" ] && arch=amd64
+            [ "$arch" = "x64" ] && arch=amd64
+            case "$ext" in
+              deb) fmt=deb ;;
+              rpm) fmt=rpm ;;
+              AppImage) fmt=appimage ;;
+              *) continue ;;
             esac
-            arch=$(echo "$base" | grep -oE 'amd64|arm64|armv7' | head -1)
-            ext="${base##*.}"
-            if [ -z "$plat" ] || [ -z "$arch" ]; then
-              new=$base
-            else
-              new="XBONE-${SHORT}-${plat}-${arch}.${ext}"
-            fi
-            cp "$f" "assets-out/$new"
+            cp "$f" "assets-out/XBONE-${SHORT}-linux-${arch}-${fmt}.${ext}"
           done
           cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
           cp release-out/install.sh assets-out/ 2>/dev/null || true

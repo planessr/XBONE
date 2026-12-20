@@ -62,15 +62,18 @@ jobs:
         shell: bash
         run: |
           set -e
+          SHORT="${GITHUB_SHA::7}"
           mkdir -p assets-out
-          find release-out -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.zip" \
-            -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \
-            -o -name "*.dmg" -o -name "*.ipk" \) | while read -r f; do
-            base=$(basename "$f"); new=${base/Flclash/XBONE}
-            case "$new" in *windows-amd64.zip) new=${new/-amd64.zip/-amd64-portable.zip} ;; esac
-            cp "$f" "assets-out/$new"
+          # 软路由面板：三个架构 × 两种形态（裸二进制 / ipk 安装包）
+          find release-out -type f \( -name "xbone-panel-linux-*" -o -name "*.ipk" \) | while read -r f; do
+            base=$(basename "$f")
+            arch=$(echo "$base" | grep -oE 'amd64|arm64|armv7' | head -1)
+            [ -z "$arch" ] && continue
+            case "$base" in
+              *.ipk) cp "$f" "assets-out/xbone-panel-router-${arch}.ipk" ;;
+              *)     cp "$f" "assets-out/xbone-panel-${SHORT}-linux-${arch}" ;;
+            esac
           done
-          cp release-out/xbone-panel-linux-* assets-out/ 2>/dev/null || true
           cp release-out/install.sh assets-out/ 2>/dev/null || true
           ls -lh assets-out/ || true
           if [ -z "$(ls -A assets-out 2>/dev/null)" ]; then echo "没有可发布产物，跳过"; exit 0; fi
