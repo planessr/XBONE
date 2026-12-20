@@ -143,12 +143,20 @@ final xboardRecommendedPlansProvider = Provider<List<DomainPlan>>((ref) {
       .toList();
 });
 
+/// 面板 `transfer_enable` 的单位是 GB（v2board / Xboard 均按 GB 存储），
+/// 领域模型统一用字节，这里换算；若后端已直接返回字节（值 ≥ 1 MiB）则原样使用。
+int _quotaToBytes(double raw) {
+  if (raw <= 0) return 0;
+  if (raw >= 1024 * 1024) return raw.round();
+  return (raw * 1024 * 1024 * 1024).round();
+}
+
 DomainPlan _mapPlan(PlanModel plan) {
   return DomainPlan(
     id: plan.id,
     name: plan.name,
     groupId: plan.groupId,
-    transferQuota: plan.transferEnable.toInt(),
+    transferQuota: _quotaToBytes(plan.transferEnable),
     description: plan.content,
     tags: plan.tags ?? [],
     speedLimit: plan.speedLimit,

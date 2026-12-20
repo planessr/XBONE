@@ -578,6 +578,17 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
   static const Color _priceOrange = Color(0xFFFFB020);
   static const Color _warnOrange = Color(0xFFF5A524);
 
+  /// 套餐流量配额（0 视为不限/按量）
+  String _quotaValue() {
+    if (widget.plan.transferQuota <= 0) return context.xb('不限', 'Unlimited');
+    return widget.plan.formattedTraffic;
+  }
+
+  /// 流量标题：一次性套餐按"一次性"计，其余按"每月"
+  String _quotaLabel() => _selectedPeriod == 'onetime_price'
+      ? context.xb('一次性流量', 'One-time')
+      : context.xb('每月流量', 'Traffic / mo');
+
   String _money(double v) => '\u00a5${v.toStringAsFixed(2)}';
   String _plain(double v) => v.toStringAsFixed(2);
 
@@ -724,8 +735,8 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
               Expanded(
                 child: _metric(
                   Icons.data_usage_rounded,
-                  plan.formattedTraffic,
-                  context.xb('每月流量', 'Traffic / mo'),
+                  _quotaValue(),
+                  _quotaLabel(),
                   const Color(0xFF8C93FF),
                   const Color(0xFF5B4BD6),
                 ),
@@ -1072,8 +1083,10 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
         children: [
           _descRow(
             Icons.bar_chart_rounded,
-            context.xb('每月流量配额', 'Monthly quota'),
-            '${plan.formattedTraffic} \u00b7 ${context.xb('按账期重置', 'resets each cycle')}',
+            _selectedPeriod == 'onetime_price'
+                ? context.xb('一次性流量配额', 'One-time quota')
+                : context.xb('每月流量配额', 'Monthly quota'),
+            '${_quotaValue()} \u00b7 ${_selectedPeriod == 'onetime_price' ? context.xb('一次性到账，用完为止', 'granted once, until used up') : context.xb('按账期重置', 'resets each cycle')}',
             const Color(0xFF8C93FF),
           ),
           _descRow(
