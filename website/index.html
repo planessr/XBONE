@@ -354,7 +354,12 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
       macos: { url: pickFile(p.macos, 'dmg', 'arm64'), urlIntel: pickFile(p.macos, 'dmg', 'amd64') },
       windows: { url: pickFile(p.windows, 'setup'), urlArm: '', urlPortable: pickFile(p.windows, 'portable') },
       'linux-desktop': { url: pickFile(p['linux-desktop'], 'deb'), urlRpm: pickFile(p['linux-desktop'], 'rpm'), urlTar: pickFile(p['linux-desktop'], 'appimage') },
-      linux: { url: pickFile(p.linux, 'ipk') }
+      linux: (function () {
+        var ipks = (p.linux || []).filter(function (f) { return f && f.url && f.kind === 'ipk'; });
+        var order = { amd64: 0, arm64: 1, armv7: 2 };
+        ipks.sort(function (a, b) { return (order[a.arch] === undefined ? 9 : order[a.arch]) - (order[b.arch] === undefined ? 9 : order[b.arch]); });
+        return { url: ipks.length ? ipks[0].url : '', ipks: ipks };
+      })()
     };
     if (d.install && d.install.router && d.install.router.one_liner) {
       INSTALL = {
@@ -505,9 +510,17 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
           card.appendChild(rn);
         }
 
-        var ipk = el('a', 'btn btn-main' + (mainUrl ? '' : ' off'), mainUrl ? '下载 OpenWrt 安装包（.ipk）' : '敬请期待');
-        if (mainUrl) { ipk.href = mainUrl; ipk.rel = 'noopener'; }
-        card.appendChild(ipk);
+        var ipkList = (l.ipks && l.ipks.length) ? l.ipks : (mainUrl ? [{ url: mainUrl, arch: '', label: '软路由安装包（.ipk）' }] : []);
+        if (!ipkList.length) {
+          card.appendChild(el('a', 'btn btn-main off', '敬请期待'));
+        } else {
+          ipkList.forEach(function (f, idx) {
+            var label = f.label ? ('下载 ' + f.label) : '下载 OpenWrt 安装包（.ipk）';
+            var a = el('a', 'btn ' + (idx === 0 ? 'btn-main' : 'btn-ghost'), label);
+            a.href = f.url; a.rel = 'noopener';
+            card.appendChild(a);
+          });
+        }
         var opkgLine = (INSTALL.opkg || '').trim();
         card.appendChild(el('p', 'hint', (opkgLine ? '或上传 ipk 后执行：' + opkgLine + '\n' : '')
           + '系统 → 软件包 → 上传安装，也可以 ssh 里 opkg install 包名'));

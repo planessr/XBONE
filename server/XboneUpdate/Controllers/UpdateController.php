@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.34';
+    public const VERSION = '1.5.35';
 
 
     /** 插件配置缓存（本请求内） */
@@ -271,7 +271,16 @@ class UpdateController extends Controller
             return ['platform' => 'linux-desktop', 'kind' => 'appimage', 'arch' => 'amd64', 'label' => 'AppImage（通用）'];
         }
         if (str_ends_with($n, '.ipk')) {
-            return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'router', 'label' => '软路由固件包'];
+            if (str_contains($n, 'amd64') || str_contains($n, 'x86_64')) {
+                return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'amd64', 'label' => 'x86_64 软路由（.ipk）'];
+            }
+            if (str_contains($n, 'arm64') || str_contains($n, 'aarch64')) {
+                return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'arm64', 'label' => 'ARM64 软路由（.ipk）'];
+            }
+            if (str_contains($n, 'armv7') || str_contains($n, 'armhf')) {
+                return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'armv7', 'label' => 'ARMv7 软路由（.ipk）'];
+            }
+            return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'amd64', 'label' => '软路由固件包（.ipk）'];
         }
         return null;
     }
@@ -1131,11 +1140,18 @@ class UpdateController extends Controller
             'macos-arm64' => 'macOS Apple 芯片 (dmg)',
             'macos-amd64' => 'macOS Intel (dmg)',
             'linux-amd64' => 'Linux amd64 (deb/AppImage)',
-            'router' => '软路由面板',
+            'router-amd64' => '软路由面板 x86_64 (ipk)',
+            'router-arm64' => '软路由面板 ARM64 (ipk)',
+            'router-armv7' => '软路由面板 ARMv7 (ipk)',
         ];
         $inputs = '';
         foreach ($platforms as $key => $label) {
-            $val = htmlspecialchars((string) ($files[$key] ?? ''), ENT_QUOTES);
+            $raw = (string) ($files[$key] ?? '');
+            // 老版本只存过一个 router 地址，顺手兼容
+            if ($raw === '' && $key === 'router-amd64') {
+                $raw = (string) ($files['router'] ?? '');
+            }
+            $val = htmlspecialchars($raw, ENT_QUOTES);
             $inputs .= '<label class="field"><span>' . $label . '</span>'
                 . '<input name="files[' . $key . ']" value="' . $val . '"'
                 . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
@@ -1599,8 +1615,8 @@ class UpdateController extends Controller
                         'name' => $name,
                         'url' => $url,
                         'size' => (int) ($asset['size'] ?? 0),
-                        // 后台表单只有一个「软路由面板」输入框，key 必须是 router
-                        'key' => 'router',
+                        // 软路由按架构各一个输入框
+                        'key' => 'router-' . strtolower($mp[2]),
                         'arch' => strtolower($mp[2]),
                     ];
                     continue;
@@ -1641,15 +1657,6 @@ class UpdateController extends Controller
                 ];
             }
 
-            // 三个架构的 ipk 共用一个输入框，x86 软路由最常见，让 amd64 最后写、覆盖其他架构
-            usort($targets, function ($a, $b) {
-                $ka = (string) ($a['key'] ?? '');
-                $kb = (string) ($b['key'] ?? '');
-                if ($ka !== 'router' || $kb !== 'router') {
-                    return 0;
-                }
-                return (($a['arch'] ?? '') === 'amd64') <=> (($b['arch'] ?? '') === 'amd64');
-            });
             // 以最近一条发布记录的地址为基础，本次能下到的再覆盖，
             // 避免某次只同步到面板包时把客户端各平台的地址整段清空
             $files = [];
