@@ -95,7 +95,7 @@ class UpdateManifest {
         0,
         UpdateEntry(
           version: currentVersion,
-          publishedAt: XbBuild.builtAt,
+          publishedAt: XbBuild.builtAt?.toLocal(),
           notes: '',
         ),
       );

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.14';
+    public const VERSION = '1.5.15';
 
 
     /** 插件配置缓存（本请求内） */
@@ -637,13 +637,18 @@ class UpdateController extends Controller
                 }
             }
             // 手工记录的下载地址必须真的有对应文件，否则就是幽灵版本（会让客户端反复提示更新）
+            // 文件名里必须带这个版本号，否则就是“换了版本号却指向旧包”的幽灵记录
             $hasFile = false;
             foreach ($files as $v) {
-                $base = basename(parse_url($v, PHP_URL_PATH) ?: '');
-                if ($base !== '' && is_file($this->mirrorDir() . '/' . $base)) {
-                    $hasFile = true;
-                    break;
+                $name = basename(parse_url($v, PHP_URL_PATH) ?: '');
+                if ($name === '' || !is_file($this->mirrorDir() . '/' . $name)) {
+                    continue;
                 }
+                if (stripos($name, $version) === false) {
+                    continue;
+                }
+                $hasFile = true;
+                break;
             }
             if (!$hasFile) {
                 continue;

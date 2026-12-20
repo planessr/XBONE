@@ -297,9 +297,15 @@ class _LatestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final busy = state.downloading || state.installing;
     final isLatest = !hasUpdate;
-    final title = isLatest
-        ? context.xb('已是最新版本', 'Up to date')
-        : context.xb('发现新版本', 'New version available');
+    final currentVersion = state.manifest?.currentVersion ?? XbBuild.hash;
+    final stale = isLatest &&
+        latest != null &&
+        latest!.version != currentVersion;
+    final title = !isLatest
+        ? context.xb('发现新版本', 'New version available')
+        : stale
+            ? context.xb('服务器最新 ${latest!.version}', 'Server latest ${latest!.version}')
+            : context.xb('已是最新版本', 'Up to date');
     final version = latest?.version ?? '';
     final notes = (latest?.notes ?? '').trim();
     final failed = state.downloadError != null;
@@ -418,7 +424,9 @@ class _LatestCard extends StatelessWidget {
                               size: 18, color: XbColors.textSub),
                           const SizedBox(width: 6),
                           Text(
-                            context.xb('已是最新版本', 'Up to date'),
+                            stale
+                                ? context.xb('该版本早于当前安装，无需升级', 'Older than installed')
+                                : context.xb('已是最新版本', 'Up to date'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
