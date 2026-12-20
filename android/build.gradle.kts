@@ -1,11 +1,12 @@
 allprojects {
     repositories {
-        // 镜像优先，CI 上偶发 Maven Central 429
+        // 官方源优先：Gradle 遇到镜像返回 5xx（阿里云偶发 502）会直接判定依赖解析失败，
+        // 不会自动换下一个仓库；官方源在 CI 上更稳，镜像只用来兜底限流。
+        google()
+        mavenCentral()
         maven("https://maven.aliyun.com/repository/google")
         maven("https://maven.aliyun.com/repository/central")
         maven("https://maven.aliyun.com/repository/public")
-        google()
-        mavenCentral()
     }
 }
 
