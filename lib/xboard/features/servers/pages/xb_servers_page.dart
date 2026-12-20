@@ -33,6 +33,13 @@ const _kBuiltinProxyTypes = {
   'Dns',
 };
 
+/// 「香港 · HK集群」这种带地区前缀的节点描述
+String _withRegionLabel(BuildContext context, String name) {
+  final region = XbRegion.of(name);
+  if (region == XbRegion.unknown) return name;
+  return '${region.labelIn(context)} · $name';
+}
+
 bool _isRealProxy(Proxy proxy) {
   if (proxy.name.isEmpty) return false;
   if (_kBuiltinProxyNames.contains(proxy.name.toUpperCase())) return false;
@@ -172,6 +179,15 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
       name = next;
     }
     return name;
+  }
+
+  /// 给「成员是组」的行生成「香港 · HK集群」这样的当前节点描述
+  String? _groupNodeText(List<Group> groups, Proxy proxy, String testUrl) {
+    final sub = groups.getGroup(proxy.name);
+    if (sub == null) return null;
+    final name = _resolvedName(groups, sub, testUrl);
+    if (name.isEmpty || name == proxy.name) return null;
+    return _withRegionLabel(context, name);
   }
 
   void _selectNode(Group group, Proxy proxy) {
@@ -352,6 +368,8 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                                 child: RepaintBoundary(
                                   child: _NodeCard(
                                     proxy: node,
+                                    groupNodeText:
+                                        _groupNodeText(groups, node, testUrl),
                                     selected: (_localSelected[group.name] ??
                                             group.now) ==
                                         node.name,
@@ -529,13 +547,28 @@ class _GroupCard extends ConsumerWidget {
       GroupType.Relay => context.xb('链式代理', 'Relay'),
       GroupType.Selector => group.name,
     };
+    // 自动类组：优先显示当前真正生效的节点，没解析出来才退回说明文案
+    final activeNodeText = delayName.isEmpty || delayName == group.name
+        ? null
+        : _withRegionLabel(context, delayName);
     final subtitle = switch (group.type) {
-      GroupType.URLTest =>
-        context.xb('自动连接延迟最低的节点', 'Connects to the fastest server'),
-      GroupType.LoadBalance =>
-        context.xb('流量分散到多个节点，更稳定', 'Spreads traffic across servers'),
-      GroupType.Fallback => context.xb('按顺序故障转移', 'Failover in order'),
-      GroupType.Relay => context.xb('链式转发', 'Chain forwarding'),
+      GroupType.URLTest ||
+      GroupType.LoadBalance ||
+      GroupType.Fallback ||
+      GroupType.Relay =>
+        activeNodeText ??
+            switch (group.type) {
+              GroupType.URLTest => context.xb(
+                  '自动连接延迟最低的节点',
+                  'Connects to the fastest server',
+                ),
+              GroupType.LoadBalance => context.xb(
+                  '流量分散到多个节点，更稳定',
+                  'Spreads traffic across servers',
+                ),
+              GroupType.Fallback => context.xb('按顺序故障转移', 'Failover in order'),
+              _ => context.xb('链式转发', 'Chain forwarding'),
+            },
       GroupType.Selector => selectedName.isEmpty
           ? context.xb('手动选择', 'Select manually')
           : selectedName,
@@ -631,6 +664,9 @@ class _NodeCard extends ConsumerWidget {
   final VoidCallback onTestDelay;
   final VoidCallback onTap;
 
+  /// 成员本身是一个组（自动选择 / 故障转移）时，用它当前生效的节点做副标题
+  final String? groupNodeText;
+
   const _NodeCard({
     required this.proxy,
     required this.selected,
@@ -639,6 +675,7 @@ class _NodeCard extends ConsumerWidget {
     required this.testing,
     required this.onTestDelay,
     required this.onTap,
+    this.groupNodeText,
   });
 
   @override
@@ -702,7 +739,10 @@ class _NodeCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${proxy.type.toUpperCase()} ${context.xb('协议', 'protocol')}',
+                    groupNodeText ??
+                        '${proxy.type.toUpperCase()} ${context.xb('协议', 'protocol')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11.5, color: XbColors.textSub),
                   ),
                 ],
