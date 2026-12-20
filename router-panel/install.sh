@@ -256,7 +256,12 @@ do_install() {
   # 2. 下载对应二进制
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
-  download_file "${BASE}/${asset}" "$tmp" || return 1
+  if ! download_file "${BASE}/${asset}" "$tmp"; then
+    echo ">> 该版本资产不可用，改为查询最新发布版本"
+    asset="$(PANEL_BUILD= resolve_panel_asset)"
+    echo ">> 改用 $asset"
+    download_file "${BASE}/${asset}" "$tmp" || return 1
+  fi
 
   # 3. 安装二进制
   mkdir -p "$(dirname "$INSTALL_BIN")"
@@ -375,7 +380,12 @@ do_update() {
   echo ">> 架构 $arch -> $asset"
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
-  download_file "${BASE}/${asset}" "$tmp" || { echo "❌ 面板下载失败，现有版本未改动"; return 1; }
+  if ! download_file "${BASE}/${asset}" "$tmp"; then
+    echo ">> 该版本资产不可用，改为查询最新发布版本"
+    asset="$(PANEL_BUILD= resolve_panel_asset)"
+    echo ">> 改用 $asset"
+    download_file "${BASE}/${asset}" "$tmp" || { echo "❌ 面板下载失败，现有版本未改动"; return 1; }
+  fi
 
   # 校验文件大小：GitHub 错误页面通常只有几十 KB，正常面板二进制 > 500KB。
   size="$(wc -c < "$tmp" | tr -d ' ')"
