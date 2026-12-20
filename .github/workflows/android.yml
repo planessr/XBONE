@@ -8,7 +8,17 @@ env:
 
 jobs:
   android:
-    name: Android (arm64)
+    name: Android (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # arm64-v8a：现代手机主用
+          - arch: arm64
+            artifact: xbone-android-arm64
+          # armeabi-v7a（armv7）：电视盒子 / 老设备 32 位；与 arm64 分开打包，互不覆盖
+          - arch: arm
+            artifact: xbone-android-arm
     runs-on: ubuntu-latest
     # 签名口令必须挂在 job 级 env：只有 job 级 env 才会继承给 dart/flutter 调起的 Gradle 进程。
     # （步骤级 env 只对那一步生效，Gradle 读不到，isRelease 会判定为 false，退回 debug 签名。）
@@ -98,7 +108,7 @@ jobs:
       - name: Build Android APK
         env:
           ANDROID_NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
-        run: dart setup.dart android --arch arm64 --env stable
+        run: dart setup.dart android --arch ${{ matrix.arch }} --env stable
 
       # 把证书指纹打进日志，方便确认这次到底走的是正式签名还是 debug 签名
       - name: Verify APK signature
@@ -113,7 +123,7 @@ jobs:
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xbone-android-arm64
+          name: ${{ matrix.artifact }}
           path: ./dist
           overwrite: true
 
@@ -130,7 +140,8 @@ jobs:
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
-          name: xbone-android-arm64
+          pattern: xbone-android-*
+          merge-multiple: true
           path: release-out
 
       - name: Rename and upload to latest
