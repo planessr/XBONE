@@ -32,6 +32,8 @@ class Plugin extends AbstractPlugin
         Route::post('/APP/check', [UpdateController::class, 'adminCheck']);
         Route::get('/APP/sync', [UpdateController::class, 'adminSync']);
         Route::post('/APP/mirror', [UpdateController::class, 'adminMirror']);
+        Route::get('/APP/mirror/list', [UpdateController::class, 'mirrorList']);
+        Route::post('/APP/mirror/delete', [UpdateController::class, 'mirrorDelete']);
         Route::get('/APP/manifest', [UpdateController::class, 'manifest']);
         Route::get('/APP/history', [UpdateController::class, 'history']);
         Route::get('/APP/download/{name}', [UpdateController::class, 'download']);
@@ -49,6 +51,8 @@ class Plugin extends AbstractPlugin
         Route::post('/app/check', [UpdateController::class, 'adminCheck']);
         Route::get('/app/sync', [UpdateController::class, 'adminSync']);
         Route::post('/app/mirror', [UpdateController::class, 'adminMirror']);
+        Route::get('/app/mirror/list', [UpdateController::class, 'mirrorList']);
+        Route::post('/app/mirror/delete', [UpdateController::class, 'mirrorDelete']);
         Route::get('/app/manifest', [UpdateController::class, 'manifest']);
         Route::get('/app/history', [UpdateController::class, 'history']);
         Route::get('/app/download/{name}', [UpdateController::class, 'download']);
