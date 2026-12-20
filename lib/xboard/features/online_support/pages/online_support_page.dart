@@ -171,7 +171,9 @@ class _OnlineSupportPageState extends ConsumerState<OnlineSupportPage> {
     // 页面构建
     // 根据操作系统平台判断设备类型
     final isDesktop =
-        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+        Platform.isLinux || Platform.isWindows || Platform.isMacOS
+            ? MediaQuery.sizeOf(context).width >= 720
+            : false;
 
     final scaffold = Scaffold(
       appBar: isDesktop

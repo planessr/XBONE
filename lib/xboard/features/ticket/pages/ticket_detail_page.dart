@@ -95,8 +95,10 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(getTicketProvider(widget.ticketId));
-    final isDesktop =
-        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+    final isDesktop = (Platform.isLinux ||
+            Platform.isWindows ||
+            Platform.isMacOS) &&
+        MediaQuery.sizeOf(context).width >= 720;
 
     return Scaffold(
       appBar: AppBar(

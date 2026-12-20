@@ -273,8 +273,10 @@ class SubscriptionUsageCard extends ConsumerWidget {
   }
 
   Future<void> _handleRenewAction(BuildContext context, WidgetRef ref) async {
-    final isDesktop =
-        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+    final isDesktop = (Platform.isLinux ||
+            Platform.isWindows ||
+            Platform.isMacOS) &&
+        MediaQuery.sizeOf(context).width >= 720;
 
     // 尝试获取用户当前订阅的套餐ID
     final userState = ref.read(xboardUserProvider);

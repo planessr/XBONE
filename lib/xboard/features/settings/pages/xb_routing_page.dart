@@ -67,8 +67,10 @@ class XbRoutingPage extends ConsumerWidget {
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final vpn = ref.watch(vpnSettingProvider);
     final network = ref.watch(networkSettingProvider);
-    final isDesktop =
-        Platform.isMacOS || Platform.isWindows || Platform.isLinux;
+    final isDesktop = (Platform.isMacOS ||
+            Platform.isWindows ||
+            Platform.isLinux) &&
+        MediaQuery.sizeOf(context).width >= 720;
 
     return XbScaffold(
       child: Column(

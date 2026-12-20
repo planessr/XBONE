@@ -559,8 +559,10 @@ class _PlanPurchasePageState extends ConsumerState<PlanPurchasePage> {
     final periods = _getAvailablePeriods(context);
     final currentPrice = _getCurrentPrice();
     // 用于判断平台类型
-    final isPlatformDesktop =
-        Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+    final isPlatformDesktop = (Platform.isLinux ||
+            Platform.isWindows ||
+            Platform.isMacOS) &&
+        MediaQuery.sizeOf(context).width >= 720;
 
     final content = Align(
       alignment: Alignment.topCenter,
