@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.19';
+    public const VERSION = '1.5.20';
 
 
     /** 插件配置缓存（本请求内） */
@@ -574,6 +574,32 @@ class UpdateController extends Controller
 
     /** 架构别名归一，保证客户端能精确命中 os-arch */
     /** 当前请求走的是哪套前缀（正式组或备用组） */
+    /**
+     * 对外域名：优先用设置里填的，其次用当前请求的域名。
+     * Laravel 的 url() 取的是 APP_URL，本站是 api.icool.fyi，跟面板域名不一致，不能直接用。
+     */
+    private function publicBase(): string
+    {
+        $cfg = trim((string) $this->getConfig('public_url', ''));
+        if ($cfg !== '') {
+            return rtrim($cfg, '/');
+        }
+        try {
+            $origin = (string) request()->getSchemeAndHttpHost();
+        } catch (\Throwable $e) {
+            $origin = '';
+        }
+        if ($origin !== '') {
+            return rtrim($origin, '/');
+        }
+        return rtrim((string) config('app.url'), '/');
+    }
+
+    private function downloadUrlFor(string $name): string
+    {
+        return $this->publicBase() . $this->basePath() . '/download/' . rawurlencode($name);
+    }
+
     private function basePath(): string
     {
         try {
@@ -652,6 +678,13 @@ class UpdateController extends Controller
                 }
             }
             // 手工记录的下载地址必须真的有对应文件，否则就是幽灵版本（会让客户端反复提示更新）
+            // 历史记录里可能存着别的域名（比如 APP_URL 那个 api.icool.fyi），读出来时纠正成本站域名
+            foreach ($files as $k => $v) {
+                $b = basename(parse_url($v, PHP_URL_PATH) ?: '');
+                if ($b !== '') {
+                    $files[$k] = $this->downloadUrlFor($b);
+                }
+            }
             // 文件名里必须带这个版本号，否则就是“换了版本号却指向旧包”的幽灵记录
             $hasFile = false;
             foreach ($files as $v) {
@@ -977,6 +1010,10 @@ class UpdateController extends Controller
             . '<label class="field"><span>加速前缀（服务器拉不动 GitHub 时用）</span><input name="proxy_prefix" value="'
             . htmlspecialchars((string) $this->getConfig('proxy_prefix', ''), ENT_QUOTES)
             . '"></label>'
+            . '<label class="field"><span>对外域名（客户端下载用的域名，留空自动取当前访问域名）</span>'
+            . '<input name="public_url" value="'
+            . htmlspecialchars((string) $this->getConfig('public_url', ''), ENT_QUOTES)
+            . '" placeholder="https://gly.xbone.fyi"></label>'
             . '<label class="field"><span>GitHub Token（可选）</span><input name="github_token" value="'
             . htmlspecialchars((string) $this->getConfig('github_token', ''), ENT_QUOTES)
             . '"></label>'
@@ -1140,7 +1177,7 @@ class UpdateController extends Controller
             @file_put_contents($this->mirrorDir() . '/.admin_token', $newToken . "\n", LOCK_EX);
             @chmod($this->mirrorDir() . '/.admin_token', 0600);
         }
-        foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token'] as $key) {
+        foreach (['repo', 'release_tag', 'proxy_prefix', 'github_token', 'public_url'] as $key) {
             if ($request->has($key)) {
                 $data[$key] = trim((string) $request->input($key));
             }
@@ -1315,7 +1352,7 @@ class UpdateController extends Controller
                 } else {
                     $failed[] = $target['name'];
                 }
-                $files[$target['key']] = url($this->basePath() . '/download/' . rawurlencode($target['name']));
+                $files[$target['key']] = $this->downloadUrlFor($target['name']);
             }
             $this->progressSpan = null;
             $this->progressWrite(95, '下载完成，正在写入发布记录…');
@@ -1647,7 +1684,7 @@ class UpdateController extends Controller
             }
             if (!is_array($prev) || ($rank[$ext] ?? 5) < $prevRank) {
                 $downloads[$key] = [
-                    'url' => url($this->basePath() . '/download/' . rawurlencode($base)),
+                    'url' => $this->downloadUrlFor($base),
                     'ext' => $ext,
                 ];
             }
@@ -1689,9 +1726,7 @@ class UpdateController extends Controller
             $platform = strtolower($m[2]);
             $arch = strtolower($m[3]);
             $assetsByBuild[$build][] = $name;
-            $downloads[$platform . '-' . $this->normArch($arch)] = url(
-                $this->basePath() . '/download/' . rawurlencode($name)
-            );
+            $downloads[$platform . '-' . $this->normArch($arch)] = $this->downloadUrlFor($name);
             $sizes[$build] = max($sizes[$build] ?? 0, (int) ($asset['size'] ?? 0));
             $assetTs = strtotime((string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')) ?: 0;
             if ($assetTs > ($times[$build] ?? 0)) {
