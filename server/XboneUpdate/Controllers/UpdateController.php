@@ -1051,6 +1051,8 @@ class UpdateController extends Controller
             . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
             . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
+            . '<tr><td class="v">下载域名</td><td class="mono">'
+            . htmlspecialchars($this->publicBase(), ENT_QUOTES) . '</td></tr>'
             . '<tr><td class="v">口令</td><td class="mono">'
             . htmlspecialchars($this->adminToken(), ENT_QUOTES) . '</td></tr>'
             . '</table></div>'
