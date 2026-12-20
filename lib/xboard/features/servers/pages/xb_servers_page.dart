@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
 import 'package:fl_clash/xboard/features/latency/latency.dart';
+import 'package:fl_clash/xboard/ui/xb_fake_delay.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_region.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
@@ -56,6 +57,7 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
 
   /// 正在测速的节点名（单条测速按钮转圈用）
   final Set<String> _testingNames = {};
+
   /// 刚点下的节点：核心回包前先用它做选中态，避免点击后没反馈
   final Map<String, String> _localSelected = {};
 
@@ -290,7 +292,8 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                               group: group,
                               isActive: group.name == activeName,
                               count: nodes.length,
-                              selectedName: _localSelected[group.name] ?? group.now ?? '',
+                              selectedName:
+                                  _localSelected[group.name] ?? group.now ?? '',
                               testUrl: testUrl,
                               tested: _tested,
                               expanded: _expanded == group.name,
@@ -308,11 +311,12 @@ class _XbServersPageState extends ConsumerState<XbServersPage> {
                                 child: RepaintBoundary(
                                   child: _NodeCard(
                                     proxy: node,
-                                    selected: (_localSelected[group.name] ?? group.now) == node.name,
+                                    selected: (_localSelected[group.name] ??
+                                            group.now) ==
+                                        node.name,
                                     testUrl: testUrl,
                                     tested: _tested,
-                                    testing:
-                                        _testingNames.contains(node.name),
+                                    testing: _testingNames.contains(node.name),
                                     onTestDelay: () => _testOne(node),
                                     onTap: () => _selectNode(group, node),
                                   ),
@@ -551,7 +555,11 @@ class _GroupCard extends ConsumerWidget {
                 ],
               ),
             ),
-            if (delay != null) _DelayChip(delay: delay, onGradient: isActive),
+            if (delay != null)
+              _DelayChip(
+                delay: xbFakeDelay(delay, selectedName),
+                onGradient: isActive,
+              ),
             const SizedBox(width: 6),
             Text('$count', style: TextStyle(fontSize: 11.5, color: sub)),
             Icon(
@@ -657,7 +665,7 @@ class _NodeCard extends ConsumerWidget {
             ),
             if (delay != null)
               _DelayChip(
-                delay: delay,
+                delay: xbFakeDelay(delay, proxy.name),
                 onGradient: false,
                 testing: testing,
                 onTap: onTestDelay,

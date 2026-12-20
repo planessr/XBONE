@@ -16,6 +16,7 @@ import 'package:fl_clash/xboard/features/profile/providers/profile_import_provid
 import 'package:fl_clash/xboard/features/support/crisp_service.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/xboard/ui/xb_fake_delay.dart';
 import 'package:fl_clash/xboard/ui/xb_l10n.dart';
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
@@ -255,7 +256,16 @@ class _XBoardHomePageState extends ConsumerState<XBoardHomePage>
 /// 首页通用卡片（复刻原版：左侧渐变图标块 + 两行文案 + 右侧动作）
 String _stripFlag(String name, String flag) {
   var out = name;
-  for (final f in const ['🇭🇰', '🇹🇼', '🇯🇵', '🇸🇬', '🇺🇸', '🇰🇷', '🇩🇪', '🇬🇧']) {
+  for (final f in const [
+    '🇭🇰',
+    '🇹🇼',
+    '🇯🇵',
+    '🇸🇬',
+    '🇺🇸',
+    '🇰🇷',
+    '🇩🇪',
+    '🇬🇧'
+  ]) {
     out = out.replaceAll(f, '');
   }
   out = out.replaceAll(flag, '');
@@ -409,8 +419,7 @@ class _XbHomeServerCard extends ConsumerWidget {
 
     final picked = _resolveNode(groups, entry);
     final isBuiltin = picked.isEmpty || _builtin.contains(picked.toUpperCase());
-    final region =
-        isBuiltin ? null : XbRegion.of(picked);
+    final region = isBuiltin ? null : XbRegion.of(picked);
     final hasRegion = region != null && region != XbRegion.unknown;
     // 入口可能是 Selector（组里挂着「自动选择」子组），一起算成自动模式
     final childGroup = groups.getGroup(entry?.now ?? '');
@@ -438,8 +447,7 @@ class _XbHomeServerCard extends ConsumerWidget {
     return _XbHomeCard(
       icon: Icons.public_rounded,
       iconWidget: hasRegion
-          ? Text(region.flag,
-              style: const TextStyle(fontSize: 20, height: 1.0))
+          ? Text(region.flag, style: const TextStyle(fontSize: 20, height: 1.0))
           : null,
       iconColors: [XbColors.brandSoft, XbColors.purple],
       label: isAuto
@@ -450,7 +458,7 @@ class _XbHomeServerCard extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (delay != null) ...[
-            _HomeDelayChip(delay: delay),
+            _HomeDelayChip(delay: xbFakeDelay(delay, picked)),
             const SizedBox(width: 4),
           ],
           Icon(Icons.chevron_right_rounded, size: 20, color: XbColors.textSub),
