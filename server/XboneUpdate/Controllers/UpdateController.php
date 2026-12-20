@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.35';
+    public const VERSION = '1.5.36';
 
 
     /** 插件配置缓存（本请求内） */
@@ -239,6 +239,40 @@ class UpdateController extends Controller
             'install' => $this->buildInstallBlock($platforms),
             'site' => $this->publicBase(),
         ];
+    }
+
+    /**
+     * 安装包文件名 → 后台「下载地址」表单的键。
+     * 键必须和表单字段一一对应，否则地址填不进去（历史上软路由整栏空白就是这个原因）。
+     * 例：XBONE-72f0b2d-linux-amd64.AppImage → linux-amd64-appimage
+     *     XBONE-72f0b2d-windows-amd64-portable.zip → windows-amd64-portable
+     */
+    private function fileKey(string $name): string
+    {
+        $n = strtolower($name);
+        $ext = strtolower((string) pathinfo($n, PATHINFO_EXTENSION));
+        $stem = $ext !== '' ? substr($n, 0, -(strlen($ext) + 1)) : $n;
+        $parts = explode('-', $stem);
+        $os = $parts[2] ?? '';
+        $detail = implode('-', array_slice($parts, 3));
+
+        $arch = 'amd64';
+        if (str_contains($detail, 'arm64') || str_contains($detail, 'aarch64')) {
+            $arch = 'arm64';
+        } elseif (str_contains($detail, 'armv7') || str_contains($detail, 'v7a') || str_contains($detail, 'armhf')) {
+            $arch = 'arm32';
+        } elseif (str_contains($detail, 'arm')) {
+            $arch = 'arm32';
+        }
+
+        if ($os === 'windows') {
+            return str_contains($detail, 'portable') ? 'windows-amd64-portable' : 'windows-amd64-setup';
+        }
+        if ($os === 'linux') {
+            $form = $ext === 'deb' ? 'deb' : ($ext === 'rpm' ? 'rpm' : 'appimage');
+            return 'linux-' . $arch . '-' . $form;
+        }
+        return trim($os . '-' . $arch, '-');
     }
 
     /** 安装包文件名 → 官网下载页要的平台/形态/架构 */
@@ -1136,20 +1170,29 @@ class UpdateController extends Controller
         }
         $platforms = [
             'android-arm64' => 'Android arm64 (apk)',
-            'windows-amd64' => 'Windows amd64 (exe/zip)',
+            'android-arm32' => 'Android armv7 (apk，电视 / 老设备)',
+            'windows-amd64-setup' => 'Windows amd64 安装版 (exe)',
+            'windows-amd64-portable' => 'Windows amd64 便携版 (zip)',
             'macos-arm64' => 'macOS Apple 芯片 (dmg)',
             'macos-amd64' => 'macOS Intel (dmg)',
-            'linux-amd64' => 'Linux amd64 (deb/AppImage)',
+            'linux-amd64-deb' => 'Linux amd64 (deb)',
+            'linux-amd64-rpm' => 'Linux amd64 (rpm)',
+            'linux-amd64-appimage' => 'Linux amd64 (AppImage)',
             'router-amd64' => '软路由面板 x86_64 (ipk)',
             'router-arm64' => '软路由面板 ARM64 (ipk)',
             'router-armv7' => '软路由面板 ARMv7 (ipk)',
         ];
+        // 老记录用的旧键，读出来兼容
+        $legacy = [
+            'router-amd64' => 'router',
+            'windows-amd64-setup' => 'windows-amd64',
+            'linux-amd64-deb' => 'linux-amd64',
+        ];
         $inputs = '';
         foreach ($platforms as $key => $label) {
             $raw = (string) ($files[$key] ?? '');
-            // 老版本只存过一个 router 地址，顺手兼容
-            if ($raw === '' && $key === 'router-amd64') {
-                $raw = (string) ($files['router'] ?? '');
+            if ($raw === '' && isset($legacy[$key])) {
+                $raw = (string) ($files[$legacy[$key]] ?? '');
             }
             $val = htmlspecialchars($raw, ENT_QUOTES);
             $inputs .= '<label class="field"><span>' . $label . '</span>'
@@ -1653,7 +1696,7 @@ class UpdateController extends Controller
                     'name' => $name,
                     'url' => $url,
                     'size' => (int) ($asset['size'] ?? 0),
-                    'key' => strtolower($m[2]) . '-' . $this->normArch($m[3]),
+                    'key' => $this->fileKey($name),
                 ];
             }
 
