@@ -33,6 +33,9 @@ PANEL_PASSWORD="${PANEL_PASSWORD:-}"
 # GitHub 下载加速：默认先走内置加速源、失败自动换源、最后回退官方直连。
 # GITHUB_PROXY 可强制指定单一前缀；PROXY_FALLBACK 可覆盖内置候选列表。
 GITHUB_PROXY="${GITHUB_PROXY:-}"
+# 当前构建的提交短哈希；CI 打包时会写入，用于直接拼出带哈希的资产名。
+# 为空则运行时去 GitHub 查最新版本（走加速源）。
+PANEL_BUILD="${PANEL_BUILD:-}"
 
 # ---------- 基础判断 ----------
 
@@ -69,6 +72,38 @@ proxy_url() {
     "") printf '%s' "$url" ;;
     *) proxy_url_with "$GITHUB_PROXY" "$url" ;;
   esac
+}
+
+# 解析最新面板二进制资产名。发布资产带提交短哈希，例如
+#   xbone-panel-1a2b3c4-linux-amd64
+# 优先用脚本内置哈希（CI 注入），否则查 GitHub latest 资产列表。
+resolve_panel_asset() {
+  arch="linux-${goarch}"
+  if [ -n "$PANEL_BUILD" ]; then
+    printf 'xbone-panel-%s-%s' "$PANEL_BUILD" "$arch"
+    return 0
+  fi
+  api="https://api.github.com/repos/${REPO}/releases/tags/latest"
+  json="$(mktemp)"
+  got=""
+  for u in $(candidate_urls "$api"); do
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL --connect-timeout 8 --retry 1 -o "$json" "$u" 2>/dev/null && [ -s "$json" ] && { got=1; break; }
+    elif command -v wget >/dev/null 2>&1; then
+      wget -q -T 8 -O "$json" "$u" 2>/dev/null && [ -s "$json" ] && { got=1; break; }
+    fi
+  done
+  name=""
+  if [ -n "$got" ]; then
+    name="$(tr -d ' \n' < "$json" | grep -o "\"name\":\"xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" | head -1 | sed 's/.*"\(xbone[^"]*\)"/\1/')"
+  fi
+  rm -f "$json"
+  if [ -n "$name" ]; then
+    printf '%s' "$name"
+    return 0
+  fi
+  echo ">> 未能查询到带哈希的最新资产名，回退到通用命名" >&2
+  printf 'xbone-panel-%s' "$arch"
 }
 
 # 输出下载候选地址：强制代理 -> 内置加速源（每行一个）。
@@ -215,7 +250,7 @@ do_install() {
 
   # 1. 架构探测
   detect_arch || return 1
-  asset="xbone-panel-linux-${goarch}"
+  asset="$(resolve_panel_asset)"
   echo ">> 架构 $arch -> $asset"
 
   # 2. 下载对应二进制
@@ -329,7 +364,7 @@ EOF
 do_update() {
   need_root || return 1
   detect_arch || return 1
-  asset="xbone-panel-linux-${goarch}"
+  asset="$(resolve_panel_asset)"
 
   if [ ! -x "$INSTALL_BIN" ]; then
     echo ">> 未检测到已安装面板，转为全新安装"

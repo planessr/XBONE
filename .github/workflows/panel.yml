@@ -32,7 +32,10 @@ jobs:
           sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-amd64 amd64 latest ../dist-panel
           sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-arm64 arm64 latest ../dist-panel
           sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-armv7 armv7 latest ../dist-panel
-          cp install.sh ../dist-panel/install.sh
+          # install.sh 里写入本次提交短哈希，软路由上一键安装时可直接拼出带哈希的资产名
+          sed "s|^PANEL_BUILD=.*|PANEL_BUILD=\"${GITHUB_SHA:0:7}\"|" install.sh > ../dist-panel/install.sh
+          chmod 0755 ../dist-panel/install.sh
+          grep -n '^PANEL_BUILD=' ../dist-panel/install.sh
       - name: Upload Panel Artifact
         uses: actions/upload-artifact@v4
         with:
