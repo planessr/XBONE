@@ -20,12 +20,16 @@ class XbHtmlContent extends StatelessWidget {
   /// 移动端走系统 WebView，其它平台自动退化为 Flutter 渲染。
   final bool rich;
 
+  /// WebView 高度上限（列表卡片比详情页更小）
+  final double maxHeight;
+
   const XbHtmlContent({
     super.key,
     required this.content,
     this.textStyle,
     this.padding = EdgeInsets.zero,
     this.rich = false,
+    this.maxHeight = 720,
   });
 
   /// 常见 HTML 标签检测
@@ -72,10 +76,13 @@ class XbHtmlContent extends StatelessWidget {
 
     if (rich && XbHtmlWebView.isSupported && looksLikeHtml(text)) {
       final body = XbHtmlWebView(
+        // 主题切换时重建 WebView，避免沿用旧视口测出的高度
+        key: ValueKey('html-${Theme.of(context).brightness}-${text.hashCode}'),
         html: text,
         textColor:
             textStyle?.color ?? Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: textStyle?.fontSize ?? 13,
+        maxHeight: maxHeight,
       );
       return padding == EdgeInsets.zero
           ? body

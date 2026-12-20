@@ -22,12 +22,17 @@ class XbHtmlWebView extends StatefulWidget {
   /// 加载前与测量失败时的占位高度
   final double minHeight;
 
+  /// 高度上限：WebView 在切主题/重建时偶尔会回报异常大的高度，
+  /// 这里钳住，避免卡片被拉长
+  final double maxHeight;
+
   const XbHtmlWebView({
     super.key,
     required this.html,
     required this.textColor,
     this.fontSize = 13,
     this.minHeight = 120,
+    this.maxHeight = 720,
   });
 
   /// 只有移动端有可用的系统 WebView；桌面端走 Flutter 渲染分支
@@ -111,8 +116,13 @@ ${widget.html}
           final parsed = double.tryParse(message.message.trim());
           if (parsed == null || parsed <= 0) return;
           if (!mounted) return;
-          if ((parsed - _height).abs() < 1) return;
-          setState(() => _height = parsed);
+
+          // 主题切换 / PlatformView 重建时会回报一次离谱的高度，钳住上限，
+          // 否则卡片会被拉得很长（要退 App 才恢复）
+          final clamped =
+              parsed.clamp(widget.minHeight, widget.maxHeight).toDouble();
+          if ((clamped - _height).abs() < 1) return;
+          setState(() => _height = clamped);
         },
       )
       ..setNavigationDelegate(

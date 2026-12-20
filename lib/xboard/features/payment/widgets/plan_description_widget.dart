@@ -10,10 +10,14 @@ class PlanDescriptionWidget extends StatelessWidget {
   /// false：列表里用，渲染更快
   final bool rich;
 
+  /// WebView 高度上限，列表卡片传小一点
+  final double maxHeight;
+
   const PlanDescriptionWidget({
     super.key,
     required this.content,
     this.rich = false,
+    this.maxHeight = 720,
   });
 
   @override
@@ -21,6 +25,7 @@ class PlanDescriptionWidget extends StatelessWidget {
     return XbHtmlContent(
       content: content,
       rich: rich,
+      maxHeight: maxHeight,
       textStyle: TextStyle(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 13,

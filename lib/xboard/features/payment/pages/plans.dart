@@ -249,6 +249,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
             PlanDescriptionWidget(
               content: plan.description!,
               rich: true,
+              maxHeight: 380,
             ),
           ],
           if (plan.hasPrice) ...[
