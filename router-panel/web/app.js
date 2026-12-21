@@ -231,7 +231,8 @@ function showView(which) {
   $('panelView').classList.toggle('hidden', which !== 'panel');
   $('loginView').classList.toggle('hidden', which !== 'login');
   $('homeView').classList.toggle('hidden', which !== 'home');
-  $('logoutBtn').classList.toggle('hidden', which !== 'home');
+  const lo = $('logoutBtn');
+  if (lo) lo.classList.toggle('hidden', which !== 'home');
 }
 
 async function loadMe() {
@@ -241,12 +242,15 @@ async function loadMe() {
   const plan = s.plan || {};
   const used = (s.u || 0) + (s.d || 0);
   state.walletBalance = Number(u.balance || 0);
-  $('userInfo').innerHTML = `
+  const info = $('userInfo');
+  if (info) {
+    info.innerHTML = `
     <div class="item"><div class="k">邮箱</div><div class="v">${u.email || s.email || '-'}</div></div>
     <div class="item"><div class="k">套餐</div><div class="v">${plan.name || '-'}</div></div>
     <div class="item"><div class="k">余额</div><div class="v">¥${state.walletBalance.toFixed(2)}</div></div>
     <div class="item"><div class="k">到期时间</div><div class="v">${fmtTime(s.expired_at)}</div></div>
     <div class="item"><div class="k">已用流量</div><div class="v">${fmtBytes(used)} / ${fmtBytes(s.transfer_enable)}</div></div>`;
+  }
   renderUsage(s);
 }
 
@@ -953,10 +957,17 @@ $('loginForm').onsubmit = async (e) => {
   }
 };
 
-$('logoutBtn').onclick = () => {
+function doLogout() {
   localStorage.removeItem(TOKEN_KEY);
   resetState();
   showView('login');
+}
+const _lo = $('logoutBtn');
+if (_lo) _lo.onclick = doLogout;
+const _ml = $('meLogout');
+if (_ml) _ml.onclick = () => {
+  closeMe();
+  if (confirm('退出当前账号登录？')) doLogout();
 };
 
 $('refreshTraffic').onclick = loadTraffic;
@@ -1189,7 +1200,7 @@ function openSub(id) {
   document.querySelectorAll('.subpage').forEach(s => s.classList.add('hidden'));
   const page = $('sub-' + id);
   if (page) page.classList.remove('hidden');
-  document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'me'));
+  document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'overview'));
   window.scrollTo(0, 0);
   // 进页面就按需拉一次数据
   const loaders = {
@@ -1212,7 +1223,7 @@ function closeSub() {
   const tabs = $('catTabs');
   if (tabs) tabs.classList.remove('hidden');
   document.querySelectorAll('.subpage').forEach(s => s.classList.add('hidden'));
-  switchTab('me');
+  switchTab('overview');
 }
 document.querySelectorAll('[data-sub]').forEach(b => { b.onclick = () => openSub(b.dataset.sub); });
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = closeSub; });
