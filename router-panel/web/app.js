@@ -1050,10 +1050,8 @@ document.querySelectorAll('.drawer-item').forEach(b => {
 $('noticeBtn').onclick = () => openNotices();
 $('noticeClose').onclick = () => $('noticeMask').classList.add('hidden');
 $('noticeMask').onclick = (e) => { if (e.target === $('noticeMask')) $('noticeMask').classList.add('hidden'); };
-$('topSupportBtn').onclick = () => {
-  if (state.supportURL) window.open(state.supportURL, '_blank');
-  else loadSupport();
-};
+// 右上角客服：进二级页，让用户自己选工单还是在线客服
+$('topSupportBtn').onclick = () => openSub('support');
 
 $('genInviteBtn').onclick = async () => {
   try { await api('/api/invite', 'POST'); loadInvite(); }
@@ -1442,10 +1440,6 @@ if ($('meBtn')) {
   go('meOrders', () => openSub('orders'));
   go('meUsage', () => openSub('traffic'));
   go('meInvite', () => openSub('invite'));
-  go('meNotice', () => openNotices());
-  go('meHelp', () => openSub('help'));
-  go('meSupport', () => openSub('support'));
-  go('meBug', () => openSub('tickets'));
   go('meUpdate', () => openSub('update'));
   go('meSettings', () => openSub('settings'));
   go('meShop', () => window.open(SHOP_URL, '_blank'));
