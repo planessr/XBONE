@@ -847,7 +847,7 @@ func main() {
 			exe = resolved
 		}
 		tmp := exe + ".new"
-		if err := downloadFile(target.URL, tmp); err != nil {
+		if err := downloadWithMirror(cfg.PanelURL, target.Name, target.URL, tmp); err != nil {
 			os.Remove(tmp)
 			writeErr(w, http.StatusBadGateway, "下载更新失败: "+err.Error())
 			return
@@ -1119,6 +1119,25 @@ func parseBuildFromAsset(name string) string {
 		return ""
 	}
 	return trimmed[:idx]
+}
+
+// downloadWithMirror 优先从自家面板域名取包（国内直连 GitHub 常常失败），
+// 镜像没有时再回退 GitHub 原始地址。
+func downloadWithMirror(panelURL, name, ghURL, dst string) error {
+	var errs []string
+	if base := strings.TrimRight(panelURL, "/"); base != "" {
+		mirror := base + "/app/download/" + url.PathEscape(name)
+		if err := downloadFile(mirror, dst); err == nil {
+			return nil
+		} else {
+			errs = append(errs, "镜像 "+err.Error())
+		}
+	}
+	if err := downloadFile(ghURL, dst); err != nil {
+		errs = append(errs, "GitHub "+err.Error())
+		return fmt.Errorf("%s", strings.Join(errs, "；"))
+	}
+	return nil
 }
 
 func downloadFile(rawURL, dst string) error {

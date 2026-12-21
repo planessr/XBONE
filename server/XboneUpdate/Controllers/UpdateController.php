@@ -429,8 +429,64 @@ class UpdateController extends Controller
     /**
      * 下载：redirect 模式直接 302（可拼加速前缀），proxy 模式由服务器中转并透传 Range
      */
+    /**
+     * 固定别名 xbone-panel-linux-<arch> → 解析成服务器上最新的带哈希文件。
+     * 终端安装脚本用固定别名即可永远装到最新一版，不必先查 GitHub 拿哈希名
+     * （路由器多半连不上 api.github.com，那一步失败就会退回去装旧包）。
+     */
+    private function resolvePanelAlias(string $name): ?string
+    {
+        if (!preg_match('/^xbone-panel-linux-([a-z0-9]+)$/i', $name, $m)) {
+            return null;
+        }
+        $arch = strtolower($m[1]);
+        $best = '';
+        $bestTs = 0;
+        // 1) 先从 GitHub 判断线上最新是哪一版（服务器侧通常可访问）
+        try {
+            $release = $this->fetchRelease();
+            foreach (($release['assets'] ?? []) as $asset) {
+                $an = (string) ($asset['name'] ?? '');
+                if (!preg_match('/^xbone-panel-([0-9a-fA-F]{6,40})-linux-' . $arch . '$/i', $an, $am)) {
+                    continue;
+                }
+                $ts = strtotime((string) ($asset['updated_at'] ?? $asset['created_at'] ?? '')) ?: 0;
+                if ($ts >= $bestTs) {
+                    $bestTs = $ts;
+                    $best = $an;
+                }
+            }
+        } catch (\Throwable $e) {
+            $best = '';
+        }
+        if ($best !== '') {
+            $local = $this->mirrorDir() . '/' . $best;
+            if (!is_file($local)) {
+                $this->fetchFromRelease($best);
+                clearstatcache(true, $local);
+            }
+            return $best;
+        }
+        // 2) GitHub 不可达时退回镜像目录里最新的一个
+        foreach (glob($this->mirrorDir() . '/xbone-panel-*-linux-' . $arch) ?: [] as $f) {
+            $ts = @filemtime($f) ?: 0;
+            if ($ts >= $bestTs) {
+                $bestTs = $ts;
+                $best = basename($f);
+            }
+        }
+        return $best !== '' ? $best : null;
+    }
+
     public function download(Request $request, string $name)
     {
+        if (preg_match('/^xbone-panel-linux-[a-z0-9]+$/i', $name)) {
+            $resolved = $this->resolvePanelAlias($name);
+            if ($resolved === null) {
+                return response('服务器上还没有该架构的面板包：' . $name, 404);
+            }
+            $name = $resolved;
+        }
         if (!$this->isPackageName($name)) {
             return response('bad name', 400);
         }
@@ -1710,6 +1766,26 @@ class UpdateController extends Controller
                         // 软路由按架构各一个输入框
                         'key' => 'router-' . strtolower($mp[2]),
                         'arch' => strtolower($mp[2]),
+                    ];
+                    continue;
+                }
+                // 软路由裸二进制：xbone-panel-<hash>-linux-<arch>（无扩展名）。
+                // 终端里跑 install.sh 拉的就是它，必须一起镜像，否则脚本只能回退
+                // 直连 GitHub —— 国内路由器连不上，就会表现为「更新一直停在老版本」。
+                if (preg_match('/^xbone-panel-([0-9a-fA-F]{6,40})-linux-([a-z0-9]+)$/i', $name, $ml)) {
+                    if (strtolower($ml[1]) !== $panelBuild) {
+                        continue;
+                    }
+                    $url = (string) ($asset['browser_download_url'] ?? '');
+                    if ($url === '') {
+                        continue;
+                    }
+                    $targets[] = [
+                        'name' => $name,
+                        'url' => $url,
+                        'size' => (int) ($asset['size'] ?? 0),
+                        'key' => 'panel-linux-' . strtolower($ml[2]),
+                        'arch' => strtolower($ml[2]),
                     ];
                     continue;
                 }

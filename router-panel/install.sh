@@ -21,7 +21,10 @@ set -eu
 REPO="planessr/XBONE"
 # 面板包下载地址前缀：默认走 GitHub Release；
 # 由服务器下发安装时 XBONE_BASE 会被自动设成自己的下载前缀，全程只连自己的域名。
-BASE="${XBONE_BASE:-https://github.com/${REPO}/releases/download/latest}"
+# 默认走自家面板域名的下载镜像：国内路由器直连 GitHub 基本不通，
+# 镜像支持固定别名 xbone-panel-linux-<arch>，永远指向服务器上最新的一版。
+BASE="${XBONE_BASE:-https://gly.xbone.fyi/app/download}"
+GITHUB_BASE="${GITHUB_BASE:-https://github.com/${REPO}/releases/download/latest}"
 BIN_NAME="xbone-panel"
 SERVICE_NAME="xbone-panel"
 INSTALL_BIN="/usr/local/bin/${BIN_NAME}"
@@ -77,15 +80,26 @@ proxy_url() {
   esac
 }
 
-# 解析最新面板二进制资产名。发布资产带提交短哈希，例如
-#   xbone-panel-1a2b3c4-linux-amd64
-# 优先用脚本内置哈希（CI 注入），否则查 GitHub latest 资产列表。
+# 面板二进制资产名。
+#   - 指定 PANEL_BUILD 时用带哈希的名字（离线/指定版本）
+#   - 默认用固定别名 xbone-panel-linux-<arch>，由下载镜像解析成最新构建
+#     （脚本可能是几天前下载的，写死哈希会把人钉在旧版本上）
 resolve_panel_asset() {
   arch="linux-${goarch}"
   if [ -n "$PANEL_BUILD" ]; then
     printf 'xbone-panel-%s-%s' "$PANEL_BUILD" "$arch"
     return 0
   fi
+  case "$BASE" in
+    *github.com*|"") ;;
+    *) printf 'xbone-panel-%s' "$arch"; return 0 ;;
+  esac
+  resolve_panel_asset_github
+}
+
+# 直接问 GitHub 要带哈希的真实资产名（镜像不可用时的兜底）
+resolve_panel_asset_github() {
+  arch="linux-${goarch}"
   api="https://api.github.com/repos/${REPO}/releases/tags/latest"
   json="$(mktemp)"
   got=""
@@ -98,24 +112,16 @@ resolve_panel_asset() {
   done
   name=""
   if [ -n "$got" ]; then
-    # release 里会同时留着几次构建的产物，且 GitHub 的 assets 按名称排序，
-    # 直接取第一个匹配项会拿到旧版本；这里按 updated_at 取最新的一条。
+    # release 里同时留着几次构建，GitHub 的 assets 按名称排序，
+    # 取第一个匹配项会拿到旧版本；这里按 updated_at 取最新的一条。
     name="$(tr -d ' \n' < "$json" \
       | sed 's/},{/}\n{/g' \
       | grep "xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" \
       | sed -n 's/.*"name":"\(xbone[^"]*\)".*"updated_at":"\([^"]*\)".*/\2 \1/p' \
       | sort -r | head -1 | cut -d' ' -f2)"
-    if [ -z "$name" ]; then
-      name="$(tr -d ' \n' < "$json" | grep -o "\"name\":\"xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" | head -1 | sed 's/.*"\(xbone[^"]*\)"/\1/')"
-    fi
   fi
   rm -f "$json"
-  if [ -n "$name" ]; then
-    printf '%s' "$name"
-    return 0
-  fi
-  echo ">> 未能查询到带哈希的最新资产名，回退到通用命名" >&2
-  printf 'xbone-panel-%s' "$arch"
+  printf '%s' "$name"
 }
 
 # 输出下载候选地址：直连 GitHub 优先（每行一个），再追加显式配置的加速源。
@@ -132,8 +138,7 @@ candidate_urls() {
   done
 }
 
-# GitHub Release 原始地址：服务器镜像缺文件时用它兜底
-GITHUB_BASE_URL="https://github.com/${REPO}/releases/download/latest"
+# GitHub Release 原始地址（GITHUB_BASE 在文件顶部定义，这里沿用同名变量）
 
 # 尝试单个地址，成功返回 0
 try_url() {
@@ -162,7 +167,7 @@ download_file() {
   case "$url" in
     *github.com*) ;;
     *)
-      gh_url="${GITHUB_BASE_URL}/${name}"
+      gh_url="${GITHUB_BASE}/${name}"
       echo ">> 服务器上没有这个包，回退 GitHub: $gh_url"
       for u in $(candidate_urls "$gh_url"); do
         echo ">> 下载: $u"
@@ -295,10 +300,14 @@ do_install() {
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
   if ! download_file "${BASE}/${asset}" "$tmp"; then
-    echo ">> 该版本资产不可用，改为查询最新发布版本"
-    asset="$(PANEL_BUILD= resolve_panel_asset)"
-    echo ">> 改用 $asset"
-    download_file "${BASE}/${asset}" "$tmp" || return 1
+    echo ">> 镜像不可用，改为直接查 GitHub 最新构建"
+    gh="$(fallback_github_asset)"
+    if [ -z "$gh" ]; then
+      echo "❌ 查不到可用版本"
+      return 1
+    fi
+    echo ">> 改用 $gh"
+    download_file "${GITHUB_BASE}/${gh}" "$tmp" || return 1
   fi
 
   # 3. 安装二进制
@@ -404,10 +413,19 @@ EOF
 # ---------- 更新 ----------
 
 # 下载最新面板二进制替换现有版本；保留配置目录、内核与 Geo 库，不覆盖已有设置。
+# 镜像下载失败时，再按 GitHub 上的真实带哈希名兜底
+fallback_github_asset() {
+  gh="$(resolve_panel_asset_github)"
+  if [ -n "$gh" ]; then
+    printf '%s' "$gh"
+  fi
+}
+
 do_update() {
   need_root || return 1
   detect_arch || return 1
-  asset="$(resolve_panel_asset)"
+  # 始终以线上最新为准，脚本自身写死的 PANEL_BUILD 只作为离线兜底
+  asset="$(PANEL_BUILD= resolve_panel_asset)"
 
   if [ ! -x "$INSTALL_BIN" ]; then
     echo ">> 未检测到已安装面板，转为全新安装"
@@ -419,10 +437,14 @@ do_update() {
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
   if ! download_file "${BASE}/${asset}" "$tmp"; then
-    echo ">> 该版本资产不可用，改为查询最新发布版本"
-    asset="$(PANEL_BUILD= resolve_panel_asset)"
-    echo ">> 改用 $asset"
-    download_file "${BASE}/${asset}" "$tmp" || { echo "❌ 面板下载失败，现有版本未改动"; return 1; }
+    echo ">> 镜像不可用，改为直接查 GitHub 最新构建"
+    gh="$(fallback_github_asset)"
+    if [ -z "$gh" ]; then
+      echo "❌ 查不到可用版本，现有版本未改动"
+      return 1
+    fi
+    echo ">> 改用 $gh"
+    download_file "${GITHUB_BASE}/${gh}" "$tmp" || { echo "❌ 面板下载失败，现有版本未改动"; return 1; }
   fi
 
   # 校验文件大小：GitHub 错误页面通常只有几十 KB，正常面板二进制 > 500KB。
