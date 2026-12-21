@@ -838,6 +838,10 @@ func main() {
 		writeErr(w, http.StatusBadGateway, "发布服务不可用："+panelErr.Error())
 	})
 
+	mux.HandleFunc("/api/updates/progress", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, updSnapshot())
+	})
+
 	mux.HandleFunc("/api/updates/apply", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeErr(w, http.StatusMethodNotAllowed, "方法不支持")
@@ -875,9 +879,12 @@ func main() {
 		tmp := exe + ".new"
 		var errs []string
 		downloaded := false
+		updSet("download", 0, 0, "正在下载新版本…")
 		// 1) 清单里的面板包直链
 		if assetURL != "" {
-			if err := downloadFile(assetURL, tmp); err == nil {
+			if err := downloadFileProgress(assetURL, tmp, func(d, t int64) {
+				updSet("download", d, t, "正在下载新版本…")
+			}); err == nil {
 				downloaded = true
 			} else {
 				errs = append(errs, "清单直链 "+err.Error())
@@ -885,7 +892,9 @@ func main() {
 		}
 		// 2) 自家镜像的固定别名（永远指向最新版）
 		if !downloaded && base != "" {
-			if err := downloadFile(base+"/app/download/"+url.PathEscape(panelDownloadName()), tmp); err == nil {
+			if err := downloadFileProgress(base+"/app/download/"+url.PathEscape(panelDownloadName()), tmp, func(d, t int64) {
+				updSet("download", d, t, "正在下载新版本…")
+			}); err == nil {
 				downloaded = true
 			} else {
 				errs = append(errs, "镜像 "+err.Error())
@@ -893,9 +902,11 @@ func main() {
 		}
 		if !downloaded {
 			os.Remove(tmp)
+			updSet("error", 0, 0, "下载失败: "+strings.Join(errs, "；"))
 			writeErr(w, http.StatusBadGateway, "下载更新失败: "+strings.Join(errs, "；"))
 			return
 		}
+		updSet("install", 0, 0, "下载完成，正在替换并重启面板…")
 		if err := os.Chmod(tmp, 0o755); err != nil {
 			os.Remove(tmp)
 			writeErr(w, http.StatusInternalServerError, "设置权限失败: "+err.Error())
@@ -1347,6 +1358,93 @@ func downloadWithMirror(panelURL, name, ghURL, dst string) error {
 		return fmt.Errorf("%s", strings.Join(errs, "；"))
 	}
 	return nil
+}
+
+// 面板自更新的进度：前端在「检查更新」页轮询这个状态，
+// 这样下载几百 MB / 卡住不动的时候，用户看得见到底走到哪了。
+var updProgress = struct {
+	mu    sync.Mutex
+	phase string
+	done  int64
+	total int64
+	msg   string
+	at    time.Time
+}{}
+
+func updSet(phase string, done, total int64, msg string) {
+	updProgress.mu.Lock()
+	updProgress.phase, updProgress.done, updProgress.total, updProgress.msg = phase, done, total, msg
+	updProgress.at = time.Now()
+	updProgress.mu.Unlock()
+}
+
+func updSnapshot() map[string]any {
+	updProgress.mu.Lock()
+	defer updProgress.mu.Unlock()
+	out := map[string]any{
+		"phase": updProgress.phase,
+		"done":  updProgress.done,
+		"total": updProgress.total,
+		"msg":   updProgress.msg,
+	}
+	if updProgress.total > 0 {
+		pct := int(updProgress.done * 100 / updProgress.total)
+		if pct > 100 {
+			pct = 100
+		}
+		out["percent"] = pct
+	} else {
+		out["percent"] = 0
+	}
+	if !updProgress.at.IsZero() {
+		out["idle_seconds"] = int(time.Since(updProgress.at).Seconds())
+	}
+	return out
+}
+
+// downloadFileProgress 和 downloadFile 一样，只是每读到一块就回报进度。
+func downloadFileProgress(rawURL, dst string, report func(done, total int64)) error {
+	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "xbone-router-panel")
+	client := &http.Client{Timeout: 10 * time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	total := resp.ContentLength
+	buf := make([]byte, 64*1024)
+	var done int64
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := out.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			done += int64(n)
+			if report != nil {
+				report(done, total)
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return rerr
+		}
+	}
+	return out.Sync()
 }
 
 func downloadFile(rawURL, dst string) error {

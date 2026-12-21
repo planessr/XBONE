@@ -15,9 +15,6 @@
       <img class="brand-logo" src="xbone_logo.png" alt="XBONE" width="40" height="40">
     </div>
     <div class="topbar-actions">
-      <button id="menuBtn" class="top-icon" aria-label="菜单">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
       <button id="noticeBtn" class="top-icon" aria-label="公告">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 5.5-2 7-2 7h16s-2-1.5-2-7"/><path d="M10.2 20a2.1 2.1 0 0 0 3.6 0"/></svg>
         <span id="noticeDot" class="dot-badge hidden"></span>
@@ -28,6 +25,21 @@
       <button id="logoutBtn" class="top-icon hidden" aria-label="退出登录">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15 17l5-5-5-5M20 12H9"/><path d="M12 19H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>
       </button>
+    </div>
+    <div class="fab-wrap" id="fabWrap">
+      <button id="fabBtn" class="fab-btn" aria-label="我的">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+      </button>
+      <div id="fabPanel" class="fab-panel hidden">
+        <button class="fab-item" id="fabMe" type="button">
+          <span class="fab-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+          <span class="fab-txt"><b id="fabName">我的</b><i id="fabSub">查看账号</i></span>
+        </button>
+        <button class="fab-item" id="fabShop" type="button">
+          <span class="fab-ico shop"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9.5 5.6 4.8A1.4 1.4 0 0 1 6.9 4h10.2a1.4 1.4 0 0 1 1.3.8L20 9.5"/><path d="M4 9.5h16v1.2a3.2 3.2 0 0 1-6.4 0 3.2 3.2 0 0 1-3.2 0 3.2 3.2 0 0 1-6.4 0Z"/><path d="M5.5 13.5V20h13v-6.5"/></svg></span>
+          <span class="fab-txt"><b>商城</b><i>选套餐 / 续费</i></span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -375,6 +387,10 @@
           <div id="updateInfo" class="info-grid"></div>
           <p id="updateError" class="error hidden"></p>
           <button id="applyUpdateBtn" class="primary hidden">立即更新</button>
+          <div id="updateProg" class="upd-prog hidden">
+            <div class="upd-track"><i id="updateProgFill"></i></div>
+            <div class="upd-meta"><span id="updateProgMsg">准备中…</span><span id="updateProgPct">0%</span></div>
+          </div>
           <p class="update-note muted">更新会替换当前面板程序并重启，配置与登录状态保留。</p>
         </div>
       </div>

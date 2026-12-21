@@ -1042,7 +1042,7 @@ refreshBtn.onclick = async () => {
   }
 };
 // 顶栏入口
-$('menuBtn').onclick = () => openDrawer();
+if ($('menuBtn')) $('menuBtn').onclick = () => openDrawer();
 $('drawerMask').onclick = (e) => { if (e.target === $('drawerMask')) closeDrawer(); };
 document.querySelectorAll('.drawer-item').forEach(b => {
   b.addEventListener('click', () => closeDrawer());
@@ -1317,15 +1317,103 @@ async function checkUpdate() {
     btn.textContent = '检查';
   }
 }
+const SHOP_URL = 'https://xbone.fyi/shop';
+
+function fmtMB(n) {
+  if (!n || n <= 0) return '';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function setProg(phase, done, total, msg, pct) {
+  const box = $('updateProg');
+  if (!box) return;
+  box.classList.remove('hidden');
+  $('updateProgFill').style.width = (pct || 0) + '%';
+  const size = total > 0 ? `${fmtMB(done)} / ${fmtMB(total)}` : fmtMB(done);
+  $('updateProgMsg').textContent = msg + (size ? ' ' + size : '');
+  $('updateProgPct').textContent = (pct || 0) + '%';
+}
+async function pollUpdateProgress(stopWhenDone) {
+  let stall = 0;
+  let lastDone = -1;
+  while (true) {
+    let d = null;
+    try {
+      d = await api('/api/updates/progress');
+    } catch (e) {
+      // 面板正在重启时会断开，说明已经在替换了
+      setProg('install', 0, 0, '面板正在重启，稍等后会自动刷新…', 100);
+      return;
+    }
+    if (!d) return;
+    const phase = d.phase || '';
+    if (phase === 'download') {
+      setProg('download', d.done, d.total, '正在下载新版本', d.percent);
+      stall = d.done === lastDone ? stall + 1 : 0;
+      lastDone = d.done;
+      if (stall >= 20 && d.total > 0) {
+        $('updateProgMsg').textContent = '下载好像卡住了，可以关掉页面重试';
+      }
+    } else if (phase === 'install') {
+      setProg('install', 0, 0, '下载完成，正在替换并重启面板…', 100);
+      if (stopWhenDone) return;
+    } else if (phase === 'error') {
+      $('updateError').textContent = d.msg || '更新失败';
+      $('updateError').classList.remove('hidden');
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
+// 右上角悬浮菜单
+if ($('fabBtn')) {
+  $('fabBtn').onclick = (e) => {
+    e.stopPropagation();
+    const p = $('fabPanel');
+    const willShow = p.classList.contains('hidden');
+    p.classList.toggle('hidden', !willShow);
+    if (willShow) loadFabMe();
+  };
+  document.addEventListener('click', (e) => {
+    if (!$('fabWrap').contains(e.target)) $('fabPanel').classList.add('hidden');
+  });
+  $('fabShop').onclick = () => {
+    $('fabPanel').classList.add('hidden');
+    window.open(SHOP_URL, '_blank');
+  };
+  $('fabMe').onclick = () => {
+    $('fabPanel').classList.add('hidden');
+    if (typeof openDrawer === 'function') openDrawer();
+  };
+}
+async function loadFabMe() {
+  try {
+    const d = await api('/api/me');
+    const u = d.user || {};
+    const sub = d.subscription || {};
+    const name = u.email || u.username || '我的账号';
+    if ($('fabName')) $('fabName').textContent = name;
+    const left = sub.transfer_enable && sub.transfer_enable > 0
+      ? '剩余 ' + Math.max(0, ((sub.transfer_enable - (sub.transfer_used || 0)) / 1073741824)).toFixed(1) + ' GB'
+      : (sub.plan_name || '查看账号');
+    if ($('fabSub')) $('fabSub').textContent = left;
+  } catch (e) {
+    if ($('fabSub')) $('fabSub').textContent = '查看账号';
+  }
+}
+
 if ($('checkUpdateBtn')) {
   $('checkUpdateBtn').onclick = checkUpdate;
   $('applyUpdateBtn').onclick = async () => {
     const btn = $('applyUpdateBtn');
     btn.disabled = true;
-    btn.textContent = '正在下载并替换…';
+    btn.textContent = '正在下载…';
+    setProg('download', 0, 0, '正在下载新版本', 0);
+    pollUpdateProgress(true);
     try {
       await api('/api/updates/apply', 'POST');
       btn.textContent = '更新完成，正在重启…';
+      setProg('install', 0, 0, '正在替换面板程序，约 5 秒后自动刷新…', 100);
       setTimeout(() => location.reload(), 8000);
     } catch (e) {
       $('updateError').textContent = e.message;
