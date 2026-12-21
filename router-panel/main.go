@@ -790,13 +790,7 @@ func main() {
 			return
 		}
 		arch := panelAssetArch()
-		var target *ghAsset
-		for i := range rel.Assets {
-			if strings.HasSuffix(rel.Assets[i].Name, "-linux-"+arch) {
-				target = &rel.Assets[i]
-				break
-			}
-		}
+		target := pickLatestAsset(rel, arch)
 		latest := ""
 		if target != nil {
 			latest = parseBuildFromAsset(target.Name)
@@ -834,13 +828,7 @@ func main() {
 			return
 		}
 		arch := panelAssetArch()
-		var target *ghAsset
-		for i := range rel.Assets {
-			if strings.HasSuffix(rel.Assets[i].Name, "-linux-"+arch) {
-				target = &rel.Assets[i]
-				break
-			}
-		}
+		target := pickLatestAsset(rel, arch)
 		if target == nil {
 			writeErr(w, http.StatusNotFound, "未找到适配 "+arch+" 的面板程序")
 			return
@@ -1058,9 +1046,10 @@ func healthChecks(cfg *config.Config, client *xboard.Client, coreMgr *core.Manag
 
 // ghAsset GitHub Release 资产。
 type ghAsset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-	Size int64  `json:"size"`
+	Name      string    `json:"name"`
+	URL       string    `json:"browser_download_url"`
+	Size      int64     `json:"size"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ghRelease GitHub Release 概要。
@@ -1104,6 +1093,22 @@ func panelAssetArch() string {
 	default:
 		return runtime.GOARCH
 	}
+}
+
+// pickLatestAsset 在同架构资产中取最后上传的那一个。
+// GitHub 的 assets 数组按名称排序（新包可能排在旧包前面），不能直接取首个匹配项。
+func pickLatestAsset(rel *ghRelease, arch string) *ghAsset {
+	var best *ghAsset
+	for i := range rel.Assets {
+		a := &rel.Assets[i]
+		if !strings.HasSuffix(a.Name, "-linux-"+arch) {
+			continue
+		}
+		if best == nil || a.UpdatedAt.After(best.UpdatedAt) {
+			best = a
+		}
+	}
+	return best
 }
 
 // parseBuildFromAsset 从 xbone-panel-<hash>-linux-<arch> 中取出 hash。

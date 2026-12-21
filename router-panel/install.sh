@@ -98,7 +98,16 @@ resolve_panel_asset() {
   done
   name=""
   if [ -n "$got" ]; then
-    name="$(tr -d ' \n' < "$json" | grep -o "\"name\":\"xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" | head -1 | sed 's/.*"\(xbone[^"]*\)"/\1/')"
+    # release 里会同时留着几次构建的产物，且 GitHub 的 assets 按名称排序，
+    # 直接取第一个匹配项会拿到旧版本；这里按 updated_at 取最新的一条。
+    name="$(tr -d ' \n' < "$json" \
+      | sed 's/},{/}\n{/g' \
+      | grep "xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" \
+      | sed -n 's/.*"name":"\(xbone[^"]*\)".*"updated_at":"\([^"]*\)".*/\2 \1/p' \
+      | sort -r | head -1 | cut -d' ' -f2)"
+    if [ -z "$name" ]; then
+      name="$(tr -d ' \n' < "$json" | grep -o "\"name\":\"xbone-panel-[0-9a-fA-F]\{6,40\}-${arch}\"" | head -1 | sed 's/.*"\(xbone[^"]*\)"/\1/')"
+    fi
   fi
   rm -f "$json"
   if [ -n "$name" ]; then

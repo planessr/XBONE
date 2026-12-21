@@ -100,9 +100,13 @@ jobs:
           # 每族保留最近 3 个哈希，本版哈希永远保留。
           gh release view latest --json assets -q '.assets[] | [.name, .createdAt] | @tsv' > /tmp/assets.tsv || true
           for FAM in XBONE xbone-panel; do
+            # 面板只保留本版：一个 release 里留多个哈希会让「按名称取资产」的
+            # 安装/检查更新逻辑取到旧包，客户端包继续保留最近 3 个。
+            KEEP=3
+            [ "$FAM" = "xbone-panel" ] && KEEP=1
             awk -F'\t' -v fam="$FAM" '$1 ~ ("^" fam "-") { n=$1; sub("^" fam "-", "", n); split(n, p, "-"); print p[1] "\t" $2 }' /tmp/assets.tsv \
               | awk -F'\t' '{ if ($2 > t[$1]) t[$1] = $2 } END { for (h in t) printf "%s\t%s\n", h, t[h] }' \
-              | sort -k2,2 | tail -3 | cut -f1 > /tmp/keep.txt
+              | sort -k2,2 | tail -$KEEP | cut -f1 > /tmp/keep.txt
             echo "$SHORT" >> /tmp/keep.txt
             echo "[$FAM] 保留: $(tr '\n' ' ' < /tmp/keep.txt)"
             awk -F'\t' -v fam="$FAM" -v keepfile=/tmp/keep.txt 'BEGIN { while ((getline line < keepfile) > 0) if (line != "") k[line] = 1 }
