@@ -304,6 +304,13 @@ class UpdateController extends Controller
         if (str_ends_with($n, '.appimage')) {
             return ['platform' => 'linux-desktop', 'kind' => 'appimage', 'arch' => 'amd64', 'label' => 'AppImage（通用）'];
         }
+        // 软路由面板裸二进制（无扩展名）：xbone-panel-<hash>-linux-<arch>
+        // 终端里 install.sh 拉的就是它，必须出现在下载页/发布页
+        if (preg_match('/^xbone-panel-[0-9a-f]{6,40}-linux-([a-z0-9]+)$/', $n, $mb)) {
+            $arch = $mb[1];
+            return ['platform' => 'linux', 'kind' => 'bin', 'arch' => $arch,
+                'label' => '软路由 / Linux 裸二进制（' . $arch . '，脚本更新用）'];
+        }
         if (str_ends_with($n, '.ipk')) {
             if (str_contains($n, 'amd64') || str_contains($n, 'x86_64')) {
                 return ['platform' => 'linux', 'kind' => 'ipk', 'arch' => 'amd64', 'label' => 'x86_64 软路由（.ipk）'];
@@ -1029,7 +1036,11 @@ class UpdateController extends Controller
                 if ($name === '' || !is_file($this->mirrorDir() . '/' . $name)) {
                     continue;
                 }
-                if (stripos($name, $version) === false) {
+                // 面板包和客户端包是两条构建线，哈希本来就不同：
+                // 面板文件只校验存在，不再要求文件名里带这条记录的版本号，
+                // 否则面板包会被当成“幽灵记录”整条丢掉（发布页看不到、面板也查不到更新）
+                $isPanelFile = stripos($name, 'xbone-panel-') === 0;
+                if (!$isPanelFile && stripos($name, $version) === false) {
                     continue;
                 }
                 $hasFile = true;

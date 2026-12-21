@@ -792,7 +792,19 @@ func main() {
 			"apply_supported": os.Geteuid() == 0,
 		}
 
-		// 1) 先问我们自己的发布服务（gly.xbone.fyi），路由器能直连
+		// 1) 最直接的一条：镜像固定别名指向哪个文件，文件名里就是版本号
+		if latest, err := panelAliasBuild(cfg.PanelURL, arch); err == nil {
+			out["latest"] = latest
+			out["has_update"] = latest != Version
+			out["source"] = "mirror"
+			out["download_name"] = panelDownloadName()
+			writeJSON(w, http.StatusOK, out)
+			return
+		} else {
+			log.Printf("镜像别名取版本失败，改为读清单: %v", err)
+		}
+
+		// 2) 再问发布页清单
 		m, panelErr := fetchPanelManifest(cfg.PanelURL, Version)
 		if panelErr == nil {
 			assetName, assetURL := panelAssetFromManifest(m, arch)
@@ -1157,13 +1169,34 @@ func parseBuildFromAsset(name string) string {
 // ---- 更新检查：优先问我们自己的发布服务，GitHub 只当兜底 ----
 
 // panelManifestEntry 发布服务清单里的一个版本。
+// downloadMap 兼容服务端两种写法：有包时是对象，没有该平台的包时会返回空数组 []。
+// 直接声明成 map[string]string 会报 cannot unmarshal array into Go struct。
+type downloadMap map[string]string
+
+func (d *downloadMap) UnmarshalJSON(raw []byte) error {
+	*d = downloadMap{}
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var asMap map[string]string
+	if err := json.Unmarshal(raw, &asMap); err == nil {
+		*d = asMap
+		return nil
+	}
+	var asList []json.RawMessage
+	if err := json.Unmarshal(raw, &asList); err == nil {
+		return nil // 空数组：这个平台暂时没有包
+	}
+	return fmt.Errorf("downloads 字段格式异常")
+}
+
 type panelManifestEntry struct {
-	Version     string            `json:"version"`
-	Build       string            `json:"build"`
-	PublishedAt string            `json:"published_at"`
-	Notes       string            `json:"notes"`
-	Size        int64             `json:"size"`
-	Downloads   map[string]string `json:"downloads"`
+	Version     string      `json:"version"`
+	Build       string      `json:"build"`
+	PublishedAt string      `json:"published_at"`
+	Notes       string      `json:"notes"`
+	Size        int64       `json:"size"`
+	Downloads   downloadMap `json:"downloads"`
 }
 
 type panelManifest struct {
@@ -1176,6 +1209,52 @@ type manifestEnvelope struct {
 	Data *panelManifest `json:"data"`
 }
 
+
+
+// panelAliasBuild 直接问镜像「固定别名现在指向哪个文件」，
+// 从下载响应里的文件名取版本号。不依赖清单里有没有面板条目。
+func panelAliasBuild(base, arch string) (string, error) {
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if base == "" {
+		return "", fmt.Errorf("未配置发布服务地址")
+	}
+	target := base + "/app/download/" + url.PathEscape(panelDownloadName())
+	var lastErr error
+	for _, method := range []string{http.MethodHead, http.MethodGet} {
+		req, err := http.NewRequest(method, target, nil)
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("User-Agent", "xbone-router-panel")
+		if method == http.MethodGet {
+			req.Header.Set("Range", "bytes=0-0")
+		}
+		client := &http.Client{Timeout: 20 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		name := ""
+		if cd := resp.Header.Get("Content-Disposition"); cd != "" {
+			if i := strings.LastIndex(cd, "filename="); i >= 0 {
+				name = strings.Trim(cd[i+len("filename="):], " \";'")
+			}
+		}
+		if name == "" && resp.Request != nil && resp.Request.URL != nil {
+			name = path.Base(resp.Request.URL.Path)
+		}
+		resp.Body.Close()
+		if b := parseBuildFromAsset(name); b != "" {
+			return b, nil
+		}
+		lastErr = fmt.Errorf("下载响应里没有版本号（HTTP %d）", resp.StatusCode)
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("无法判定镜像版本")
+	}
+	return "", lastErr
+}
 
 // panelAssetFromManifest 从清单里取面板包自己的直链。
 // 清单顶层的 build 是客户端那批包的版本号，面板不能拿它当自己的版本，
