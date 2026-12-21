@@ -285,8 +285,10 @@ do_install() {
   need_root || return 1
 
   # 1. 架构探测
+  # 默认总是取线上最新构建：脚本本身可能是几天前下载的，写死的 PANEL_BUILD
+  # 会把用户钉在旧版本上。需要指定版本时用 PANEL_BUILD=<hash> 覆盖。
   detect_arch || return 1
-  asset="$(resolve_panel_asset)"
+  asset="$(PANEL_BUILD= resolve_panel_asset)"
   echo ">> 架构 $arch -> $asset"
 
   # 2. 下载对应二进制
