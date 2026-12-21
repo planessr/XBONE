@@ -133,7 +133,9 @@ function renderUsage(s) {
   const pct = total > 0 ? Math.min(100, used / total) : 0;
   $('usagePct').textContent = `${(pct * 100).toFixed(0)}% 已用`;
   $('usageFill').style.width = (pct * 100).toFixed(1) + '%';
-  $('usageUsed').textContent = fmtBytes(used);
+  // 与客户端一致：突出「剩余」，百分比仍按已用占比
+  const left = total > used ? total - used : 0;
+  $('usageUsed').textContent = fmtBytes(total > 0 ? left : 0);
   $('usageTotal').textContent = total > 0 ? ' / ' + fmtBytes(total) : ' / 0 B';
   $('usageExpire').textContent = fmtTime(s.expired_at);
 }
@@ -169,17 +171,19 @@ function currentGroup(groups) {
 // ---- 当前节点横条（对齐客户端 NodeSelectorBar） ----
 function updateNodeBar(groups, nodes) {
   const lat = $('nodeBarLat');
+  const label = $('nodeBarLabel');
+  if (label) label.textContent = '服务器 · 自动选择';
   if (!state.coreAlive) {
-    $('nodeBarName').textContent = '代理未启动';
-    lat.textContent = '';
-    lat.className = 'node-lat idle';
+    $('nodeBarName').textContent = '连接后选择服务器';
+    lat.textContent = '--';
+    lat.className = 'delay-chip idle';
     return;
   }
   const g = currentGroup(groups);
   if (!g) {
     $('nodeBarName').textContent = '暂无可切换节点';
     lat.textContent = '--';
-    lat.className = 'node-lat idle';
+    lat.className = 'delay-chip idle';
     return;
   }
   const name = g.now || g.all[0] || '';
@@ -187,7 +191,8 @@ function updateNodeBar(groups, nodes) {
   const d = n.delay || 0;
   $('nodeBarName').textContent = name || '暂无可切换节点';
   lat.textContent = d > 0 ? `${d} ms` : '--';
-  lat.className = 'node-lat ' + delayClass(d);
+  const dc = delayClass(d);
+  lat.className = 'delay-chip ' + (dc === 'good' ? 'ok' : dc === 'warn' ? 'mid' : dc === 'idle' ? 'idle' : 'bad');
 }
 
 // ---- 主开关：运行中红色停止 / 未运行绿色启动 ----
@@ -234,7 +239,6 @@ function autoFetchSubscription() {
 }
 
 async function loadCore() {
-  const status = $('coreStatus');
   let procRunning = false, alive = false;
   try {
     const st = await api('/api/core/status');
@@ -248,14 +252,23 @@ async function loadCore() {
   state.coreRunning = procRunning;
   state.coreAlive = alive;
 
-  const proc = procRunning ? '进程运行中' : '进程未启动';
-  if (alive) {
-    status.textContent = `已连接 · ${proc}`;
-    status.className = 'badge ok';
+  // 三态：运行中绿点 / 未运行红点 / 重启中黄点
+  const dot = $('coreDot');
+  const dotText = $('coreStateText');
+  if (state.coreRestarting) {
+    dot.className = 'dot warn';
+    dotText.textContent = '重启中';
+  } else if (alive && procRunning) {
+    dot.className = 'dot ok';
+    dotText.textContent = '运行中';
+  } else if (procRunning) {
+    dot.className = 'dot warn';
+    dotText.textContent = '启动中';
   } else {
-    status.textContent = `未连接 · ${proc}`;
-    status.className = 'badge bad';
+    dot.className = 'dot bad';
+    dotText.textContent = '未运行';
   }
+  state.coreRestarting = false;
 
   try {
     await api('/api/core/version');
@@ -402,7 +415,7 @@ function syncTimer() {
     runStart = 0;
     if (runTimer) { clearInterval(runTimer); runTimer = null; }
     const label = $('powerRuntime');
-    if (label) label.textContent = '';
+    if (label) label.textContent = '自动选择延迟最低的节点';
   }
 }
 function updateRuntime() {
@@ -412,7 +425,7 @@ function updateRuntime() {
   const hh = String(Math.floor(s / 3600)).padStart(2, '0');
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
   const ss = String(s % 60).padStart(2, '0');
-  label.textContent = `运行时间: ${hh}:${mm}:${ss}`;
+  label.textContent = `运行时长 ${hh}:${mm}:${ss} · 已加密传输`;
 }
 
 async function loadTraffic() {
@@ -705,6 +718,9 @@ async function loadNotices() {
     const data = await api('/api/notices');
     const list = (data.list || []).filter(n => n.show !== false);
     if (!list.length) { $('noticeList').innerHTML = '<p class="empty">暂无公告</p>'; return; }
+    state.noticeStamp = String((list[0] && (list[0].updated_at || list[0].created_at)) || '');
+    const seen = localStorage.getItem('xbNoticeSeen') || '';
+    $('noticeDot').classList.toggle('hidden', !state.noticeStamp || state.noticeStamp === seen);
     renderPaged('noticeList', list, n => `
       <div class="list-item">
         <div class="item-head"><span class="item-title">${escapeHtml(n.title)}</span><span class="item-meta">${fmtTime(n.updated_at || n.created_at)}</span></div>
@@ -951,25 +967,36 @@ $('powerBtn').onclick = async () => {
   } catch (e) { alert(e.message); btn.disabled = false; }
 };
 // 重启内核（小图标按钮）
-$('restartCore').onclick = async () => {
+$('restartCore').onclick = async (ev) => {
+  ev.stopPropagation();
   const btn = $('restartCore');
   btn.classList.add('spinning');
+  state.coreRestarting = true;
+  $('coreDot').className = 'dot warn';
+  $('coreStateText').textContent = '重启中';
   try {
     await api('/api/core/restart', 'POST');
     setTimeout(loadCore, 1500);
-  } catch (e) { alert(e.message); }
+  } catch (e) {
+    state.coreRestarting = false;
+    alert(e.message);
+    loadCore();
+  }
   btn.classList.remove('spinning');
 };
-// 节点横条「切换」→ 打开悬浮选择面板
-$('nodeSwitch').onclick = () => openSheet();
+// 节点横条 → 打开悬浮选择面板
+$('nodeBar').onclick = () => openSheet();
 $('sheetClose').onclick = () => closeSheet();
 $('sheetMask').onclick = (e) => { if (e.target === $('sheetMask')) closeSheet(); };
 // 用量卡刷新：拉取最新订阅，按钮动效 转圈 → 成功对勾 / 失败叉号，随后复位
 const refreshBtn = $('usageRefresh');
+const REFRESH_HTML = refreshBtn.innerHTML;
+const CHECK_HTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg>';
+const CROSS_HTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 let refreshTimer = null;
 function resetRefreshBtn() {
   refreshBtn.classList.remove('spinning', 'ok', 'err');
-  refreshBtn.textContent = '↻';
+  refreshBtn.innerHTML = REFRESH_HTML;
 }
 refreshBtn.onclick = async () => {
   if (refreshBtn.classList.contains('spinning')) return;
@@ -980,12 +1007,12 @@ refreshBtn.onclick = async () => {
     await Promise.allSettled([loadMe(), loadCore()]);
     refreshBtn.classList.remove('spinning');
     refreshBtn.classList.add('ok');
-    refreshBtn.textContent = '✓';
+    refreshBtn.innerHTML = CHECK_HTML;
     if (res && res.warning) alert(res.warning);
   } catch (e) {
     refreshBtn.classList.remove('spinning');
     refreshBtn.classList.add('err');
-    refreshBtn.textContent = '✕';
+    refreshBtn.innerHTML = CROSS_HTML;
     alert('获取订阅失败：' + e.message);
   } finally {
     refreshBtn.disabled = false;
@@ -994,7 +1021,14 @@ refreshBtn.onclick = async () => {
   }
 };
 // 顶栏入口
-$('topMeBtn').onclick = () => switchTab('me');
+$('menuBtn').onclick = () => openDrawer();
+$('drawerMask').onclick = (e) => { if (e.target === $('drawerMask')) closeDrawer(); };
+document.querySelectorAll('.drawer-item').forEach(b => {
+  b.addEventListener('click', () => closeDrawer());
+});
+$('noticeBtn').onclick = () => openNotices();
+$('noticeClose').onclick = () => $('noticeMask').classList.add('hidden');
+$('noticeMask').onclick = (e) => { if (e.target === $('noticeMask')) $('noticeMask').classList.add('hidden'); };
 $('topSupportBtn').onclick = () => {
   if (state.supportURL) window.open(state.supportURL, '_blank');
   else loadSupport();
@@ -1075,10 +1109,23 @@ $('settingsForm').onsubmit = async (e) => {
 };
 
 $('reloadCore').onclick = async () => {
+  const btn = $('reloadCore');
+  if (btn.classList.contains('spinning')) return;
+  btn.classList.add('spinning');
+  const dot = $('coreDot'), dotText = $('coreStateText');
+  const prevDot = dot.className, prevText = dotText.textContent;
+  dot.className = 'dot warn';
+  dotText.textContent = '重载中';
   try {
     await api('/api/core/reload', 'POST');
-    loadCore();
-  } catch (e) { alert(e.message); }
+    await loadCore();
+  } catch (e) {
+    dot.className = prevDot;
+    dotText.textContent = prevText;
+    alert(e.message);
+  } finally {
+    btn.classList.remove('spinning');
+  }
 };
 
 async function enterApp() {
@@ -1132,6 +1179,7 @@ function openSub(id) {
     tickets: () => loadTickets(),
     help: () => loadKnowledge(),
     health: () => loadHealth(),
+    update: () => checkUpdate(),
     settings: () => loadSettings(),
   };
   if (loaders[id]) { try { loaders[id](); } catch (e) { /* 忽略：页面本身会显示错误 */ } }
@@ -1170,3 +1218,99 @@ enterApp = async function () {
   await _origEnterApp();
   loadMeCard();
 };
+
+// ================= 侧边栏 =================
+function openDrawer() { $('drawerMask').classList.remove('hidden'); }
+function closeDrawer() { $('drawerMask').classList.add('hidden'); }
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeDrawer(); $('noticeMask').classList.add('hidden'); }
+});
+
+// ================= 公告 =================
+function openNotices() {
+  $('noticeMask').classList.remove('hidden');
+  $('noticeDot').classList.add('hidden'); // 打开后清除红点
+  if (state.noticeStamp) localStorage.setItem('xbNoticeSeen', state.noticeStamp);
+  const list = $('noticeList');
+  if (list && !list.children.length && !list.dataset.loading) {
+    list.dataset.loading = '1';
+    loadNotices().finally(() => delete list.dataset.loading);
+  }
+}
+
+// ================= 实时速率 =================
+function fmtSpeed(bytes) {
+  if (!bytes || bytes <= 0) return '0 B/s';
+  return fmtBytes(bytes) + '/s';
+}
+async function loadSpeed() {
+  try {
+    const d = await api('/api/core/traffic');
+    $('speedUp').textContent = fmtSpeed(d.up_bps);
+    $('speedDown').textContent = fmtSpeed(d.down_bps);
+    $('totalUp').textContent = fmtBytes(d.up_total || 0);
+    $('totalDown').textContent = fmtBytes(d.down_total || 0);
+  } catch { /* 内核未运行时静默 */ }
+}
+setInterval(loadSpeed, 2000);
+
+// ================= 检查更新 =================
+function relTime(v) {
+  if (!v) return '-';
+  const t = new Date(v);
+  if (isNaN(t.getTime())) return '-';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${t.getFullYear()}/${p(t.getMonth() + 1)}/${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+function renderUpdate(d) {
+  const rows = [
+    ['当前版本', d.current || 'dev'],
+    ['最新版本', d.latest || '-'],
+    ['设备架构', d.arch || '-'],
+  ];
+  $('updateInfo').innerHTML = rows.map(([k, v]) =>
+    `<div class="item"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const btn = $('applyUpdateBtn');
+  const err = $('updateError');
+  err.classList.add('hidden');
+  if (d.has_update) {
+    btn.classList.remove('hidden');
+    btn.disabled = !d.apply_supported;
+    btn.textContent = d.apply_supported ? '立即更新' : '请手动下载安装';
+  } else {
+    btn.classList.add('hidden');
+  }
+}
+async function checkUpdate() {
+  const btn = $('checkUpdateBtn');
+  btn.disabled = true;
+  btn.textContent = '检查中';
+  try {
+    const d = await api('/api/updates/check');
+    renderUpdate(d);
+  } catch (e) {
+    $('updateError').textContent = e.message;
+    $('updateError').classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '检查';
+  }
+}
+if ($('checkUpdateBtn')) {
+  $('checkUpdateBtn').onclick = checkUpdate;
+  $('applyUpdateBtn').onclick = async () => {
+    const btn = $('applyUpdateBtn');
+    btn.disabled = true;
+    btn.textContent = '正在下载并替换…';
+    try {
+      await api('/api/updates/apply', 'POST');
+      btn.textContent = '更新完成，正在重启…';
+      setTimeout(() => location.reload(), 8000);
+    } catch (e) {
+      $('updateError').textContent = e.message;
+      $('updateError').classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = '立即下载安装';
+    }
+  };
+}

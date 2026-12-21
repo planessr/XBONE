@@ -61,10 +61,10 @@ func (c *Controller) Version() (*Version, error) {
 func (c *Controller) Proxies() ([]Proxy, map[string]NodeInfo, error) {
 	var resp struct {
 		Proxies map[string]struct {
-			Type    string `json:"type"`
-			Now     string `json:"now"`
+			Type    string   `json:"type"`
+			Now     string   `json:"now"`
 			All     []string `json:"all"`
-			UDPMode bool `json:"udp"`
+			UDPMode bool     `json:"udp"`
 			History []struct {
 				Delay int `json:"delay"`
 			} `json:"history"`
@@ -151,4 +151,19 @@ func (c *Controller) do(method, path string, body any, out any) error {
 		return nil
 	}
 	return json.Unmarshal(raw, out)
+}
+
+// ConnectionsSnapshot 内核连接统计（用于计算实时速率）。
+type ConnectionsSnapshot struct {
+	DownloadTotal int64 `json:"downloadTotal"`
+	UploadTotal   int64 `json:"uploadTotal"`
+}
+
+// Connections 读取内核累计上下行字节。
+func (c *Controller) Connections() (*ConnectionsSnapshot, error) {
+	var out ConnectionsSnapshot
+	if err := c.do(http.MethodGet, "/connections", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

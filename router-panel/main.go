@@ -4,13 +4,20 @@ import (
 	"embed"
 	"encoding/json"
 	"flag"
+	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/planessr/xbone-router-panel/internal/auth"
@@ -23,6 +30,14 @@ import (
 
 //go:embed web
 var webFS embed.FS
+
+// Version 面板构建版本（CI 通过 -ldflags "-X main.Version=<hash>" 注入）。
+var Version = "dev"
+
+const (
+	releaseOwner = "planessr"
+	releaseRepo  = "XBONE"
+)
 
 func main() {
 	cfgPath := flag.String("config", "config.json", "配置文件路径（JSON）")
@@ -176,9 +191,9 @@ func main() {
 			supportURL += "&email=" + url.QueryEscape(email)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"available":   true,
-			"website_id":  id,
-			"url":         supportURL,
+			"available":  true,
+			"website_id": id,
+			"url":        supportURL,
 		})
 	})
 
@@ -726,6 +741,148 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": cfg.SettingsView()})
 	})
 
+	// ---- 实时速率（上下行，供首页速率卡） ----
+	var trafficMu sync.Mutex
+	var lastDown, lastUp int64
+	var lastAt time.Time
+	mux.HandleFunc("/api/core/traffic", func(w http.ResponseWriter, r *http.Request) {
+		res := map[string]any{"running": coreMgr.Running(), "down_bps": 0, "up_bps": 0,
+			"down_total": 0, "up_total": 0}
+		snap, err := coreCtl.Connections()
+		if err != nil {
+			writeJSON(w, http.StatusOK, res)
+			return
+		}
+		now := time.Now()
+		trafficMu.Lock()
+		if !lastAt.IsZero() {
+			if dt := now.Sub(lastAt).Seconds(); dt > 0.2 {
+				if d := snap.DownloadTotal - lastDown; d > 0 {
+					res["down_bps"] = int64(float64(d) / dt)
+				}
+				ifu := snap.UploadTotal - lastUp
+				if ifu > 0 {
+					res["up_bps"] = int64(float64(ifu) / dt)
+				}
+			}
+		}
+		lastDown, lastUp, lastAt = snap.DownloadTotal, snap.UploadTotal, now
+		trafficMu.Unlock()
+		res["down_total"] = snap.DownloadTotal
+		res["up_total"] = snap.UploadTotal
+		writeJSON(w, http.StatusOK, res)
+	})
+
+	// ---- 面板版本与在线更新 ----
+	mux.HandleFunc("/api/panel/version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"version": Version,
+			"arch":    runtime.GOARCH,
+			"os":      runtime.GOOS,
+			"go":      runtime.Version(),
+		})
+	})
+
+	mux.HandleFunc("/api/updates/check", func(w http.ResponseWriter, r *http.Request) {
+		rel, err := fetchLatestRelease()
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		arch := panelAssetArch()
+		var target *ghAsset
+		for i := range rel.Assets {
+			if strings.HasSuffix(rel.Assets[i].Name, "-linux-"+arch) {
+				target = &rel.Assets[i]
+				break
+			}
+		}
+		latest := ""
+		if target != nil {
+			latest = parseBuildFromAsset(target.Name)
+		}
+		hasUpdate := latest != "" && latest != Version
+		out := map[string]any{
+			"current":         Version,
+			"latest":          latest,
+			"has_update":      hasUpdate,
+			"arch":            arch,
+			"apply_supported": os.Geteuid() == 0,
+			"published_at":    rel.PublishedAt,
+			"notes":           rel.Body,
+		}
+		if target != nil {
+			out["download_url"] = target.URL
+			out["download_name"] = target.Name
+			out["size"] = target.Size
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+
+	mux.HandleFunc("/api/updates/apply", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeErr(w, http.StatusMethodNotAllowed, "方法不支持")
+			return
+		}
+		if os.Geteuid() != 0 {
+			writeErr(w, http.StatusForbidden, "当前进程不是 root，无法自动替换，请下载后手动安装")
+			return
+		}
+		rel, err := fetchLatestRelease()
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		arch := panelAssetArch()
+		var target *ghAsset
+		for i := range rel.Assets {
+			if strings.HasSuffix(rel.Assets[i].Name, "-linux-"+arch) {
+				target = &rel.Assets[i]
+				break
+			}
+		}
+		if target == nil {
+			writeErr(w, http.StatusNotFound, "未找到适配 "+arch+" 的面板程序")
+			return
+		}
+		latest := parseBuildFromAsset(target.Name)
+		if latest != "" && latest == Version {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version, "unchanged": true})
+			return
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "无法定位自身程序: "+err.Error())
+			return
+		}
+		if resolved, e := filepathEval(exe); e == nil {
+			exe = resolved
+		}
+		tmp := exe + ".new"
+		if err := downloadFile(target.URL, tmp); err != nil {
+			os.Remove(tmp)
+			writeErr(w, http.StatusBadGateway, "下载更新失败: "+err.Error())
+			return
+		}
+		if err := os.Chmod(tmp, 0o755); err != nil {
+			os.Remove(tmp)
+			writeErr(w, http.StatusInternalServerError, "设置权限失败: "+err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "restarting": true, "version": latest})
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			script := fmt.Sprintf("sleep 1; mv -f '%s' '%s' && chmod 0755 '%s'; "+
+				"(systemctl restart xbone-panel 2>/dev/null || /etc/init.d/xbone-panel restart 2>/dev/null || rc-service xbone-panel restart 2>/dev/null || true)",
+				tmp, exe, exe)
+			cmd := exec.Command("/bin/sh", "-c", script)
+			cmd.Stdout, cmd.Stderr = nil, nil
+			if err := cmd.Start(); err != nil {
+				log.Printf("更新重启失败: %v", err)
+			}
+		}()
+	})
+
 	// ---- 静态前端 ----
 	staticFS, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(staticFS)))
@@ -897,4 +1054,94 @@ func healthChecks(cfg *config.Config, client *xboard.Client, coreMgr *core.Manag
 	}
 
 	return map[string]any{"score": score, "checks": items}
+}
+
+// ghAsset GitHub Release 资产。
+type ghAsset struct {
+	Name string `json:"name"`
+	URL  string `json:"browser_download_url"`
+	Size int64  `json:"size"`
+}
+
+// ghRelease GitHub Release 概要。
+type ghRelease struct {
+	Tag         string    `json:"tag_name"`
+	Body        string    `json:"body"`
+	PublishedAt time.Time `json:"published_at"`
+	Assets      []ghAsset `json:"assets"`
+}
+
+func fetchLatestRelease() (*ghRelease, error) {
+	endpoint := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/tags/latest", releaseOwner, releaseRepo)
+	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "xbone-router-panel")
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("无法访问 GitHub：%w", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub 返回 %d", resp.StatusCode)
+	}
+	var rel ghRelease
+	if err := json.Unmarshal(raw, &rel); err != nil {
+		return nil, fmt.Errorf("解析版本信息失败: %w", err)
+	}
+	return &rel, nil
+}
+
+// panelAssetArch 把 Go 架构映射为发布资产后缀。
+func panelAssetArch() string {
+	switch runtime.GOARCH {
+	case "arm":
+		return "armv7"
+	default:
+		return runtime.GOARCH
+	}
+}
+
+// parseBuildFromAsset 从 xbone-panel-<hash>-linux-<arch> 中取出 hash。
+func parseBuildFromAsset(name string) string {
+	trimmed := strings.TrimPrefix(name, "xbone-panel-")
+	idx := strings.Index(trimmed, "-linux-")
+	if idx <= 0 {
+		return ""
+	}
+	return trimmed[:idx]
+}
+
+func downloadFile(rawURL, dst string) error {
+	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "xbone-router-panel")
+	client := &http.Client{Timeout: 5 * time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	if _, err := io.Copy(out, resp.Body); err != nil {
+		return err
+	}
+	return out.Sync()
+}
+
+func filepathEval(p string) (string, error) {
+	return filepath.EvalSymlinks(p)
 }

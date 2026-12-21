@@ -22,12 +22,13 @@ jobs:
         run: |
           set -e
           mkdir -p ../dist-panel
+          LDFLAGS="-s -w -X main.Version=${GITHUB_SHA:0:7}"
           # amd64
-          GOOS=linux GOARCH=amd64 go build -o ../dist-panel/xbone-panel-linux-amd64 .
+          GOOS=linux GOARCH=amd64 go build -ldflags "$LDFLAGS" -o ../dist-panel/xbone-panel-linux-amd64 .
           # arm64
-          GOOS=linux GOARCH=arm64 go build -o ../dist-panel/xbone-panel-linux-arm64 .
+          GOOS=linux GOARCH=arm64 go build -ldflags "$LDFLAGS" -o ../dist-panel/xbone-panel-linux-arm64 .
           # armv7
-          GOOS=linux GOARCH=arm GOARM=7 go build -o ../dist-panel/xbone-panel-linux-armv7 .
+          GOOS=linux GOARCH=arm GOARM=7 go build -ldflags "$LDFLAGS" -o ../dist-panel/xbone-panel-linux-armv7 .
           # OpenWrt / iStoreOS ipk 包（含 procd 开机服务注册）
           sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-amd64 amd64 latest ../dist-panel
           sh scripts/build-ipk.sh ../dist-panel/xbone-panel-linux-arm64 arm64 latest ../dist-panel
