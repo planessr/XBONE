@@ -814,30 +814,8 @@ func main() {
 			writeJSON(w, http.StatusOK, out)
 			return
 		}
-		log.Printf("发布服务检查更新失败，回退 GitHub: %v", panelErr)
-
-		// 2) 兜底：GitHub Release
-		rel, err := fetchLatestRelease()
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, "发布服务不可用（"+panelErr.Error()+"）；"+err.Error())
-			return
-		}
-		target := pickLatestAsset(rel, arch)
-		latest := ""
-		if target != nil {
-			latest = parseBuildFromAsset(target.Name)
-		}
-		out["source"] = "github"
-		out["latest"] = latest
-		out["has_update"] = latest != "" && latest != Version
-		out["published_at"] = rel.PublishedAt
-		out["notes"] = rel.Body
-		if target != nil {
-			out["download_url"] = target.URL
-			out["download_name"] = target.Name
-			out["size"] = target.Size
-		}
-		writeJSON(w, http.StatusOK, out)
+		log.Printf("发布服务检查更新失败: %v", panelErr)
+		writeErr(w, http.StatusBadGateway, "发布服务不可用："+panelErr.Error())
 	})
 
 	mux.HandleFunc("/api/updates/apply", func(w http.ResponseWriter, r *http.Request) {
@@ -849,7 +827,6 @@ func main() {
 			writeErr(w, http.StatusForbidden, "当前进程不是 root，无法自动替换，请下载后手动安装")
 			return
 		}
-		arch := panelAssetArch()
 		base := strings.TrimRight(strings.TrimSpace(cfg.PanelURL), "/")
 
 		// 版本信息同样先问自家发布服务
@@ -878,25 +855,6 @@ func main() {
 				downloaded = true
 			} else {
 				errs = append(errs, "镜像 "+err.Error())
-			}
-		}
-		// 2) 兜底：GitHub Release 资产
-		if !downloaded {
-			if rel, err := fetchLatestRelease(); err == nil {
-				if t := pickLatestAsset(rel, arch); t != nil {
-					if e2 := downloadFile(t.URL, tmp); e2 == nil {
-						downloaded = true
-						if latest == "" {
-							latest = parseBuildFromAsset(t.Name)
-						}
-					} else {
-						errs = append(errs, "GitHub "+e2.Error())
-					}
-				} else {
-					errs = append(errs, "GitHub 无 "+arch+" 资产")
-				}
-			} else {
-				errs = append(errs, "GitHub "+err.Error())
 			}
 		}
 		if !downloaded {
