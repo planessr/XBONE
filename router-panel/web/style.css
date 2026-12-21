@@ -457,42 +457,60 @@ button { font-family: inherit; font-size: 14px; cursor: pointer; border: 0; }
 #sub-update .primary { margin-top: 14px; }
 .usage-pct { margin-left: 8px; font-size: 10.5px; color: var(--text-dim); }
 
-/* ---- 右上角悬浮入口：头像 + 商城 ---- */
-.topbar-actions { padding-right: 46px; }
-.fab-wrap {
-  position: fixed; top: 9px; right: 10px; z-index: 60;
-  display: flex; flex-direction: column; align-items: flex-end;
+/* ---- 右上角「我的」：与其它顶部按钮同款，点开向左下展开 ---- */
+.me-wrap { position: relative; display: inline-flex; }
+.me-pop {
+  position: absolute; top: 52px; right: 0; width: 282px;
+  max-height: calc(100vh - 78px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: #151A2E; border: 1px solid rgba(255,255,255,.1);
+  border-radius: 16px; box-shadow: 0 24px 48px rgba(0,0,0,.6);
+  overflow: hidden; z-index: 80; text-align: left;
 }
-.fab-btn {
-  width: 36px; height: 36px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.16);
-  background: linear-gradient(140deg, #2AA9A0, #17607F);
-  color: #EAF6F5; display: grid; place-items: center;
-  box-shadow: 0 6px 16px rgba(0,0,0,.4);
-  cursor: pointer; padding: 0;
-}
-.fab-btn:active { transform: scale(.94); }
-.fab-panel {
-  margin-top: 8px; width: 194px; padding: 6px;
-  background: #171C31; border: 1px solid rgba(255,255,255,.1);
-  border-radius: 14px; box-shadow: 0 20px 44px rgba(0,0,0,.55);
-}
-.fab-panel.hidden { display: none; }
-.fab-item {
+.me-pop.hidden { display: none; }
+.me-head { display: flex; align-items: center; gap: 9px; padding: 13px 14px 10px; }
+.me-avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(150deg,#4B5BE8,#7A63F0); color: #EEF0FF; }
+.me-mail { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: #E8ECF8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-link { border: 0; background: transparent; color: #8E9AB8; font-size: 11.5px; cursor: pointer; padding: 2px 0 2px 6px; }
+.me-flow { font-size: 15px; font-weight: 700; color: #E8ECF8; }
+.me-money { display: flex; align-items: center; text-align: center; }
+.me-money > div { flex: 1; }
+.me-money .mv { font-size: 17px; font-weight: 700; color: #F2C14E; }
+.me-money > div:last-child .mv { color: #E8ECF8; }
+.me-money .mk { font-size: 11px; color: #8E9AB8; margin-top: 2px; }
+.msep { width: 1px; height: 30px; background: rgba(255,255,255,.08); flex: 0 0 1px !important; }
+.me-grp { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.me-grp:last-child { border-bottom: 0; }
+.me-gh { font-size: 11px; color: #6C7896; letter-spacing: .06em; margin-bottom: 8px; }
+.me-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.me-mail { font-size: 13px; font-weight: 600; color: #E8ECF8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-plan { font-size: 10.5px; color: #F2C14E; border: 1px solid rgba(242,193,78,.45); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.me-sub { font-size: 11.5px; color: #8E9AB8; }
+.me-small { font-size: 11px; color: #8E9AB8; margin-top: 8px; }
+.me-big { font-size: 19px; font-weight: 700; color: #E8ECF8; margin-top: 2px; }
+.me-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; margin: 9px 0 4px; }
+.me-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg,#2AA9A0,#4FC7E8); transition: width .3s ease; }
+.me-act, .support-row {
   display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 9px 10px; border: 0; border-radius: 10px;
-  background: transparent; color: #E8ECF8; text-align: left; cursor: pointer;
+  padding: 9px 2px; border: 0; background: transparent;
+  color: #E8ECF8; text-align: left; cursor: pointer; border-radius: 10px;
 }
-.fab-item:active { background: rgba(255,255,255,.08); }
-.fab-ico {
+.me-act:active, .support-row:active { background: rgba(255,255,255,.05); }
+.me-ico {
   width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px;
   display: grid; place-items: center;
-  background: rgba(42,169,160,.18); color: #57D3C7;
+  background: rgba(42,169,160,.16); color: #57D3C7;
 }
-.fab-ico.shop { background: rgba(242,193,78,.16); color: #F2C14E; }
-.fab-txt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
-.fab-txt b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fab-txt i { font-size: 11px; color: #8E9AB8; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-ico.y { background: rgba(242,193,78,.16); color: #F2C14E; }
+.me-ico.p { background: rgba(126,140,255,.18); color: #9AA7FF; }
+.me-ico.g { background: rgba(88,196,255,.16); color: #6FD0FF; }
+.me-ico.b { background: rgba(160,170,255,.16); color: #A9B2FF; }
+.me-at { flex: 1; min-width: 0; }
+.me-at b { display: block; font-size: 13px; font-weight: 600; }
+.me-at i { display: block; font-size: 11px; color: #8E9AB8; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-chev { color: #5C6885; font-size: 16px; }
+.support-row { padding: 12px 2px; }
 
 /* ---- 检查更新：下载/安装进度 ---- */
 .upd-prog { margin-top: 12px; }
@@ -507,3 +525,16 @@ button { font-family: inherit; font-size: 14px; cursor: pointer; border: 0; }
   display: flex; justify-content: space-between; gap: 10px;
   margin-top: 6px; font-size: 11.5px; color: #8E9AB8;
 }
+
+/* ---- 顶栏版本胶囊 ---- */
+.ver-chip {
+  height: 26px; padding: 0 9px; border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05);
+  color: #9AA6C4; font-size: 11px; font-family: ui-monospace, Menlo, monospace;
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap;
+}
+.ver-chip:active { transform: scale(.96); }
+.ver-chip.has-new {
+  color: #FFD479; border-color: rgba(242,193,78,.55); background: rgba(242,193,78,.14);
+}
+.ver-chip .up { font-family: -apple-system, sans-serif; font-size: 11px; }

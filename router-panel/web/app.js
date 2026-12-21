@@ -1161,6 +1161,7 @@ async function enterApp() {
   loadCore();
   loadBusiness();
   autoFetchSubscription(); // 进主页后后台自动获取一次订阅，失败不阻断
+  refreshVersion(true); // 每次进页面静默查一次更新，有新版就在版本胶囊上加个 ↑
 }
 
 // 启动：先确认是否需要面板口令
@@ -1317,7 +1318,6 @@ async function checkUpdate() {
     btn.textContent = '检查';
   }
 }
-const SHOP_URL = 'https://xbone.fyi/shop';
 
 function fmtMB(n) {
   if (!n || n <= 0) return '';
@@ -1365,41 +1365,168 @@ async function pollUpdateProgress(stopWhenDone) {
   }
 }
 
-// 右上角悬浮菜单
-if ($('fabBtn')) {
-  $('fabBtn').onclick = (e) => {
-    e.stopPropagation();
-    const p = $('fabPanel');
-    const willShow = p.classList.contains('hidden');
-    p.classList.toggle('hidden', !willShow);
-    if (willShow) loadFabMe();
-  };
-  document.addEventListener('click', (e) => {
-    if (!$('fabWrap').contains(e.target)) $('fabPanel').classList.add('hidden');
-  });
-  $('fabShop').onclick = () => {
-    $('fabPanel').classList.add('hidden');
-    window.open(SHOP_URL, '_blank');
-  };
-  $('fabMe').onclick = () => {
-    $('fabPanel').classList.add('hidden');
-    if (typeof openDrawer === 'function') openDrawer();
-  };
+// 右上角「我的」：与安卓「我的」页对齐，点头像向左下展开，不再走抽屉
+const SHOP_URL = 'https://xbone.fyi/shop';
+const GB = 1073741824;
+
+function humanSize(bytes) {
+  const n = Number(bytes || 0);
+  if (n >= 1024 * GB) return (n / 1024 / GB).toFixed(2) + ' TB';
+  if (n >= GB) return (n / GB).toFixed(2) + ' GB';
+  if (n >= 1048576) return (n / 1048576).toFixed(0) + ' MB';
+  return n > 0 ? (n / 1024).toFixed(0) + ' KB' : '0 B';
 }
-async function loadFabMe() {
+function closeMe() { const p = $('mePop'); if (p) p.classList.add('hidden'); }
+
+async function loadMePop() {
   try {
     const d = await api('/api/me');
     const u = d.user || {};
     const sub = d.subscription || {};
-    const name = u.email || u.username || '我的账号';
-    if ($('fabName')) $('fabName').textContent = name;
-    const left = sub.transfer_enable && sub.transfer_enable > 0
-      ? '剩余 ' + Math.max(0, ((sub.transfer_enable - (sub.transfer_used || 0)) / 1073741824)).toFixed(1) + ' GB'
-      : (sub.plan_name || '查看账号');
-    if ($('fabSub')) $('fabSub').textContent = left;
+    $('meMail').textContent = u.email || u.username || '未命名账号';
+    state.walletBalance = Number(u.balance || 0);
+    $('meBalBig').textContent = '¥' + state.walletBalance.toFixed(2);
+    const total = Number(sub.transfer_enable || 0);
+    const used = Number(sub.transfer_used || 0);
+    $('meLeft').textContent = humanSize(Math.max(0, total - used));
+    $('meTotal').textContent = '/ ' + humanSize(total);
+    const pct = total > 0 ? Math.min(100, Math.round(used * 100 / total)) : 0;
+    $('meBar').style.width = Math.max(pct, 1) + '%';
+    $('meExpire').textContent = sub.expired_at
+      ? (sub.expired_at > Date.now() / 1000 ? '到期 ' + fmtTime(sub.expired_at * 1000) : '已过期')
+      : '长期有效';
+    $('meSession').textContent = '本次 ' + humanSize(sub.transfer_used || 0);
+  } catch (e) {}
+  try {
+    const d = await api('/api/orders');
+    const list = d.list || d.data || [];
+    $('meOrdersSub').textContent = list.length
+      ? `${list.length} 笔 · 最近 ${list[0].status_text || '处理中'}`
+      : '还没有订单';
+  } catch (e) {}
+  try {
+    const d = await api('/api/invite');
+    const info = d.info || {};
+    const codes = info.codes || [];
+    const stat = info.stat || [];
+    window.__inviteCode = (codes.find(c => c.status) || codes[0] || {}).code || '';
+    const comm = Number(stat[4] || 0) / 100;
+    $('meCommBig').textContent = '¥' + comm.toFixed(2);
+    $('meInviteSub').textContent = `已邀请 ${stat[0] ?? 0} 人 · 可用佣金 ¥${comm.toFixed(2)}`;
+  } catch (e) {}
+  try {
+    const v = await api('/api/panel/version');
+    $('meUpdateSub').textContent = '当前版本 ' + String(v.version || 'dev').slice(0, 7);
+  } catch (e) {}
+  try {
+    const sup = await api('/api/support');
+    if (sup && sup.url) state.supportURL = sup.url;
+  } catch (e) {}
+}
+
+if ($('meBtn')) {
+  $('meBtn').onclick = (e) => {
+    e.stopPropagation();
+    const pop = $('mePop');
+    const willShow = pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willShow);
+    if (willShow) loadMePop();
+  };
+  document.addEventListener('click', (e) => {
+    if ($('meWrap') && !$('meWrap').contains(e.target)) closeMe();
+  });
+  const go = (id, fn) => {
+    const el = $(id);
+    if (el) el.onclick = () => { closeMe(); fn(); };
+  };
+  go('meOrders', () => openSub('orders'));
+  go('meUsage', () => openSub('traffic'));
+  go('meInvite', () => openSub('invite'));
+  go('meNotice', () => openNotices());
+  go('meHelp', () => openSub('help'));
+  go('meSupport', () => openSub('support'));
+  go('meBug', () => openSub('tickets'));
+  go('meUpdate', () => openSub('update'));
+  go('meSettings', () => openSub('settings'));
+  go('meShop', () => window.open(SHOP_URL, '_blank'));
+
+  const st = $('supportTicket');
+  if (st) st.onclick = () => openSub('tickets');
+  const so = $('supportOnline');
+  if (so) so.onclick = () => {
+    if (state.supportURL) { window.open(state.supportURL, '_blank'); return; }
+    loadSupport().then(() => {
+      if (state.supportURL) window.open(state.supportURL, '_blank');
+      else alert('在线客服暂未开通，先提交工单吧');
+    });
+  };
+}
+
+// ---- 顶栏版本胶囊：静默检测 + 点击手动检测 + 有更新弹窗引导 ----
+let verBusy = false;
+async function refreshVersion(silent) {
+  const chip = $('verChip');
+  if (!chip || verBusy) return;
+  verBusy = true;
+  if (!silent) { chip.classList.remove('has-new'); chip.textContent = '检查中…'; }
+  try {
+    const d = await api('/api/updates/check');
+    const cur = String(d.current || 'dev').slice(0, 7);
+    const latest = String(d.latest || '').slice(0, 7);
+    window.__hasUpdate = !!d.has_update && !!latest && latest !== cur;
+    window.__latestVer = latest;
+    window.__curVer = cur;
+    chip.textContent = 'v' + cur;
+    chip.classList.toggle('has-new', window.__hasUpdate);
+    if (window.__hasUpdate) {
+      const up = document.createElement('span');
+      up.className = 'up';
+      up.textContent = '↑';
+      chip.appendChild(up);
+      chip.title = '有新版本 ' + latest + '，点击更新';
+    } else {
+      chip.title = '已是最新版本，点击重新检测';
+    }
   } catch (e) {
-    if ($('fabSub')) $('fabSub').textContent = '查看账号';
+    chip.classList.remove('has-new');
+    chip.textContent = 'v' + (window.__curVer || '—');
+    chip.title = '检查更新失败：' + e.message;
+  } finally {
+    verBusy = false;
   }
+}
+
+async function applyUpdateNow() {
+  openSub('update');
+  const btn = $('applyUpdateBtn');
+  if (btn) { btn.classList.remove('hidden'); btn.disabled = true; btn.textContent = '正在下载…'; }
+  setProg('download', 0, 0, '正在下载新版本', 0);
+  pollUpdateProgress(true);
+  try {
+    await api('/api/updates/apply', 'POST');
+    if (btn) btn.textContent = '更新完成，正在重启…';
+    setProg('install', 0, 0, '正在替换面板程序，约 5 秒后自动刷新…', 100);
+    setTimeout(() => location.reload(), 8000);
+  } catch (e) {
+    $('updateError').textContent = e.message;
+    $('updateError').classList.remove('hidden');
+    if (btn) { btn.disabled = false; btn.textContent = '立即更新'; }
+  }
+}
+
+if ($('verChip')) {
+  $('verChip').onclick = async () => {
+    closeMe();
+    await refreshVersion(false);
+    if (!window.__hasUpdate) {
+      alert('当前已是最新版本 v' + (window.__curVer || '—'));
+      return;
+    }
+    const ok = confirm(
+      '发现新版本 ' + window.__latestVer + '（当前 v' + window.__curVer + '）\n\n' +
+      '现在更新吗？更新会替换面板程序并重启，配置与登录状态保留。');
+    if (ok) applyUpdateNow();
+  };
 }
 
 if ($('checkUpdateBtn')) {

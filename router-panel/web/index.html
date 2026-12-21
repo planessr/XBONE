@@ -26,19 +26,76 @@
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15 17l5-5-5-5M20 12H9"/><path d="M12 19H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>
       </button>
     </div>
-    <div class="fab-wrap" id="fabWrap">
-      <button id="fabBtn" class="fab-btn" aria-label="我的">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+    <button id="verChip" class="ver-chip" type="button" title="点击检查更新">v—</button>
+    <div class="me-wrap" id="meWrap">
+      <button id="meBtn" class="top-icon" aria-label="我的">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
       </button>
-      <div id="fabPanel" class="fab-panel hidden">
-        <button class="fab-item" id="fabMe" type="button">
-          <span class="fab-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
-          <span class="fab-txt"><b id="fabName">我的</b><i id="fabSub">查看账号</i></span>
-        </button>
-        <button class="fab-item" id="fabShop" type="button">
-          <span class="fab-ico shop"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9.5 5.6 4.8A1.4 1.4 0 0 1 6.9 4h10.2a1.4 1.4 0 0 1 1.3.8L20 9.5"/><path d="M4 9.5h16v1.2a3.2 3.2 0 0 1-6.4 0 3.2 3.2 0 0 1-3.2 0 3.2 3.2 0 0 1-6.4 0Z"/><path d="M5.5 13.5V20h13v-6.5"/></svg></span>
-          <span class="fab-txt"><b>商城</b><i>选套餐 / 续费</i></span>
-        </button>
+      <div id="mePop" class="me-pop hidden">
+        <div class="me-head">
+          <span class="me-avatar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+          <span class="me-mail" id="meMail">—</span>
+        </div>
+        <div class="me-grp" style="padding-top:0">
+          <div class="me-row"><span class="me-gh" style="margin:0">剩余流量</span>
+            <span class="me-flow"><b id="meLeft">—</b> <span class="me-sub" id="meTotal">/ —</span></span></div>
+          <div class="me-bar"><i id="meBar"></i></div>
+          <div class="me-row me-small"><span id="meExpire">—</span><span id="meSession">本次 0 B</span></div>
+        </div>
+        <div class="me-grp me-money">
+          <div><div class="mv" id="meCommBig">¥0.00</div><div class="mk">佣金</div></div>
+          <div class="msep"></div>
+          <div><div class="mv" id="meBalBig">¥0.00</div><div class="mk">余额</div></div>
+        </div>
+        <div class="me-grp">
+          <div class="me-gh">我的服务</div>
+          <button class="me-act" id="meOrders" type="button">
+            <span class="me-ico y"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>
+            <span class="me-at"><b>订单</b><i id="meOrdersSub">购买记录与待付款</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meUsage" type="button">
+            <span class="me-ico "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 12l4.6-4.6"/></svg></span>
+            <span class="me-at"><b>用量</b><i id="meUsageSub">每日流量与速率</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meInvite" type="button">
+            <span class="me-ico p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h16v3H4zM5.5 12v8h13v-8"/><path d="M12 9v11"/><path d="M12 9S9.5 4 7.6 5.2C6 6.2 7.5 9 12 9Zm0 0s2.5-5 4.4-3.8C18 6.2 16.5 9 12 9Z"/></svg></span>
+            <span class="me-at"><b>邀请好友</b><i id="meInviteSub">邀请好友赚佣金</i></span><span class="me-chev">›</span>
+          </button>
+        </div>
+        <div class="me-grp">
+          <div class="me-gh">帮助与支持</div>
+          <button class="me-act" id="meNotice" type="button">
+            <span class="me-ico y"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 5.5-2 7-2 7h16s-2-1.5-2-7"/><path d="M10.2 20a2.1 2.1 0 0 0 3.6 0"/></svg></span>
+            <span class="me-at"><b>公告</b><i id="meNoticeSub">动态与服务更新</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meHelp" type="button">
+            <span class="me-ico g"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.4"/><path d="M9.8 9.3a2.4 2.4 0 1 1 3.5 2.1c-.7.4-1.2 1-1.2 1.9"/><path d="M12 17h.01"/></svg></span>
+            <span class="me-at"><b>帮助中心</b><i id="meHelpSub">使用指南与常见问题</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meSupport" type="button">
+            <span class="me-ico p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a7 7 0 0 0-7 7v5a2 2 0 0 0 2 2h1v-6H7m10 1h-1v6h1a2 2 0 0 0 2-2v-5a7 7 0 0 0-7-7Z"/></svg></span>
+            <span class="me-at"><b>联系客服</b><i id="meSupportSub">工单或在线客服</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meBug" type="button">
+            <span class="me-ico "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="8" y="7" width="8" height="11" rx="4"/><path d="M12 7V5M9 4l1.6 1.6M15 4l-1.6 1.6M8 11H5m14 0h-3M8 15H5.5m13 0H16"/></svg></span>
+            <span class="me-at"><b>报告问题</b><i id="meBugSub">反馈使用中的故障</i></span><span class="me-chev">›</span>
+          </button>
+        </div>
+        <div class="me-grp">
+          <div class="me-gh">面板</div>
+          <button class="me-act" id="meUpdate" type="button">
+            <span class="me-ico b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20V8"/><path d="m7 12 5-5 5 5"/><path d="M4 4h16"/></svg></span>
+            <span class="me-at"><b>检查更新</b><i id="meUpdateSub">当前版本 —</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meShop" type="button">
+            <span class="me-ico y"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9.5 5.6 4.8A1.4 1.4 0 0 1 6.9 4h10.2a1.4 1.4 0 0 1 1.3.8L20 9.5"/><path d="M4 9.5h16v1.2a3.2 3.2 0 0 1-6.4 0 3.2 3.2 0 0 1-3.2 0 3.2 3.2 0 0 1-6.4 0Z"/><path d="M5.5 13.5V20h13v-6.5"/></svg></span>
+            <span class="me-at"><b>商城</b><i id="meShopSub">选套餐 · 续费 · 升级</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="me-act" id="meSettings" type="button">
+            <span class="me-ico "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M19.5 14.8a1.7 1.7 0 0 0 .4 1.9 2 2 0 1 1-2.8 2.8 1.7 1.7 0 0 0-1.9-.4 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.4 2 2 0 1 1-2.8-2.8 1.7 1.7 0 0 0 .4-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.4-1.9 2 2 0 1 1 2.8-2.8 1.7 1.7 0 0 0 1.9.4H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.4 2 2 0 1 1 2.8 2.8 1.7 1.7 0 0 0-.4 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.4 1z"/></svg></span>
+            <span class="me-at"><b>面板设置</b><i id="meSettingsSub">端口 · 运行模式 · 日志</i></span><span class="me-chev">›</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -371,6 +428,21 @@
         <div class="sub-head"><button class="sub-back" data-back>‹</button><strong>帮助中心</strong></div>
         <div class="card">
           <div id="knowledgeList" class="list-box"></div>
+        </div>
+      </div>
+
+      <div class="subpage hidden" id="sub-support">
+        <div class="sub-head"><button class="sub-back" data-back>‹</button><strong>联系客服</strong></div>
+        <div class="card">
+          <button class="support-row" id="supportTicket" type="button">
+            <span class="me-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12a2 2 0 0 0-2-2 2 2 0 0 1 0-4H7a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h12a2 2 0 0 1 0-4 2 2 0 0 0 2-2z"/><path d="M9 8v8"/></svg></span>
+            <span class="me-at"><b>提交工单</b><i>写清楚问题，等我们回复</i></span><span class="me-chev">›</span>
+          </button>
+          <button class="support-row" id="supportOnline" type="button">
+            <span class="me-ico g"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 11.5a8 8 0 0 1-8.5 8 9 9 0 0 1-3.4-.7L4 20l1.2-4.1A8 8 0 0 1 12.5 3.5a8 8 0 0 1 8.5 8Z"/></svg></span>
+            <span class="me-at"><b>在线客服</b><i id="supportOnlineSub">实时聊天，一般几分钟内回复</i></span><span class="me-chev">›</span>
+          </button>
+          <p class="muted" style="font-size:12px;margin:10px 2px 0">工单适合需要附截图、跟进处理进度的问题；只想快速问一句就走在线客服。</p>
         </div>
       </div>
 
