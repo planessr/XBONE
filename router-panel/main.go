@@ -784,27 +784,54 @@ func main() {
 	})
 
 	mux.HandleFunc("/api/updates/check", func(w http.ResponseWriter, r *http.Request) {
-		rel, err := fetchLatestRelease()
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err.Error())
+		arch := panelAssetArch()
+		out := map[string]any{
+			"current":         Version,
+			"arch":            arch,
+			"apply_supported": os.Geteuid() == 0,
+		}
+
+		// 1) 先问我们自己的发布服务（gly.xbone.fyi），路由器能直连
+		m, panelErr := fetchPanelManifest(cfg.PanelURL, Version)
+		if panelErr == nil {
+			latest := latestBuildOf(m)
+			out["latest"] = latest
+			out["has_update"] = latest != "" && latest != Version
+			out["source"] = "panel"
+			out["download_name"] = panelDownloadName()
+			if m.Latest.PublishedAt != "" {
+				out["published_at"] = m.Latest.PublishedAt
+			}
+			if m.Latest.Notes != "" {
+				out["notes"] = m.Latest.Notes
+			}
+			if m.Latest.Size > 0 {
+				out["size"] = m.Latest.Size
+			}
+			if m.DownloadURL != "" {
+				out["download_url"] = m.DownloadURL
+			}
+			writeJSON(w, http.StatusOK, out)
 			return
 		}
-		arch := panelAssetArch()
+		log.Printf("发布服务检查更新失败，回退 GitHub: %v", panelErr)
+
+		// 2) 兜底：GitHub Release
+		rel, err := fetchLatestRelease()
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, "发布服务不可用（"+panelErr.Error()+"）；"+err.Error())
+			return
+		}
 		target := pickLatestAsset(rel, arch)
 		latest := ""
 		if target != nil {
 			latest = parseBuildFromAsset(target.Name)
 		}
-		hasUpdate := latest != "" && latest != Version
-		out := map[string]any{
-			"current":         Version,
-			"latest":          latest,
-			"has_update":      hasUpdate,
-			"arch":            arch,
-			"apply_supported": os.Geteuid() == 0,
-			"published_at":    rel.PublishedAt,
-			"notes":           rel.Body,
-		}
+		out["source"] = "github"
+		out["latest"] = latest
+		out["has_update"] = latest != "" && latest != Version
+		out["published_at"] = rel.PublishedAt
+		out["notes"] = rel.Body
 		if target != nil {
 			out["download_url"] = target.URL
 			out["download_name"] = target.Name
@@ -822,18 +849,14 @@ func main() {
 			writeErr(w, http.StatusForbidden, "当前进程不是 root，无法自动替换，请下载后手动安装")
 			return
 		}
-		rel, err := fetchLatestRelease()
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err.Error())
-			return
-		}
 		arch := panelAssetArch()
-		target := pickLatestAsset(rel, arch)
-		if target == nil {
-			writeErr(w, http.StatusNotFound, "未找到适配 "+arch+" 的面板程序")
-			return
+		base := strings.TrimRight(strings.TrimSpace(cfg.PanelURL), "/")
+
+		// 版本信息同样先问自家发布服务
+		latest := ""
+		if m, err := fetchPanelManifest(cfg.PanelURL, Version); err == nil {
+			latest = latestBuildOf(m)
 		}
-		latest := parseBuildFromAsset(target.Name)
 		if latest != "" && latest == Version {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version, "unchanged": true})
 			return
@@ -847,9 +870,38 @@ func main() {
 			exe = resolved
 		}
 		tmp := exe + ".new"
-		if err := downloadWithMirror(cfg.PanelURL, target.Name, target.URL, tmp); err != nil {
+		var errs []string
+		downloaded := false
+		// 1) 自家镜像的固定别名（永远指向最新版）
+		if base != "" {
+			if err := downloadFile(base+"/app/download/"+url.PathEscape(panelDownloadName()), tmp); err == nil {
+				downloaded = true
+			} else {
+				errs = append(errs, "镜像 "+err.Error())
+			}
+		}
+		// 2) 兜底：GitHub Release 资产
+		if !downloaded {
+			if rel, err := fetchLatestRelease(); err == nil {
+				if t := pickLatestAsset(rel, arch); t != nil {
+					if e2 := downloadFile(t.URL, tmp); e2 == nil {
+						downloaded = true
+						if latest == "" {
+							latest = parseBuildFromAsset(t.Name)
+						}
+					} else {
+						errs = append(errs, "GitHub "+e2.Error())
+					}
+				} else {
+					errs = append(errs, "GitHub 无 "+arch+" 资产")
+				}
+			} else {
+				errs = append(errs, "GitHub "+err.Error())
+			}
+		}
+		if !downloaded {
 			os.Remove(tmp)
-			writeErr(w, http.StatusBadGateway, "下载更新失败: "+err.Error())
+			writeErr(w, http.StatusBadGateway, "下载更新失败: "+strings.Join(errs, "；"))
 			return
 		}
 		if err := os.Chmod(tmp, 0o755); err != nil {
@@ -1119,6 +1171,82 @@ func parseBuildFromAsset(name string) string {
 		return ""
 	}
 	return trimmed[:idx]
+}
+
+
+// ---- 更新检查：优先问我们自己的发布服务，GitHub 只当兜底 ----
+
+// panelManifestEntry 发布服务清单里的一个版本。
+type panelManifestEntry struct {
+	Version     string            `json:"version"`
+	Build       string            `json:"build"`
+	PublishedAt string            `json:"published_at"`
+	Notes       string            `json:"notes"`
+	Size        int64             `json:"size"`
+	Downloads   map[string]string `json:"downloads"`
+}
+
+type panelManifest struct {
+	Latest      *panelManifestEntry `json:"latest"`
+	DownloadURL string              `json:"download_url"`
+}
+
+type manifestEnvelope struct {
+	Code int            `json:"code"`
+	Data *panelManifest `json:"data"`
+}
+
+// fetchPanelManifest 向自家发布服务要 linux/<arch> 这一份清单。
+func fetchPanelManifest(panelURL, current string) (*panelManifest, error) {
+	base := strings.TrimRight(strings.TrimSpace(panelURL), "/")
+	if base == "" {
+		return nil, fmt.Errorf("未配置发布服务地址")
+	}
+	q := url.Values{}
+	q.Set("os", "linux")
+	q.Set("arch", panelAssetArch())
+	if current != "" {
+		q.Set("build", current)
+	}
+	req, err := http.NewRequest(http.MethodGet, base+"/app/manifest?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "xbone-router-panel")
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("发布服务不可达：%w", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("发布服务返回 %d", resp.StatusCode)
+	}
+	var env manifestEnvelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("解析清单失败: %w", err)
+	}
+	if env.Data == nil || env.Data.Latest == nil {
+		return nil, fmt.Errorf("发布服务没有 linux-%s 的包记录", panelAssetArch())
+	}
+	return env.Data, nil
+}
+
+// latestBuildOf 取清单里的版本号（优先 build，其次 version）。
+func latestBuildOf(m *panelManifest) string {
+	if m == nil || m.Latest == nil {
+		return ""
+	}
+	if v := strings.TrimSpace(m.Latest.Build); v != "" {
+		return v
+	}
+	return strings.TrimSpace(m.Latest.Version)
+}
+
+// panelDownloadName 面板包在镜像上的固定别名，永远指向最新一版。
+func panelDownloadName() string {
+	return "xbone-panel-linux-" + panelAssetArch()
 }
 
 // downloadWithMirror 优先从自家面板域名取包（国内直连 GitHub 常常失败），
