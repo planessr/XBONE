@@ -195,6 +195,25 @@ function updateNodeBar(groups, nodes) {
   lat.className = 'delay-chip ' + (dc === 'good' ? 'ok' : dc === 'warn' ? 'mid' : dc === 'idle' ? 'idle' : 'bad');
 }
 
+// ---- 进程起来了但控制器还没就绪时，自动轮询到就绪，避免卡在“启动中” ----
+let corePollTimer = null;
+function pollCoreUntilReady(rounds = 25) {
+  state.corePolling = true;
+  clearTimeout(corePollTimer);
+  const tick = async (n) => {
+    await loadCore();
+    const ready = state.coreRunning && state.coreAlive;
+    if (ready || n <= 0) {
+      corePollTimer = null;
+      state.corePolling = false;
+      if (state.coreRestarting) { state.coreRestarting = false; await loadCore(); }
+      return;
+    }
+    corePollTimer = setTimeout(() => tick(n - 1), 700);
+  };
+  tick(rounds);
+}
+
 // ---- 主开关：运行中红色停止 / 未运行绿色启动 ----
 function renderPower() {
   const btn = $('powerBtn');
@@ -268,7 +287,6 @@ async function loadCore() {
     dot.className = 'dot bad';
     dotText.textContent = '未运行';
   }
-  state.coreRestarting = false;
 
   try {
     await api('/api/core/version');
@@ -284,6 +302,9 @@ async function loadCore() {
   } catch { /* 控制器未连接时弹层保留上次内容 */ }
   renderPower();
   syncTimer();
+
+  // 进程已起但控制器尚未就绪：自动追到就绪，避免一直停在“启动中”
+  if (procRunning && !alive && !state.corePolling) pollCoreUntilReady(12);
 }
 
 function delayClass(d) {
@@ -963,7 +984,7 @@ $('powerBtn').onclick = async () => {
   btn.disabled = true;
   try {
     await api(running ? '/api/core/stop' : '/api/core/start', 'POST');
-    await loadCore();
+    if (running) { await loadCore(); } else { pollCoreUntilReady(); }
   } catch (e) { alert(e.message); btn.disabled = false; }
 };
 // 重启内核（小图标按钮）
@@ -976,7 +997,7 @@ $('restartCore').onclick = async (ev) => {
   $('coreStateText').textContent = '重启中';
   try {
     await api('/api/core/restart', 'POST');
-    setTimeout(loadCore, 1500);
+    setTimeout(() => pollCoreUntilReady(), 1200);
   } catch (e) {
     state.coreRestarting = false;
     alert(e.message);
