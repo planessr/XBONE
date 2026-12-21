@@ -792,19 +792,9 @@ func main() {
 			"apply_supported": os.Geteuid() == 0,
 		}
 
-		// 1) 最直接的一条：镜像固定别名指向哪个文件，文件名里就是版本号
-		if latest, err := panelAliasBuild(cfg.PanelURL, arch); err == nil {
-			out["latest"] = latest
-			out["has_update"] = latest != Version
-			out["source"] = "mirror"
-			out["download_name"] = panelDownloadName()
-			writeJSON(w, http.StatusOK, out)
-			return
-		} else {
-			log.Printf("镜像别名取版本失败，改为读清单: %v", err)
-		}
-
-		// 2) 再问发布页清单
+		// 只认发布页清单：清单里的 latest 就是你「发布」过的那一版。
+		// 镜像里的文件跟着最新构建走，不能拿来当版本号——否则还没发布就先提示更新。
+		// （固定别名只在真正下载时兜底用，见 apply。）
 		m, panelErr := fetchPanelManifest(cfg.PanelURL, Version)
 		if panelErr == nil {
 			assetName, assetURL := panelAssetFromManifest(m, arch)
@@ -856,13 +846,18 @@ func main() {
 		// 版本信息同样先问自家发布服务，只认面板包自己的文件名
 		latest := ""
 		assetURL := ""
-		if m, err := fetchPanelManifest(cfg.PanelURL, Version); err == nil {
-			assetName, url := panelAssetFromManifest(m, panelAssetArch())
-			assetURL = url
-			latest = parseBuildFromAsset(assetName)
-			if latest == "" {
-				latest = latestBuildOf(m)
-			}
+		m, mErr := fetchPanelManifest(cfg.PanelURL, Version)
+		if mErr != nil {
+			// 读不到发布页就不许装：绝不允许从镜像里的「最新构建」偷偷升级，
+			// 只有你在发布页点过「保存并下发」的版本才算数。
+			writeErr(w, http.StatusBadGateway, "发布服务不可用，暂时不能自动更新: "+mErr.Error())
+			return
+		}
+		assetName, downloadURL := panelAssetFromManifest(m, panelAssetArch())
+		assetURL = downloadURL
+		latest = parseBuildFromAsset(assetName)
+		if latest == "" {
+			latest = latestBuildOf(m)
 		}
 		if latest != "" && latest == Version {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version, "unchanged": true})
@@ -1099,47 +1094,6 @@ func healthChecks(cfg *config.Config, client *xboard.Client, coreMgr *core.Manag
 	return map[string]any{"score": score, "checks": items}
 }
 
-// ghAsset GitHub Release 资产。
-type ghAsset struct {
-	Name      string    `json:"name"`
-	URL       string    `json:"browser_download_url"`
-	Size      int64     `json:"size"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// ghRelease GitHub Release 概要。
-type ghRelease struct {
-	Tag         string    `json:"tag_name"`
-	Body        string    `json:"body"`
-	PublishedAt time.Time `json:"published_at"`
-	Assets      []ghAsset `json:"assets"`
-}
-
-func fetchLatestRelease() (*ghRelease, error) {
-	endpoint := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/tags/latest", releaseOwner, releaseRepo)
-	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "xbone-router-panel")
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("无法访问 GitHub：%w", err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub 返回 %d", resp.StatusCode)
-	}
-	var rel ghRelease
-	if err := json.Unmarshal(raw, &rel); err != nil {
-		return nil, fmt.Errorf("解析版本信息失败: %w", err)
-	}
-	return &rel, nil
-}
-
 // panelAssetArch 把 Go 架构映射为发布资产后缀。
 func panelAssetArch() string {
 	switch runtime.GOARCH {
@@ -1150,21 +1104,6 @@ func panelAssetArch() string {
 	}
 }
 
-// pickLatestAsset 在同架构资产中取最后上传的那一个。
-// GitHub 的 assets 数组按名称排序（新包可能排在旧包前面），不能直接取首个匹配项。
-func pickLatestAsset(rel *ghRelease, arch string) *ghAsset {
-	var best *ghAsset
-	for i := range rel.Assets {
-		a := &rel.Assets[i]
-		if !strings.HasSuffix(a.Name, "-linux-"+arch) {
-			continue
-		}
-		if best == nil || a.UpdatedAt.After(best.UpdatedAt) {
-			best = a
-		}
-	}
-	return best
-}
 
 // parseBuildFromAsset 从 xbone-panel-<hash>-linux-<arch> 中取出 hash。
 func parseBuildFromAsset(name string) string {
