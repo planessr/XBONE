@@ -86,15 +86,28 @@ proxy_url() {
 #     （脚本可能是几天前下载的，写死哈希会把人钉在旧版本上）
 resolve_panel_asset() {
   arch="linux-${goarch}"
-  if [ -n "$PANEL_BUILD" ]; then
-    printf 'xbone-panel-%s-%s' "$PANEL_BUILD" "$arch"
+  # 指定版本：XBONE_PIN_HASH=<hash>
+  if [ -n "${XBONE_PIN_HASH:-}" ]; then
+    printf 'xbone-panel-%s-%s' "$XBONE_PIN_HASH" "$arch"
     return 0
   fi
   case "$BASE" in
-    *github.com*|"") ;;
-    *) printf 'xbone-panel-%s' "$arch"; return 0 ;;
+    *github.com*|"")
+      # 直连 GitHub 时才需要用哈希名
+      if [ -n "$PANEL_BUILD" ]; then
+        printf 'xbone-panel-%s-%s' "$PANEL_BUILD" "$arch"
+        return 0
+      fi
+      resolve_panel_asset_github
+      return 0
+      ;;
+    *)
+      # 自家镜像：固定别名最稳，跟脚本里写死的构建哈希无关，
+      # 否则脚本一旧就会把人钉在旧版本上。
+      printf 'xbone-panel-%s' "$arch"
+      return 0
+      ;;
   esac
-  resolve_panel_asset_github
 }
 
 # 直接问 GitHub 要带哈希的真实资产名（镜像不可用时的兜底）
