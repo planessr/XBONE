@@ -23,7 +23,6 @@
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3a7 7 0 0 0-7 7v5a2 2 0 0 0 2 2h1v-6H7m10 1h-1v6h1a2 2 0 0 0 2-2v-5a7 7 0 0 0-7-7Z"/></svg>
       </button>
     </div>
-    <button id="verChip" class="ver-chip" type="button" title="点击检查更新">v—</button>
     <div class="me-wrap" id="meWrap">
       <button id="meBtn" class="top-icon" aria-label="我的">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
@@ -75,6 +74,13 @@
             <span class="me-at"><b>面板设置</b><i id="meSettingsSub">端口 · 运行模式 · 日志</i></span><span class="me-chev">›</span>
           </button>
         </div>
+      </div>
+      <div id="meStage" class="me-stage hidden">
+        <div class="me-stage-head">
+          <strong id="meStageTitle">—</strong>
+          <button id="meStageClose" class="me-stage-x" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div id="meStageBody" class="me-stage-body"></div>
       </div>
     </div>
   </header>

@@ -1202,7 +1202,11 @@ function openSub(id) {
   if (page) page.classList.remove('hidden');
   document.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'overview'));
   window.scrollTo(0, 0);
-  // 进页面就按需拉一次数据
+  loadSubData(id);
+}
+
+// 各功能页进入时拉一次自己的数据；浮层和整页共用这张表
+function loadSubData(id) {
   const loaders = {
     traffic: () => loadTraffic(),
     invite: () => loadInvite(),
@@ -1212,8 +1216,9 @@ function openSub(id) {
     health: () => loadHealth(),
     update: () => checkUpdate(),
     settings: () => loadSettings(),
+    shop: () => loadPlans(),
   };
-  if (loaders[id]) { try { loaders[id](); } catch (e) { /* 忽略：页面本身会显示错误 */ } }
+  if (loaders[id]) { try { loaders[id](); } catch (e) { /* 页面自己会显示错误 */ } }
 }
 function closeSub() {
   const wrap = $('subPages');
@@ -1227,6 +1232,60 @@ function closeSub() {
 }
 document.querySelectorAll('[data-sub]').forEach(b => { b.onclick = () => openSub(b.dataset.sub); });
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = closeSub; });
+
+
+// ===== 功能浮层：点哪一行，就从那行向左呼出对应页面 =====
+const stageOrigin = new Map();
+
+function openStage(elemId, key, title, anchor) {
+  const page = $(elemId);
+  const stage = $('meStage');
+  if (!page || !stage) return;
+  // 先把已打开的还回原位
+  const body = $('meStageBody');
+  if (body.firstElementChild && body.firstElementChild !== page) closeStage(true);
+  if (!stageOrigin.has(elemId)) {
+    stageOrigin.set(elemId, { parent: page.parentNode, next: page.nextSibling });
+  }
+  body.appendChild(page);
+  page.classList.remove('hidden');
+  $('meStageTitle').textContent = title || '';
+  stage.classList.remove('hidden');
+
+  const r = anchor.getBoundingClientRect();
+  const w = Math.min(360, window.innerWidth - 24);
+  const h = Math.min(window.innerHeight - 84, 600);
+  let left = r.left - w - 10;
+  if (left < 8) left = Math.min(window.innerWidth - w - 8, r.right + 10);
+  const top = Math.max(62, Math.min(r.top, window.innerHeight - h - 10));
+  stage.style.width = w + 'px';
+  stage.style.left = Math.max(8, left) + 'px';
+  stage.style.top = top + 'px';
+  stage.style.maxHeight = h + 'px';
+  if (key) loadSubData(key);
+}
+
+function closeStage(keepHidden) {
+  const stage = $('meStage');
+  const body = $('meStageBody');
+  if (!stage || !body) return;
+  Array.from(body.children).forEach((page) => {
+    const origin = stageOrigin.get(page.id);
+    if (origin && origin.parent) origin.parent.insertBefore(page, origin.next || null);
+    page.classList.add('hidden');
+  });
+  stageOrigin.clear();
+  if (!keepHidden) stage.classList.add('hidden');
+}
+
+if ($('meStageClose')) $('meStageClose').onclick = () => closeStage();
+document.addEventListener('click', (e) => {
+  const st = $('meStage');
+  if (!st || st.classList.contains('hidden')) return;
+  if (st.contains(e.target)) return;
+  if ($('meWrap') && $('meWrap').contains(e.target)) return;
+  closeStage();
+});
 
 // 我的：头像卡填名字（账号接口里的邮箱/昵称）
 async function loadMeCard() {
@@ -1448,12 +1507,20 @@ if ($('meBtn')) {
     const el = $(id);
     if (el) el.onclick = () => { closeMe(); fn(); };
   };
-  go('meOrders', () => openSub('orders'));
-  go('meUsage', () => openSub('traffic'));
-  go('meInvite', () => openSub('invite'));
-  go('meUpdate', () => openSub('update'));
-  go('meSettings', () => openSub('settings'));
-  go('meShop', () => window.open(SHOP_URL, '_blank'));
+  const stageGo = (id, elemId, key, title) => {
+    const el = $(id);
+    if (!el) return;
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      openStage(elemId, key, title, el);
+    };
+  };
+  stageGo('meOrders', 'sub-orders', 'orders', '我的订单');
+  stageGo('meShop', 'pane-shop', 'shop', '商城');
+  stageGo('meUsage', 'sub-traffic', 'traffic', '流量明细');
+  stageGo('meInvite', 'sub-invite', 'invite', '邀请返利');
+  stageGo('meUpdate', 'sub-update', 'update', '检查更新');
+  stageGo('meSettings', 'sub-settings', 'settings', '面板设置');
 
   const st = $('supportTicket');
   if (st) st.onclick = () => openSub('tickets');

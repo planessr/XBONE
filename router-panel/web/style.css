@@ -544,3 +544,28 @@ button { font-family: inherit; font-size: 14px; cursor: pointer; border: 0; }
   cursor: pointer; white-space: nowrap; margin-left: 4px;
 }
 .me-out:active { transform: scale(.95); }
+
+/* ---- 功能二级浮层：从所点那一行向左呼出 ---- */
+.me-stage {
+  position: fixed; z-index: 90; width: 360px; max-height: 78vh;
+  display: flex; flex-direction: column;
+  background: #141930; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16px; box-shadow: 0 28px 60px rgba(0,0,0,.62);
+  overflow: hidden;
+}
+.me-stage.hidden { display: none; }
+.me-stage-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.me-stage-head strong { font-size: 13.5px; color: #E8ECF8; }
+.me-stage-x {
+  border: 0; background: rgba(255,255,255,.06); color: #9AA6C4;
+  width: 24px; height: 24px; border-radius: 8px; cursor: pointer; font-size: 12px;
+}
+.me-stage-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 2px 6px; }
+.me-stage-body .subpage, .me-stage-body .pane { padding: 8px 10px 4px; }
+.me-stage-body .sub-back { display: none; }
+.me-stage-body .sub-head { padding: 0 4px 6px; justify-content: flex-end; }
+.me-stage-body .sub-head strong { display: none; }
+.me-stage-body .card { margin-bottom: 10px; }
