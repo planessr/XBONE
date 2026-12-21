@@ -343,10 +343,10 @@ class XbBottomBar extends StatelessWidget {
                                   ? FontWeight.w600
                                   : FontWeight.w400,
                               // 选中项文字直接落在胶囊底色上：浅色模式下底是白玻璃，
-                              // 再写白字就看不见了，浅色用品牌色、深色才用白色。
+                              // 再写白字就看不见了，浅色用黑字、深色才用白色。
                               color: selectedIndex == i
                                   ? (XbColors.isLight
-                                      ? XbColors.brand
+                                      ? Colors.black
                                       : Colors.white)
                                   : XbColors.textSub,
                             ),
