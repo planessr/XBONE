@@ -1216,6 +1216,9 @@ async function loadSettings() {
     $('cfgSessionTTL').value = s.session_ttl_minutes ?? '';
     $('cfgAllowLan').checked = !!s.allow_lan;
     $('cfgEnableTun').checked = !!s.enable_tun;
+    if ($('cfgLanRedirect')) $('cfgLanRedirect').checked = s.lan_redirect !== false;
+    if ($('cfgTunMtu')) $('cfgTunMtu').value = s.tun_mtu || 9000;
+    if ($('cfgTunStack')) $('cfgTunStack').value = s.tun_stack || 'mixed';
     $('cfgDnsEnabled').checked = !!s.dns_enabled;
     renderModeChips(s.mode, s.enable_tun, s.enable_bbr);
   } catch { /* 配置读取失败不阻塞其他页面 */ }
@@ -1237,6 +1240,9 @@ $('settingsForm').onsubmit = async (e) => {
     session_ttl_minutes: num($('cfgSessionTTL').value),
     allow_lan: $('cfgAllowLan').checked,
     enable_tun: $('cfgEnableTun').checked,
+    lan_redirect: $('cfgLanRedirect') ? $('cfgLanRedirect').checked : undefined,
+    tun_mtu: $('cfgTunMtu') ? num($('cfgTunMtu').value) : undefined,
+    tun_stack: $('cfgTunStack') ? $('cfgTunStack').value : undefined,
     enable_bbr: !!$('bbrChip').classList.contains('selected'),
     dns_enabled: $('cfgDnsEnabled').checked,
   };

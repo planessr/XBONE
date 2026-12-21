@@ -66,6 +66,12 @@ func main() {
 	if err := sysctl.ApplyBBR(cfg.EnableBBR); err != nil {
 		log.Printf("BBR 初始化: %v", err)
 	}
+	// TUN 要接管局域网设备的流量，ip_forward 必须先打开
+	if cfg.EnableTun && cfg.LanRedirect {
+		if err := sysctl.ApplyIPv4Forward(true); err != nil {
+			log.Printf("IPv4 转发初始化: %v", err)
+		}
+	}
 	sessions := auth.NewManager(time.Duration(cfg.SessionTTLMin) * time.Minute)
 
 	mux := http.NewServeMux()
@@ -746,6 +752,12 @@ func main() {
 		if cfg.EnableBBR != prevBBR {
 			if err := sysctl.ApplyBBR(cfg.EnableBBR); err != nil {
 				log.Printf("BBR 切换失败: %v", err)
+			}
+		}
+		// 开了 TUN 且要接管局域网设备时，确保 ip_forward 已打开
+		if cfg.EnableTun && cfg.LanRedirect {
+			if err := sysctl.ApplyIPv4Forward(true); err != nil {
+				log.Printf("IPv4 转发设置失败: %v", err)
 			}
 		}
 		// 重新渲染内核配置并热重载，使 TUN / DNS / 模式等改动即时生效。

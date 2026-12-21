@@ -37,6 +37,8 @@ type Config struct {
 	LogLevel    string   `json:"log_level"`
 	EnableTun   bool     `json:"enable_tun"`
 	TunStack    string   `json:"tun_stack"`
+	TunMTU      int      `json:"tun_mtu"`
+	LanRedirect bool     `json:"lan_redirect"`
 	EnableBBR   bool     `json:"enable_bbr"`
 	DnsEnabled  bool     `json:"dns_enabled"`
 	DnsNameservers []string `json:"dns_nameservers"`
@@ -69,6 +71,8 @@ func Default() Config {
 		LogLevel:        "info",
 		EnableTun:       false,
 		TunStack:        "mixed",
+		TunMTU:          9000,
+		LanRedirect:     true,
 		EnableBBR:       false,
 		DnsEnabled:      true,
 		DnsNameservers:  []string{"223.5.5.5", "119.29.29.29"},
@@ -106,6 +110,10 @@ func Load(path string) (Config, error) {
 	if cfg.TunStack == "" {
 		cfg.TunStack = "mixed"
 	}
+	// 老配置没有这个字段：0 表示按新的默认值走（9000 而不是历史上的 1500）
+	if cfg.TunMTU <= 0 {
+		cfg.TunMTU = 9000
+	}
 	return cfg, nil
 }
 
@@ -132,6 +140,9 @@ func (c Config) SettingsView() map[string]any {
 		"mode":               c.Mode,
 		"log_level":          c.LogLevel,
 		"enable_tun":         c.EnableTun,
+		"tun_mtu":            c.TunMTU,
+		"tun_stack":          c.TunStack,
+		"lan_redirect":       c.LanRedirect,
 		"enable_bbr":         c.EnableBBR,
 		"dns_enabled":        c.DnsEnabled,
 		"dns_nameservers":    c.DnsNameservers,
@@ -160,6 +171,18 @@ func (c *Config) ApplySettings(in map[string]any) {
 	}
 	if v, ok := in["enable_tun"].(bool); ok {
 		c.EnableTun = v
+	}
+	if v, ok := toInt(in["tun_mtu"]); ok && v >= 1280 && v <= 65535 {
+		c.TunMTU = v
+	}
+	if v, ok := in["tun_stack"].(string); ok {
+		switch v {
+		case "system", "gvisor", "mixed":
+			c.TunStack = v
+		}
+	}
+	if v, ok := in["lan_redirect"].(bool); ok {
+		c.LanRedirect = v
 	}
 	if v, ok := in["enable_bbr"].(bool); ok {
 		c.EnableBBR = v

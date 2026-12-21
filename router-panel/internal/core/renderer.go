@@ -64,7 +64,29 @@ func buildTemplate(cfg config.Config) map[string]any {
 		"external-controller": cfg.MihomoController,
 		"external-secret":     cfg.MihomoSecret,
 		// TCP 并发拨号所有可用地址，取最快握手完成连接，降低首包建立延迟。
-		"tcp-concurrent":      true,
+		"tcp-concurrent": true,
+		// 路由器上不能按进程匹配规则：默认 strict 会为每条新连接扫一遍 /proc，
+		// 负载一高单核就吃满，表现为“能连上但速度上不去”。面板没有按进程分流的规则，直接关掉。
+		"find-process-mode": "off",
+		// 订阅选择与 fake-ip 落盘，重启/重新拉订阅后保持用户手选的节点
+		"profile": map[string]any{
+			"store-selected": true,
+			"store-fake-ip":  true,
+		},
+		// 嗅探 TLS/HTTP/QUIC 的真实域名：走 IP 直连或 IP 型规则时也能按域名匹配，
+		// 避免整段流量落到 DIRECT 或走错节点。
+		"sniffer": map[string]any{
+			"enable":              true,
+			"force-dns-mapping":   true,
+			"parse-pure-ip":       true,
+			"override-destination": false,
+			"sniff": map[string]any{
+				"HTTP": map[string]any{"ports": []any{80, "8080-8880"}, "override-destination": true},
+				"TLS":  map[string]any{"ports": []any{443, 8443}},
+				"QUIC": map[string]any{"ports": []any{443, 8443}},
+			},
+			"skip-domain": []string{"Mijia Cloud", "+.push.apple.com", "+.apple.com"},
+		},
 		"dns": map[string]any{
 			"enable":          cfg.DnsEnabled,
 			"enhanced-mode":   "fake-ip",
@@ -77,17 +99,29 @@ func buildTemplate(cfg config.Config) map[string]any {
 		},
 	}
 	if cfg.EnableTun {
-		tpl["tun"] = map[string]any{
+		// MTU 给大值：TUN 上跑 GSO，1500 会让内核反复分片/重组，大流量时吞吐明显掉。
+		// 真正的路径 MTU 由底层网卡与 PMTUD 负责，TUN 自身不需要限制到 1500。
+		mtu := cfg.TunMTU
+		if mtu <= 0 {
+			mtu = 9000
+		}
+		tun := map[string]any{
 			"enable":                true,
 			"stack":                 cfg.TunStack,
 			"device":                "tun0",
-			"mtu":                   1500,
+			"mtu":                   mtu,
 			"gso":                   true,
 			"gso-max-size":          65536,
 			"dns-hijack":            []string{"any:53"},
 			"auto-route":            true,
 			"auto-detect-interface": true,
 		}
+		// auto-route 只接管本机流量。路由器替局域网设备转发的那部分要 auto-redirect
+		// 才会被重定向进 TUN，否则手机/电脑其实没走代理（或走了也是直连出口）。
+		if cfg.LanRedirect {
+			tun["auto-redirect"] = true
+		}
+		tpl["tun"] = tun
 	}
 	return tpl
 }

@@ -439,6 +439,17 @@
             </div>
             <label class="check"><input type="checkbox" id="cfgAllowLan" /> 允许局域网连接</label>
             <label class="check"><input type="checkbox" id="cfgEnableTun" /> 开启 TUN 模式</label>
+            <label class="check"><input type="checkbox" id="cfgLanRedirect" /> 接管局域网设备（TUN 转发，配合 LAN 网关使用）</label>
+            <label class="field-block">TUN MTU（默认 9000，局域网大包异常时可改 1500）
+              <input id="cfgTunMtu" type="number" min="1280" max="65535" placeholder="9000" />
+            </label>
+            <label class="field-block">TUN 栈（速度上不去先试 system）
+              <select id="cfgTunStack">
+                <option value="mixed">mixed（默认：TCP 系统栈 + UDP gvisor）</option>
+                <option value="system">system（最快，UDP 兼容性略差）</option>
+                <option value="gvisor">gvisor（最兼容，性能最低）</option>
+              </select>
+            </label>
             <label class="check"><input type="checkbox" id="cfgDnsEnabled" /> 启用内置 DNS</label>
             <button type="submit" class="primary">保存配置</button>
             <p id="cfgError" class="error hidden"></p>
