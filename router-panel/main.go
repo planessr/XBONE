@@ -277,6 +277,30 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"proxies": proxies, "nodes": nodes})
 	})
 
+	// 本地订阅里的节点/分组：内核没起来也能看（订阅落盘在路由器本地，跟客户端一样）
+	mux.HandleFunc("/api/core/nodes", func(w http.ResponseWriter, r *http.Request) {
+		raw, mod := store.LocalConfig()
+		if strings.TrimSpace(raw) == "" {
+			writeErr(w, http.StatusNotFound, "本地暂无订阅，请先点「更新订阅」")
+			return
+		}
+		proxies, nodes := core.ParseLocalNodes(raw)
+		if len(proxies) == 0 && len(nodes) == 0 {
+			writeErr(w, http.StatusBadGateway, "本地订阅解析失败，请重新更新订阅")
+			return
+		}
+		savedAt := ""
+		if !mod.IsZero() {
+			savedAt = mod.Format(time.RFC3339)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"proxies":  proxies,
+			"nodes":    nodes,
+			"local":    true,
+			"saved_at": savedAt,
+		})
+	})
+
 	mux.HandleFunc("/api/core/proxies/delay", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Name string `json:"name"`

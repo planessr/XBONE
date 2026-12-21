@@ -399,6 +399,8 @@ button { font-family: inherit; font-size: 14px; cursor: pointer; border: 0; }
 }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
 .sheet-head strong { flex: 1; font-size: 17px; }
+.sheet-head .sheet-refresh, .sheet-head .sheet-testall { height: 32px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+
 .sheet-close { width: 34px; height: 34px; border-radius: 12px; font-size: 15px; color: var(--text); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
 .sheet-tabs { display: flex; gap: 8px; padding: 0 18px 10px; overflow-x: auto; scrollbar-width: none; }
 .sheet-tabs::-webkit-scrollbar { display: none; }
@@ -414,6 +416,7 @@ button { font-family: inherit; font-size: 14px; cursor: pointer; border: 0; }
 }
 .sheet-node:hover { background: rgba(38,46,77,.95); }
 .sheet-node.selected { border-color: rgba(89,109,235,.7); box-shadow: 0 0 0 1px rgba(89,109,235,.35) inset; }
+.sheet-node .p-flag { flex: none; width: 20px; font-size: 16px; line-height: 1; text-align: center; }
 .sheet-node .p-name { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-node .p-meta { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-dim); }
 .sheet-node .p-type { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }

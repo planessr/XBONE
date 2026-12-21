@@ -370,6 +370,7 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
     }
     var date = (d.published_at || '').slice(0, 10);
     var notes = (d.notes || []).join('\n');
+    var meta = d.platform_meta || {};
     var keys = ['ios', 'android', 'macos', 'windows', 'linux-desktop', 'linux'];
     keys.forEach(function (k) {
       var l = apiLinks[k] || {};
@@ -377,8 +378,16 @@ window.XBONE_CONFIG = window.XBONE_CONFIG || {
       // 接口没给的平台，继续用 config.js 里的静态值，避免页面突然空白
       if (hasPkg) LINKS[k] = l;
       var old = INFO[k] || {};
+      var m = hasPkg ? (meta[k] || {}) : {};
+      // 版本号按每个平台自己最新的包取（各平台构建批次不同，不能统一用最新发布记录）
+      var ver = m.version || '';
       INFO[k] = hasPkg
-        ? { version: d.version || old.version || '', date: date || old.date || '', changelog: notes }
+        ? {
+            version: ver || d.version || old.version || '',
+            date: (m.date || date || old.date || ''),
+            // 只有该平台版本就是这次发布记录时才挂更新说明，避免张冠李戴
+            changelog: (ver && ver === (d.version || '')) ? notes : ''
+          }
         : old;
     });
     return true;

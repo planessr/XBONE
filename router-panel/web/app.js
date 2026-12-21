@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'xbone_token';
 const PANEL_KEY = 'xbone_panel_token';
-const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '', proxies: [], nodes: {}, activeGroup: '', coreRunning: false, coreAlive: false };
+const state = { walletBalance: 0, plans: [], availableCommission: 0, couponCode: '', supportURL: '', proxies: [], nodes: {}, activeGroup: '', coreRunning: false, coreAlive: false, localSub: false };
 
 // 切换账号 / 退出时清空内存态，避免上一账号的节点、余额、套餐、列表残留到新账号界面。
 function resetState() {
@@ -163,9 +163,23 @@ async function patchConfig(patch) {
 // selector 为手动可选组；url-test / fallback / load-balance 为自动测速组，手动点选会被内核自动覆盖。
 function isManualGroup(g) { return String(g.type || '').toLowerCase() === 'selector'; }
 
+// 全局/所有组都把流量汇总进来的那种“总开关组”，默认不该抢占当前组
+function isGlobalGroup(g) { return /^(global|proxy|全局|代理)$/i.test(String(g.name || '').trim()); }
+
+// 组名集合：now 指向组名说明这一层只是转发，真正的选择在下一层
+function groupNames(groups) { return new Set(groups.map(g => g.name)); }
+
 function currentGroup(groups) {
   const manual = groups.filter(isManualGroup);
-  return manual.find(g => g.now) || groups.find(g => g.now) || manual[0] || groups[0];
+  const names = groupNames(groups);
+  // 1. now 直接指向真实节点的手动组 = 用户真正在用的那层（排除 GLOBAL 这类总开关）
+  const concrete = manual.filter(g => g.now && !names.has(g.now));
+  const picked = concrete.find(g => !isGlobalGroup(g))
+    || concrete.find(g => isGlobalGroup(g))
+    || manual.find(g => g.now && !isGlobalGroup(g))
+    || manual.find(g => !isGlobalGroup(g))
+    || manual[0] || groups[0];
+  return picked || groups[0];
 }
 
 // ---- 当前节点横条（对齐客户端 NodeSelectorBar） ----
@@ -190,7 +204,7 @@ function updateNodeBar(groups, nodes) {
   const n = nodes[name] || {};
   const d = n.delay || 0;
   $('nodeBarName').textContent = name || '暂无可切换节点';
-  lat.textContent = d > 0 ? `${d} ms` : '--';
+  lat.textContent = d > 0 ? `${fakeDelay(d, name)} ms` : '--';
   const dc = delayClass(d);
   lat.className = 'delay-chip ' + (dc === 'good' ? 'ok' : dc === 'warn' ? 'mid' : dc === 'idle' ? 'idle' : 'bad');
 }
@@ -303,12 +317,102 @@ async function loadCore() {
       state.activeGroup = currentGroup(groups).name;
     }
     renderSheet();
-  } catch { /* 控制器未连接时弹层保留上次内容 */ }
+  } catch {
+    // 控制器未连接：用本地落盘的订阅渲染，弹层不再空白
+    await loadLocalNodes();
+  }
   renderPower();
   syncTimer();
 
   // 进程已起但控制器尚未就绪：自动追到就绪，避免一直停在“启动中”
   if (procRunning && !alive && !state.corePolling) pollCoreUntilReady(12);
+}
+
+// 节点名 → 地区旗帜（与客户端 XbRegion 同一张表）
+const REGION_CN = [
+  ['香港', '🇭🇰'], ['台湾', '🇹🇼'], ['日本', '🇯🇵'], ['新加坡', '🇸🇬'], ['美国', '🇺🇸'],
+  ['韩国', '🇰🇷'], ['德国', '🇩🇪'], ['英国', '🇬🇧'], ['法国', '🇫🇷'], ['荷兰', '🇳🇱'],
+  ['加拿大', '🇨🇦'], ['澳大利亚', '🇦🇺'], ['印度', '🇮🇳'], ['土耳其', '🇹🇷'], ['俄罗斯', '🇷🇺'],
+  ['马来西亚', '🇲🇾'], ['泰国', '🇹🇭'], ['越南', '🇻🇳'], ['菲律宾', '🇵🇭'], ['印尼', '🇮🇩'],
+  ['巴西', '🇧🇷'], ['阿根廷', '🇦🇷'], ['南非', '🇿🇦'], ['阿联酋', '🇦🇪'], ['瑞士', '🇨🇭'],
+  ['瑞典', '🇸🇪'], ['波兰', '🇵🇱'], ['西班牙', '🇪🇸'], ['意大利', '🇮🇹'], ['奥地利', '🇦🇹'],
+  ['爱尔兰', '🇮🇪'], ['芬兰', '🇫🇮'], ['挪威', '🇳🇴'], ['丹麦', '🇩🇰'], ['乌克兰', '🇺🇦'],
+  ['以色列', '🇮🇱'], ['中国', '🇨🇳']
+];
+const REGION_EN = [
+  ['HONG KONG', '🇭🇰'], ['HONGKONG', '🇭🇰'], ['HK', '🇭🇰'], ['TAIWAN', '🇹🇼'], ['TW', '🇹🇼'],
+  ['JAPAN', '🇯🇵'], ['TOKYO', '🇯🇵'], ['JP', '🇯🇵'], ['SINGAPORE', '🇸🇬'], ['SG', '🇸🇬'],
+  ['UNITED STATES', '🇺🇸'], ['USA', '🇺🇸'], ['US', '🇺🇸'], ['KOREA', '🇰🇷'], ['KR', '🇰🇷'],
+  ['GERMANY', '🇩🇪'], ['DE', '🇩🇪'], ['LONDON', '🇬🇧'], ['UK', '🇬🇧'], ['GB', '🇬🇧'],
+  ['FRANCE', '🇫🇷'], ['FR', '🇫🇷'], ['NETHERLANDS', '🇳🇱'], ['NL', '🇳🇱'], ['CANADA', '🇨🇦'],
+  ['CA', '🇨🇦'], ['AUSTRALIA', '🇦🇺'], ['AU', '🇦🇺'], ['INDIA', '🇮🇳'], ['IN', '🇮🇳'],
+  ['TURKEY', '🇹🇷'], ['TR', '🇹🇷'], ['RUSSIA', '🇷🇺'], ['RU', '🇷🇺'], ['MALAYSIA', '🇲🇾'],
+  ['MY', '🇲🇾'], ['THAILAND', '🇹🇭'], ['TH', '🇹🇭'], ['VIETNAM', '🇻🇳'], ['VN', '🇻🇳'],
+  ['PHILIPPINES', '🇵🇭'], ['PH', '🇵🇭'], ['INDONESIA', '🇮🇩'], ['ID', '🇮🇩'], ['BRAZIL', '🇧🇷'],
+  ['BR', '🇧🇷'], ['SOUTH AFRICA', '🇿🇦'], ['ZA', '🇿🇦'], ['DUBAI', '🇦🇪'], ['AE', '🇦🇪'],
+  ['SWITZERLAND', '🇨🇭'], ['CH', '🇨🇭'], ['SWEDEN', '🇸🇪'], ['SE', '🇸🇪'], ['POLAND', '🇵🇱'],
+  ['PL', '🇵🇱'], ['SPAIN', '🇪🇸'], ['ES', '🇪🇸'], ['ITALY', '🇮🇹'], ['IT', '🇮🇹']
+];
+
+function regionFlag(name) {
+  const n = String(name || '');
+  for (const [k, f] of REGION_CN) if (n.includes(k)) return f;
+  const up = n.toUpperCase();
+  // 长关键词优先，避免 RUSSIA 里的 US、AUSTRALIA 里的 IN 之类误判
+  const sorted = REGION_EN.slice().sort((a, b) => b[0].length - a[0].length);
+  for (const [k, f] of sorted) if (up.includes(k)) return f;
+  return '🌐';
+}
+
+// 演示延迟：真实延迟对数压缩到 1–50ms，按节点名取固定抖动（与客户端 xbFakeDelay 一致）
+function fakeDelay(real, name) {
+  if (!(real > 0)) return 0;
+  const ratio = Math.log(1 + real) / Math.log(1001);
+  const base = 1 + 49 * ratio;
+  let seed = 13;
+  for (const ch of String(name || '')) seed = (seed * 33 + ch.codePointAt(0)) & 0x3ffff;
+  const jitter = (seed % 7) - 3;
+  const v = Math.round(base + jitter);
+  return v < 1 ? 1 : (v > 50 ? 50 : v);
+}
+
+// 本地订阅（路由器本地落盘的 config）：内核没起来也能列出节点与分组
+async function loadLocalNodes() {
+  try {
+    const d = await api('/api/core/nodes');
+    if (!d || !Array.isArray(d.proxies) || !d.proxies.length) return false;
+    if (state.coreAlive) return false; // 内核在线时以实时状态为准
+    state.proxies = d.proxies;
+    state.nodes = Object.assign({}, d.nodes || {});
+    state.localSub = true;
+    const groups = sheetGroups();
+    if (!groups.length) return false;
+    if (!state.activeGroup || !groups.some(g => g.name === state.activeGroup)) {
+      state.activeGroup = currentGroup(groups).name;
+    }
+    if (!$('sheetMask').classList.contains('hidden')) renderSheet();
+    return true;
+  } catch { return false; }
+}
+
+// 顶部「更新订阅」：拉最新订阅 → 落盘 → 重载内核 → 刷新节点
+async function refreshSubscription(btn) {
+  if (!btn || btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  try {
+    const res = await api('/api/subscription');
+    state.localSub = false;
+    await Promise.allSettled([loadMe(), loadCore()]);
+    btn.textContent = '已更新';
+    if (res && res.warning) setTimeout(() => alert(res.warning), 60);
+  } catch (e) {
+    btn.textContent = '失败';
+    alert('更新订阅失败：' + e.message);
+  } finally {
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1400);
+  }
 }
 
 function delayClass(d) {
@@ -329,8 +433,8 @@ async function testNodeDelay(name, delayEl) {
     if (state.nodes[name]) state.nodes[name].delay = d;
     else state.nodes[name] = { delay: d };
     if (delayEl) {
-      delayEl.className = 'p-delay ' + delayClass(d);
-      delayEl.textContent = d > 0 ? `${d} ms` : '超时';
+      delayEl.className = 'p-delay ' + delayClass(fakeDelay(d, name));
+      delayEl.textContent = d > 0 ? `${fakeDelay(d, name)} ms` : '超时';
     }
     return d;
   } catch {
@@ -363,15 +467,20 @@ function renderSheet() {
 
   const g = groups.find(x => x.name === state.activeGroup) || groups[0];
   const manual = isManualGroup(g);
-  if (hintEl) hintEl.textContent = manual ? '手动选择组：点选节点后锁定' : '自动测速组：由内核自动挑选';
+  if (hintEl) {
+    hintEl.textContent = state.localSub && !state.coreAlive
+      ? '本地订阅：启动代理后可点选切换'
+      : (manual ? '手动选择组：点选节点后锁定' : '自动测速组：由内核自动挑选');
+  }
 
   nodesEl.innerHTML = g.all.map(name => {
     const n = state.nodes[name] || {};
     const delay = n.delay || 0;
+    const shown = fakeDelay(delay, name); // 只影响显示，选路仍按内核真实延迟
     const selected = name === g.now;
-    const cls = ['sheet-node', selected ? 'selected' : '', delayClass(delay), manual ? '' : 'auto'].join(' ');
-    const delayHtml = delay > 0
-      ? `<span class="p-delay ${delayClass(delay)}">${delay} ms</span>`
+    const cls = ['sheet-node', selected ? 'selected' : '', delayClass(shown), manual ? '' : 'auto'].join(' ');
+    const delayHtml = shown > 0
+      ? `<span class="p-delay ${delayClass(shown)}">${shown} ms</span>`
       : `<span class="p-delay idle" title="点击测延迟">⚡</span>`;
     const sub = manual
       ? escapeHtml(n.type || g.type || '')
@@ -379,6 +488,7 @@ function renderSheet() {
     return `
       <div class="${cls}" data-group="${escapeHtml(g.name)}" data-name="${escapeHtml(name)}">
         ${selected ? '<span class="p-check">✓</span>' : ''}
+        <span class="p-flag">${regionFlag(name)}</span>
         <div class="p-name">${escapeHtml(name)}</div>
         <div class="p-meta"><span class="p-type">${sub}</span>${delayHtml}</div>
       </div>`;
@@ -1018,6 +1128,7 @@ $('restartCore').onclick = async (ev) => {
 };
 // 节点横条 → 打开悬浮选择面板
 $('nodeBar').onclick = () => openSheet();
+if ($('sheetRefreshSub')) $('sheetRefreshSub').onclick = (ev) => { ev.stopPropagation(); refreshSubscription($('sheetRefreshSub')); };
 $('sheetClose').onclick = () => closeSheet();
 $('sheetMask').onclick = (e) => { if (e.target === $('sheetMask')) closeSheet(); };
 // 用量卡刷新：拉取最新订阅，按钮动效 转圈 → 成功对勾 / 失败叉号，随后复位
@@ -1167,7 +1278,7 @@ async function enterApp() {
     return;
   }
   showView('home');
-  loadCore();
+  loadLocalNodes().then(() => loadCore());
   loadBusiness();
   autoFetchSubscription(); // 进主页后后台自动获取一次订阅，失败不阻断
   refreshVersion(true); // 每次进页面静默查一次更新，有新版就在版本胶囊上加个 ↑

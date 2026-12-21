@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class UpdateController extends Controller
 {
-    public const VERSION = '1.5.41';
+    public const VERSION = '1.5.47';
 
 
     /** 插件配置缓存（本请求内） */
@@ -213,22 +213,42 @@ class UpdateController extends Controller
         $releases = $this->loadAdminReleases();
         $latest = $releases[0] ?? [];
         $platforms = ['android' => [], 'ios' => [], 'macos' => [], 'windows' => [], 'linux-desktop' => [], 'linux' => []];
+        // 同一平台、同一形态、同一架构只留最新一份；否则镜像里堆着的历史构建会让下载页出现一排一模一样的按钮
+        $kept = [];
+        // 每个平台自己的版本/日期（按该平台最新包的构建哈希与时间），不再全部套用最新发布记录
+        $platformMeta = [];
         foreach ($this->siteFiles() as $file) {
             $info = $this->siteFileInfo($file['name'], $file['version'], $file['size']);
             if ($info === null) {
                 continue;
             }
-            $platforms[$info['platform']][] = [
+            $platform = $info['platform'];
+            $slot = $info['kind'] . ':' . $info['arch'];
+            if (isset($kept[$platform][$slot])) {
+                continue;
+            }
+            $kept[$platform][$slot] = true;
+            $date = $file['mtime'] > 0 ? gmdate('Y-m-d', $file['mtime']) : '';
+            $platforms[$platform][] = [
                 'name' => $file['name'],
                 'kind' => $info['kind'],
                 'arch' => $info['arch'],
                 'label' => $info['label'],
                 'size' => $file['size'],
                 'version' => $file['version'],
+                'date' => $date,
                 'url' => $this->downloadUrlFor($file['name']),
             ];
+            if (!isset($platformMeta[$platform])) {
+                // siteFiles() 按修改时间从新到旧，第一次出现的文件就是该平台最新的
+                $platformMeta[$platform] = [
+                    'version' => $file['version'],
+                    'date' => $date,
+                    'build' => $file['name'],
+                    'size' => $file['size'],
+                ];
+            }
         }
-        // mirrorFiles() 已按修改时间从新到旧，各平台第一个就是最新的
         $notes = array_values(array_filter(array_map('strval', (array) ($latest['notes'] ?? []))));
         return [
             'name' => 'XBONE',
@@ -236,6 +256,7 @@ class UpdateController extends Controller
             'published_at' => (string) ($latest['published_at'] ?? ''),
             'notes' => $notes,
             'platforms' => $platforms,
+            'platform_meta' => $platformMeta,
             'install' => $this->buildInstallBlock($platforms),
             'site' => $this->publicBase(),
         ];
@@ -1297,6 +1318,10 @@ class UpdateController extends Controller
             'router-amd64' => '软路由面板 x86_64 (ipk)',
             'router-arm64' => '软路由面板 ARM64 (ipk)',
             'router-armv7' => '软路由面板 ARMv7 (ipk)',
+            // 裸二进制：路由器上的 install.sh 拉的就是这三个，缺了就等于没法脚本更新
+            'panel-linux-amd64' => '软路由面板 x86_64 裸二进制 (脚本更新用)',
+            'panel-linux-arm64' => '软路由面板 ARM64 裸二进制 (脚本更新用)',
+            'panel-linux-armv7' => '软路由面板 ARMv7 裸二进制 (脚本更新用)',
         ];
         // 老记录用的旧键，读出来兼容
         $legacy = [
@@ -1311,7 +1336,10 @@ class UpdateController extends Controller
                 $raw = (string) ($files[$legacy[$key]] ?? '');
             }
             $val = htmlspecialchars($raw, ENT_QUOTES);
-            $inputs .= '<label class="field"><span>' . $label . '</span>'
+            $filled = $raw !== '';
+            $inputs .= '<label class="field"><span>' . $label
+                . '<i class="pstat' . ($filled ? ' on' : '') . '">'
+                . ($filled ? '已填' : '未填') . '</i></span>'
                 . '<input name="files[' . $key . ']" value="' . $val . '"'
                 . ' placeholder="留空则自动用 GitHub 对应的包"></label>';
         }
@@ -1395,6 +1423,11 @@ class UpdateController extends Controller
             . 'details.card[open]>summary:after{content:"收起"}'
             . 'details.card>summary .sum:before{content:"▸ ";color:#6C7896}'
             . 'details.card[open]>summary .sum:before{content:"▾ "}'
+            . '.pstat{font-style:normal;font-size:11px;color:#FFC46B;border:1px solid rgba(255,196,107,.4);'
+            . 'border-radius:99px;padding:0 7px;margin-left:6px}'
+            . '.pstat.on{color:#8BE2A6;border-color:rgba(139,226,166,.4)}'
+            . 'details.card details.card{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}'
+            . 'details.card details.card>summary .sum{font-size:13px;font-weight:500;color:#D6DDF0}'
             . '.scroll{max-height:52vh;overflow:auto;margin-top:10px}'
             . '.scroll table td{position:relative}'
             . 'table{width:100%;border-collapse:collapse;font-size:12.5px}'
@@ -1411,8 +1444,8 @@ class UpdateController extends Controller
             . '</style></head><body><div class="wrap">'
             . '<h1>XBONE 更新发布 <span class="ver">v' . self::VERSION . '</span></h1>'
             . '<div class="sub">点一次「检测更新」就会把包拉到这台服务器，并自动填好哈希和说明；客户端只从这台服务器取版本和包。</div>'
-            . '<form class="card" method="post" action="' . $this->actionPath('settings') . $q . '">'
-            . '<h2>拉取设置</h2>'
+            . '<details class="card"><summary><span class="sum">拉取设置</span></summary>'
+            . '<form method="post" action="' . $this->actionPath('settings') . $q . '">'
             . '<label class="field"><span>GitHub 仓库</span><input name="repo" value="'
             . htmlspecialchars((string) $this->getConfig('repo', 'planessr/XBONE'), ENT_QUOTES)
             . '"></label>'
@@ -1437,18 +1470,10 @@ class UpdateController extends Controller
             . htmlspecialchars((string) $this->getConfig('install_cmd', ''), ENT_QUOTES)
             . '</textarea></label>'
             . '<div class="bar"><button class="ghost" type="submit">保存设置</button></div>'
-            . '</form>'
-            . '<form class="card" method="post" action="' . $this->actionPath('save') . $q . '">'
-            . '<h2>发布一个版本</h2>'
-            . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
-            . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
-            . '<label class="field"><span>发布时间（北京时间，留空=现在）</span>'
-            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-20 03:06"'
-            . ' oninput="pubLocal()"></label>'
-            . '<div class="tip" id="publocal"></div>'
-            . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
-            . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
-            . $inputs
+            . '</form></details>'
+            . '<details class="card" open><summary><span class="sum">发布一个版本</span>'
+            . '<span class="cnt">当前 v' . self::VERSION . '</span></summary>'
+            . '<form method="post" action="' . $this->actionPath('save') . $q . '">'
             . '<div class="bar">'
             . '<button class="primary" type="submit">保存并下发</button>'
             . '<button class="ghost" type="button" onclick="check()">检测更新（下载到服务器）</button>'
@@ -1457,11 +1482,24 @@ class UpdateController extends Controller
             . '<div class="prog" id="prog"><div class="progtrack"><i class="progfill" id="progfill"></i></div>'
             . '<div class="progtext"><span id="progmsg"></span><span id="progpct"></span></div></div>'
             . '<div class="tip" id="tip"></div>'
-            . '</form>'
+            . '<label class="field"><span>版本哈希（7 位提交短哈希）</span>'
+            . '<input name="version" value="' . $version . '" placeholder="a033522"></label>'
+            . '<label class="field"><span>发布时间（北京时间，留空=现在）</span>'
+            . '<input name="published_at" value="' . $published . '" placeholder="2026-12-20 03:06"'
+            . ' oninput="pubLocal()"></label>'
+            . '<div class="tip" id="publocal"></div>'
+            . '<label class="field"><span>更新说明（一行一条，客户端按行展示）</span>'
+            . '<textarea name="notes" placeholder="修复首页延迟不跟随测速&#10;新增版本与更新页面">' . $notes . '</textarea></label>'
+            . '<details class="card"><summary><span class="sum">各平台下载地址</span>'
+            . '<span class="cnt">' . count($platforms) . ' 项</span></summary>'
+            . '<div class="tip">留空则自动用 GitHub 对应的包。</div>'
+            . $inputs
+            . '</details>'
+            . '</form></details>'
             . '<details class="card"><summary><span class="sum">已发布的版本</span>'
             . '<span class="cnt">' . count($releases) . ' 个</span></summary>'
             . '<div class="scroll"><table>' . $rows . '</table></div></details>'
-            . '<details class="card" open><summary><span class="sum">服务器上的安装包</span>'
+            . '<details class="card"><summary><span class="sum">服务器上的安装包</span>'
             . '<span class="cnt">' . count($mirrorFilesCache) . ' 个</span></summary>'
             . '<form method="post" action="' . $this->actionPath('mirror') . $q . '">'
             . '<div class="tip">这些是「检测更新」拉到这台服务器的包，客户端只会下载这里有的文件。'
@@ -1482,7 +1520,7 @@ class UpdateController extends Controller
             . '<th>文件</th><th>时间</th><th>大小</th><th>状态</th><th></th></tr>'
             . $mirrorRows . '</table></div>'
             . '</form></details>'
-            . '<div class="card"><h2>地址</h2><table>'
+            . '<details class="card"><summary><span class="sum">地址与口令</span></summary><table>'
             . '<tr><td class="v">版本号</td><td class="mono">v' . self::VERSION . '</td></tr>'
             . '<tr><td class="v">发布页</td><td class="mono">'
             . htmlspecialchars($origin . '/APP', ENT_QUOTES) . '</td></tr>'
@@ -1490,7 +1528,7 @@ class UpdateController extends Controller
             . htmlspecialchars($this->publicBase(), ENT_QUOTES) . '</td></tr>'
             . '<tr><td class="v">口令</td><td class="mono">'
             . htmlspecialchars($this->adminToken(), ENT_QUOTES) . '</td></tr>'
-            . '</table></div>'
+            . '</table></details>'
             . '</div><script>'
             . 'const q=' . json_encode($q) . ';'
             . 'function picks(){return Array.prototype.slice.call(document.querySelectorAll(".pick"))}'
@@ -1835,6 +1873,23 @@ class UpdateController extends Controller
                     'key' => $this->fileKey($name),
                 ];
             }
+
+            // 面板包和安装脚本排最前面：它们体积小、又是「软路由更新」最要紧的一环。
+            // 整批 400MB 中途超时/被掐的时候，先保证这两个落地，不然页面上看不到、
+            // 路由器跑脚本也拿不到。
+            usort($targets, function ($a, $b) {
+                $rank = static function (array $t): int {
+                    $n = (string) ($t['name'] ?? '');
+                    if (str_starts_with($n, 'xbone-panel-')) {
+                        return 0;
+                    }
+                    if ($n === 'install.sh') {
+                        return 1;
+                    }
+                    return 2;
+                };
+                return $rank($a) <=> $rank($b);
+            });
 
             // 以最近一条发布记录的地址为基础，本次能下到的再覆盖，
             // 避免某次只同步到面板包时把客户端各平台的地址整段清空
