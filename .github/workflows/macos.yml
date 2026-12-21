@@ -137,17 +137,30 @@ jobs:
           SHORT="${GITHUB_SHA::7}"
           echo "本版哈希: $SHORT"
           # 客户端包（XBONE-*）与软路由面板（xbone-panel-*）是两条独立构建线，
-          # 必须分族清理：拿一族的哈希去删另一族会把对方的包全删光。
-          # 每族保留最近 3 个哈希，本版哈希永远保留。
+          # 拿一族的哈希去删另一族会把对方删光，所以分族处理。
+          # 每族内部再按 os-arch 分组，每组只留最新 1 个哈希：
+          # 各平台互不挤占，只构建哪个平台就只替换哪个平台的包。
           gh release view latest --json assets -q '.assets[] | [.name, .createdAt] | @tsv' > /tmp/assets.tsv || true
           for FAM in XBONE xbone-panel; do
-            awk -F'\t' -v fam="$FAM" '$1 ~ ("^" fam "-") { n=$1; sub("^" fam "-", "", n); split(n, p, "-"); print p[1] "\t" $2 }' /tmp/assets.tsv \
-              | awk -F'\t' '{ if ($2 > t[$1]) t[$1] = $2 } END { for (h in t) printf "%s\t%s\n", h, t[h] }' \
-              | sort -k2,2 | tail -3 | cut -f1 > /tmp/keep.txt
+            KEEP=1
+            awk -F'\t' -v fam="$FAM" '
+              $1 ~ ("^" fam "-") {
+                n=$1; sub("^" fam "-", "", n); split(n, p, "-");
+                if (p[1] !~ /^[0-9a-fA-F]{6,40}$/) next;
+                print p[2] "-" p[3] "\t" p[1] "\t" $2
+              }' /tmp/assets.tsv \
+              | sort -t$'\t' -k1,1 -k3,3r \
+              | awk -F'\t' -v keep="$KEEP" '{ cnt[$1]++; if (cnt[$1] <= keep) print $2 }' > /tmp/keep.txt
             echo "$SHORT" >> /tmp/keep.txt
+            sort -u /tmp/keep.txt -o /tmp/keep.txt
             echo "[$FAM] 保留: $(tr '\n' ' ' < /tmp/keep.txt)"
-            awk -F'\t' -v fam="$FAM" -v keepfile=/tmp/keep.txt 'BEGIN { while ((getline line < keepfile) > 0) if (line != "") k[line] = 1 }
-              $1 ~ ("^" fam "-") { n=$1; sub("^" fam "-", "", n); split(n, p, "-"); if (!(p[1] in k)) print $1 }' /tmp/assets.tsv \
+            awk -F'\t' -v fam="$FAM" -v keepfile=/tmp/keep.txt '
+              BEGIN { while ((getline line < keepfile) > 0) if (line != "") k[line] = 1 }
+              $1 ~ ("^" fam "-") {
+                n=$1; sub("^" fam "-", "", n); split(n, p, "-");
+                if (p[1] !~ /^[0-9a-fA-F]{6,40}$/) next;
+                if (!(p[1] in k)) print $1
+              }' /tmp/assets.tsv \
               | while read -r n; do
                   [ -z "$n" ] && continue
                   echo "删除旧产物: $n"
