@@ -44,6 +44,13 @@ class UpdateManifest {
   bool get hasUpdate {
     final l = latest;
     if (l == null) return false;
+    // 发布页按平台下发，latest.version 就是「本平台自己那个包」文件名里的构建哈希。
+    // 只比这一个哈希：别的平台发版不会让本平台误报更新。
+    final theirs = l.version.toLowerCase();
+    final mine = XbBuild.hasHash ? XbBuild.hash.toLowerCase() : '';
+    if (mine.isNotEmpty && RegExp(r'^[0-9a-f]{6,40}$').hasMatch(theirs)) {
+      return mine != theirs;
+    }
     if (l.version == currentVersion) return false;
     final builtAt = XbBuild.builtAt;
     if (builtAt != null && l.publishedAt != null) {

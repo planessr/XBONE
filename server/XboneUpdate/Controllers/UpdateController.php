@@ -1928,39 +1928,84 @@ class UpdateController extends Controller
             return $data;
         }
         $key = $arch !== '' ? $os . '-' . $arch : $os;
-        $match = function ($entry) use ($key, $os) {
+        $osKey = $os . '-';
+
+        // 每个包文件名里都带自己的构建哈希（XBONE-<hash>-… / xbone-panel-<hash>-…）。
+        // 版本号只按「这个平台自己的包」判定：绝不把别的平台的批次号拿来冒充，
+        // 否则只构建了安卓，桌面端也会跟着被提示更新。
+        $nameHash = function (string $url): string {
+            $name = basename((string) (parse_url($url, PHP_URL_PATH) ?: ''));
+            if (preg_match('/^(?:XBONE|xbone-panel)-([0-9a-fA-F]{6,40})-/i', $name, $m)) {
+                return strtolower($m[1]);
+            }
+            return '';
+        };
+
+        $platformFiles = function (array $entry) use ($key, $osKey, $os): array {
+            $out = [];
             foreach ((array) ($entry['downloads'] ?? []) as $k => $v) {
                 $k = strtolower((string) $k);
-                if (str_starts_with($k, $key) || str_starts_with($k, $os . '-')) {
-                    return true;
+                $isPanel = str_starts_with($k, 'panel-');
+                if ($os === 'panel') {
+                    if (!$isPanel) {
+                        continue;
+                    }
+                } else {
+                    if ($isPanel) {
+                        continue; // 面板包不下发给普通客户端
+                    }
+                    if (!str_starts_with($k, $key) && !str_starts_with($k, $osKey)) {
+                        continue;
+                    }
+                }
+                $out[$k] = (string) $v;
+            }
+            return $out;
+        };
+
+        $history = [];
+        $latest = null;
+        $latestTs = -1;
+        foreach ((array) ($data['history'] ?? []) as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $files = $platformFiles($entry);
+            if (empty($files)) {
+                continue;
+            }
+            $entry['downloads'] = $files;
+
+            $hash = '';
+            foreach ($files as $url) {
+                $hash = $nameHash($url);
+                if ($hash !== '') {
+                    break;
                 }
             }
-            return false;
-        };
-        $history = [];
-        foreach ((array) ($data['history'] ?? []) as $entry) {
-            if ($match($entry)) {
-                $history[] = $entry;
+            if ($hash !== '') {
+                $entry['build'] = $hash;
+                $entry['version'] = $hash;
             }
-        }
-        $latest = null;
-        foreach ($history as $entry) {
-            if (!empty($entry['available'])) {
+
+            $ts = strtotime((string) ($entry['published_at'] ?? '')) ?: 0;
+            if (!empty($entry['available']) && $ts > $latestTs) {
+                $latestTs = $ts;
                 $latest = $entry;
-                break;
             }
+            $history[] = $entry;
         }
-        if ($latest === null) {
-            $latest = $history[0] ?? null;
-        }
+
         $data['history'] = $history;
-        $data['latest'] = $latest;
         $data['platform'] = $key;
 
         if ($latest === null) {
+            $latest = $history[0] ?? null;
+        }
+        if ($latest === null) {
             // 这个平台还没有对应包
             $data['latest'] = [
-                'version' => $build !== '' ? $build : ($data['latest']['version'] ?? ''),
+                'version' => $build !== '' ? $build : '',
                 'build' => $build,
                 'published_at' => $builtAt !== '' ? $builtAt : null,
                 'notes' => '',
@@ -1974,14 +2019,11 @@ class UpdateController extends Controller
             return $data;
         }
 
-        $urls = (array) ($latest['downloads'] ?? []);
+        $data['latest'] = $latest;
         $url = null;
-        foreach ($urls as $k => $v) {
-            $k = strtolower((string) $k);
-            if (str_starts_with($k, $key) || str_starts_with($k, $os . '-')) {
-                $url = (string) $v;
-                break;
-            }
+        foreach ((array) ($latest['downloads'] ?? []) as $v) {
+            $url = (string) $v;
+            break;
         }
         $data['download_url'] = $url;
         return $data;

@@ -1203,8 +1203,10 @@ func fetchPanelManifest(panelURL, current string) (*panelManifest, error) {
 		return nil, fmt.Errorf("未配置发布服务地址")
 	}
 	q := url.Values{}
-	q.Set("os", "linux")
-	q.Set("arch", panelAssetArch())
+	// 用 panel 这个伪平台来要面板包：服务端只回 panel-linux-<arch> 这几个文件，
+	// 不会把桌面客户端的 linux 包混进来
+	q.Set("os", "panel")
+	q.Set("arch", "linux-"+panelAssetArch())
 	if current != "" {
 		q.Set("build", current)
 	}
