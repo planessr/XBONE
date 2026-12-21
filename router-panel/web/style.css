@@ -51,11 +51,12 @@ h1, h2, h3, strong { font-weight: 600; }
 }
 .brand { display: flex; align-items: center; }
 .brand-logo {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px;
-  background: linear-gradient(135deg, #1b2350, #0c1130);
+  display: block; width: 40px; height: 40px; border-radius: 11px;
+  object-fit: cover; background: #0c1130;
   border: 1px solid rgba(255,255,255,.09);
   box-shadow: 0 8px 18px rgba(0,0,0,.35);
 }
+.brand-logo-sm { width: 34px; height: 34px; border-radius: 10px; }
 .topbar-actions { display: flex; align-items: center; gap: 6px; }
 .top-icon {
   position: relative; display: grid; place-items: center;
@@ -78,10 +79,11 @@ h1, h2, h3, strong { font-weight: 600; }
   text-align: center;
 }
 .auth-logo {
-  width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--brand), var(--brand-strong));
-  box-shadow: 0 12px 30px rgba(89,109,235,.42);
+  width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 20px; overflow: hidden;
+  background: #0c1130; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+  border: 1px solid rgba(255,255,255,.08);
 }
+.auth-logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .auth-title { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
 .auth-subtitle { margin: 6px 0 22px; font-size: 12.5px; color: var(--text-dim); }
 .auth-form, .field { display: flex; flex-direction: column; gap: 12px; text-align: left; }
