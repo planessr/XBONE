@@ -204,8 +204,9 @@ function updateNodeBar(groups, nodes) {
   const n = nodes[name] || {};
   const d = n.delay || 0;
   $('nodeBarName').textContent = name || '暂无可切换节点';
-  lat.textContent = d > 0 ? `${fakeDelay(d, name)} ms` : '--';
-  const dc = delayClass(d);
+  const shown = fakeDelay(d, name);
+  lat.textContent = d > 0 ? `${shown} ms` : '--';
+  const dc = delayClass(shown);
   lat.className = 'delay-chip ' + (dc === 'good' ? 'ok' : dc === 'warn' ? 'mid' : dc === 'idle' ? 'idle' : 'bad');
 }
 
@@ -1363,16 +1364,29 @@ function openStage(elemId, key, title, anchor) {
   $('meStageTitle').textContent = title || '';
   stage.classList.remove('hidden');
 
-  const r = anchor.getBoundingClientRect();
-  const w = Math.min(360, window.innerWidth - 24);
-  const h = Math.min(window.innerHeight - 84, 600);
-  let left = r.left - w - 10;
-  if (left < 8) left = Math.min(window.innerWidth - w - 8, r.right + 10);
-  const top = Math.max(62, Math.min(r.top, window.innerHeight - h - 10));
-  stage.style.width = w + 'px';
-  stage.style.left = Math.max(8, left) + 'px';
-  stage.style.top = top + 'px';
-  stage.style.maxHeight = h + 'px';
+  const mask = $('meStageMask');
+  if (window.innerWidth <= 560) {
+    // 手机屏太窄，横向呼出会盖住一半内容也放不下：改成从底部升起的全宽面板
+    stage.classList.add('narrow');
+    stage.style.width = '';
+    stage.style.left = '';
+    stage.style.top = '';
+    stage.style.maxHeight = '';
+    if (mask) mask.classList.remove('hidden');
+  } else {
+    stage.classList.remove('narrow');
+    const r = anchor.getBoundingClientRect();
+    const w = Math.min(360, window.innerWidth - 24);
+    const h = Math.min(window.innerHeight - 84, 600);
+    let left = r.left - w - 10;
+    if (left < 8) left = Math.min(window.innerWidth - w - 8, r.right + 10);
+    const top = Math.max(62, Math.min(r.top, window.innerHeight - h - 10));
+    stage.style.width = w + 'px';
+    stage.style.left = Math.max(8, left) + 'px';
+    stage.style.top = top + 'px';
+    stage.style.maxHeight = h + 'px';
+    if (mask) mask.classList.add('hidden');
+  }
   if (key) loadSubData(key);
 }
 
@@ -1386,10 +1400,13 @@ function closeStage(keepHidden) {
     page.classList.add('hidden');
   });
   stageOrigin.clear();
+  const mask = $('meStageMask');
+  if (mask) mask.classList.add('hidden');
   if (!keepHidden) stage.classList.add('hidden');
 }
 
 if ($('meStageClose')) $('meStageClose').onclick = () => closeStage();
+if ($('meStageMask')) $('meStageMask').onclick = () => closeStage();
 document.addEventListener('click', (e) => {
   const st = $('meStage');
   if (!st || st.classList.contains('hidden')) return;

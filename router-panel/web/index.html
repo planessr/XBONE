@@ -75,13 +75,6 @@
           </button>
         </div>
       </div>
-      <div id="meStage" class="me-stage hidden">
-        <div class="me-stage-head">
-          <strong id="meStageTitle">—</strong>
-          <button id="meStageClose" class="me-stage-x" type="button" aria-label="关闭">✕</button>
-        </div>
-        <div id="meStageBody" class="me-stage-body"></div>
-      </div>
     </div>
   </header>
 
@@ -496,6 +489,16 @@
       </div>
       <div id="sheetNodes" class="sheet-nodes"></div>
     </div>
+  </div>
+
+  <!-- 功能二级浮层放在 body 末：header 有 backdrop-filter，会成为 fixed 的包含块，放里面位置会算歪 -->
+  <div id="meStageMask" class="me-stage-mask hidden"></div>
+  <div id="meStage" class="me-stage hidden">
+    <div class="me-stage-head">
+      <strong id="meStageTitle">—</strong>
+      <button id="meStageClose" class="me-stage-x" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div id="meStageBody" class="me-stage-body"></div>
   </div>
 
   <script src="app.js"></script>
