@@ -4,7 +4,8 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/list.dart';
-import 'package:fl_clash/xboard/features/update_check/providers/update_check_provider.dart';
+import 'package:fl_clash/xboard/features/update_check/models/update_check_state.dart';
+import 'package:fl_clash/xboard/features/update_check/services/update_repository.dart';
 import 'package:fl_clash/xboard/features/update_check/widgets/update_dialog.dart';
 import 'package:fl_clash/xboard/features/support/crisp_service.dart';
 import 'package:fl_clash/xboard/features/auth/providers/xboard_user_provider.dart';
@@ -31,18 +32,29 @@ class AboutView extends ConsumerWidget {
     final commonScaffoldState = context.commonScaffoldState;
     if (commonScaffoldState?.mounted != true) return;
     
+    // 只认 XBONE 更新发布页下发的清单（gly.xbone.fyi/APP/manifest），不再直连 GitHub
+    var updateState = const UpdateCheckState(isChecking: true);
     try {
-      // 显示加载状态并执行更新检查
       await commonScaffoldState?.loadingRun<void>(
         () async {
-          final updateNotifier = ref.read(updateCheckProvider.notifier);
-          await updateNotifier.checkForUpdates();
+          try {
+            final manifest = await ref.read(updateRepositoryProvider).load();
+            final latest = manifest.latest;
+            updateState = UpdateCheckState(
+              hasUpdate: manifest.hasUpdate,
+              currentVersion: manifest.currentVersion,
+              latestVersion: latest?.version,
+              updateUrl: manifest.downloadUrl,
+              releaseNotes: latest?.notes,
+              forceUpdate: manifest.force,
+            );
+          } catch (e) {
+            updateState = UpdateCheckState(isChecking: false, error: e.toString());
+          }
         },
         title: appLocalizations.checkUpdate,
       );
-      
-      // 检查更新结果
-      final updateState = ref.read(updateCheckProvider);
+
       if (updateState.hasUpdate) {
         // 有更新，显示更新弹窗
         if (context.mounted) {

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -794,11 +795,18 @@ func main() {
 		// 1) 先问我们自己的发布服务（gly.xbone.fyi），路由器能直连
 		m, panelErr := fetchPanelManifest(cfg.PanelURL, Version)
 		if panelErr == nil {
-			latest := latestBuildOf(m)
+			assetName, assetURL := panelAssetFromManifest(m, arch)
+			latest := parseBuildFromAsset(assetName)
+			if latest == "" {
+				latest = latestBuildOf(m)
+			}
 			out["latest"] = latest
 			out["has_update"] = latest != "" && latest != Version
 			out["source"] = "panel"
 			out["download_name"] = panelDownloadName()
+			if assetURL != "" {
+				out["download_url"] = assetURL
+			}
 			if m.Latest.PublishedAt != "" {
 				out["published_at"] = m.Latest.PublishedAt
 			}
@@ -829,10 +837,16 @@ func main() {
 		}
 		base := strings.TrimRight(strings.TrimSpace(cfg.PanelURL), "/")
 
-		// 版本信息同样先问自家发布服务
+		// 版本信息同样先问自家发布服务，只认面板包自己的文件名
 		latest := ""
+		assetURL := ""
 		if m, err := fetchPanelManifest(cfg.PanelURL, Version); err == nil {
-			latest = latestBuildOf(m)
+			assetName, url := panelAssetFromManifest(m, panelAssetArch())
+			assetURL = url
+			latest = parseBuildFromAsset(assetName)
+			if latest == "" {
+				latest = latestBuildOf(m)
+			}
 		}
 		if latest != "" && latest == Version {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version, "unchanged": true})
@@ -849,8 +863,16 @@ func main() {
 		tmp := exe + ".new"
 		var errs []string
 		downloaded := false
-		// 1) 自家镜像的固定别名（永远指向最新版）
-		if base != "" {
+		// 1) 清单里的面板包直链
+		if assetURL != "" {
+			if err := downloadFile(assetURL, tmp); err == nil {
+				downloaded = true
+			} else {
+				errs = append(errs, "清单直链 "+err.Error())
+			}
+		}
+		// 2) 自家镜像的固定别名（永远指向最新版）
+		if !downloaded && base != "" {
 			if err := downloadFile(base+"/app/download/"+url.PathEscape(panelDownloadName()), tmp); err == nil {
 				downloaded = true
 			} else {
@@ -1152,6 +1174,26 @@ type panelManifest struct {
 type manifestEnvelope struct {
 	Code int            `json:"code"`
 	Data *panelManifest `json:"data"`
+}
+
+
+// panelAssetFromManifest 从清单里取面板包自己的直链。
+// 清单顶层的 build 是客户端那批包的版本号，面板不能拿它当自己的版本，
+// 必须看面板包的下载文件名（xbone-panel-<hash>-linux-<arch>）。
+func panelAssetFromManifest(m *panelManifest, arch string) (name, dlURL string) {
+	if m == nil || m.Latest == nil {
+		return "", ""
+	}
+	key := "panel-linux-" + arch
+	if u, ok := m.Latest.Downloads[key]; ok && u != "" {
+		return path.Base(u), u
+	}
+	for k, v := range m.Latest.Downloads {
+		if strings.HasPrefix(strings.ToLower(k), key) && v != "" {
+			return path.Base(v), v
+		}
+	}
+	return "", ""
 }
 
 // fetchPanelManifest 向自家发布服务要 linux/<arch> 这一份清单。

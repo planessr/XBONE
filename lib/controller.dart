@@ -5,6 +5,8 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:go_router/go_router.dart';
+import 'package:fl_clash/xboard/features/update_check/services/update_repository.dart';
 import 'package:fl_clash/clash/clash.dart';
 import 'package:fl_clash/common/archive.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -465,56 +467,23 @@ class AppController {
     );
   }
 
+  /// 自动检查更新：只认 XBONE 更新发布页清单（gly.xbone.fyi/APP/manifest），
+  /// 不再直连 GitHub。安卓端由 Application 统一处理并跳转更新页，这里只服务桌面端。
   autoCheckUpdate() async {
     if (!_ref.read(appSettingProvider).autoCheckUpdate) return;
-    final res = await request.checkForUpdate();
-    checkUpdateResultHandle(data: res);
-  }
-
-  checkUpdateResultHandle({
-    Map<String, dynamic>? data,
-    bool handleError = false,
-  }) async {
-    if (globalState.isPre) {
-      return;
-    }
-    if (data != null) {
-      final tagName = data['tag_name'];
-      final body = data['body'];
-      final submits = utils.parseReleaseBody(body);
-      final textTheme = context.textTheme;
-      final res = await globalState.showMessage(
-        title: appLocalizations.discoverNewVersion,
-        message: TextSpan(
-          text: "$tagName \n",
-          style: textTheme.headlineSmall,
-          children: [
-            TextSpan(
-              text: "\n",
-              style: textTheme.bodyMedium,
-            ),
-            for (final submit in submits)
-              TextSpan(
-                text: "- $submit \n",
-                style: textTheme.bodyMedium,
-              ),
-          ],
-        ),
-        confirmText: appLocalizations.goDownload,
-      );
-      if (res != true) {
+    if (Platform.isAndroid) return;
+    try {
+      final manifest = await _ref.read(updateRepositoryProvider).load();
+      if (!manifest.hasUpdate) {
+        commonPrint.log("已是最新版本");
         return;
       }
-      launchUrl(
-        Uri.parse("https://github.com/$repository/releases/latest"),
-      );
-    } else if (handleError) {
-      globalState.showMessage(
-        title: appLocalizations.checkUpdate,
-        message: TextSpan(
-          text: appLocalizations.checkUpdateError,
-        ),
-      );
+      final ctx = globalState.navigatorKey.currentContext;
+      if (ctx == null) return;
+      commonPrint.log("发现新版本: ${manifest.latest?.version}，打开更新页");
+      GoRouter.of(ctx).push('/update');
+    } catch (e) {
+      commonPrint.log("检查更新失败: $e");
     }
   }
 
