@@ -16,11 +16,11 @@ jobs:
         include:
           - arch: arm64
             # macos-latest 队列经常 15 分钟排不到机器被取消，固定到 macos-14 更容易命中
-            runner: macos-15
+            runner: macos-26
           - arch: amd64
             # 试验：放到 Silicon 机器上交叉编译 x86_64，绕开慢速 Intel runner；
             # 若交叉编译出不来可用 x64 切片，回退为 macos-26-intel。
-            runner: macos-15
+            runner: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
