@@ -7,6 +7,7 @@ import 'package:fl_clash/xboard/features/subscription/providers/xboard_subscript
 import 'package:fl_clash/xboard/ui/xb_theme.dart';
 import 'package:fl_clash/xboard/ui/xb_widgets.dart';
 import 'plan_purchase_page.dart';
+import '../widgets/gift_card_panel.dart';
 import '../widgets/plan_description_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -341,7 +342,15 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   backgroundColor: XbColors.bg,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  title: Text(context.xb('商店', 'Store'), style: XbText.h1),
+                  titleSpacing: 16,
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(context.xb('商店', 'Store'), style: XbText.h1),
+                      const SizedBox(width: 10),
+                      const GiftCardEntryChip(),
+                    ],
+                  ),
                 ),
       body: isDesktop && _selectedPlan != null
           // 桌面端：显示购买页面（嵌入模式，无 Scaffold）
